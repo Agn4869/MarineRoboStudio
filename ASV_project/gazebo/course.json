@@ -1,0 +1,13 @@
+{
+  "route": {"waypoints": [[30, -18]], "finish": [35, 49]},
+  "start": {"enu": [-80, -70], "heading_deg": 70, "surge_mps": 0.4},
+  "hull": {"half_length_m": 14.2, "half_width_m": 6.4, "bottom_z_m": -1.6, "top_z_m": 6.0, "lidar_z_m": 6.3},
+  "maneuvering": {"Izz": 25.0, "Nuudelta": 1.45, "Yuudelta": -2.8, "Nur": -3.5, "Nrr": -18.8},
+  "criteria": {"deadline_s": 540, "min_clearance_m": 2.0, "finish_radius_m": 6.0, "max_sample_gap_s": 0.5},
+  "finish_gate": ["GoalBeaconWest", "GoalBeaconEast"],
+  "obstacles": [
+    {"name": "Reef", "center_enu": [-41, -48], "radius_m": 7},
+    {"name": "GoalBeaconWest", "center_enu": [10, 24], "radius_m": 3},
+    {"name": "GoalBeaconEast", "center_enu": [60, 24], "radius_m": 3}
+  ]
+}

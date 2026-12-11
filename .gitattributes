@@ -1,0 +1,9 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.cmd text eol=crlf
+*.obj text eol=lf
+*.mtl text eol=lf
+*.jpg binary
+*.png binary
+*.dds binary

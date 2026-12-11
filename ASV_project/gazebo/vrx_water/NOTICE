@@ -1,0 +1,8 @@
+The two GLSL programs and two DDS textures in this directory are unmodified
+files from Open Robotics Virtual RobotX, vrx_gz/models/coast_waves/materials,
+commit 7609d1bd90ce7edb29d040a082f949e8b089c864:
+https://github.com/osrf/vrx/tree/7609d1bd90ce7edb29d040a082f949e8b089c864/vrx_gz/models/coast_waves
+
+See LICENSE and the copyright notices in the shader sources. In this project,
+Gazebo Harmonic's ShaderParam system supplies the parameters and simulation clock;
+the mesh, scene and wave settings are specific to the ASV demo.

@@ -1,0 +1,28 @@
+# MarineSim Gazebo Station
+
+基于 Windows PyQt5 和 WSL 2 的近海仿真控制台。水面艇使用三自由度动力学、激光雷达和 ROS 2 导航。潜航器用于观察下潜、悬停与上浮，采用运动学位姿控制。
+
+![海港与航道](docs/harbor.png)
+
+## 在本机启动
+
+1. Windows 终端执行 `python -c "import PyQt5"` 验证桌面 Python。使用已有 WSL 默认发行版 Ubuntu 24.04、ROS 2 Jazzy 和 Gazebo Harmonic。需要 gz-sim8、gz-transport13、gz-msgs10 开发库、pkg-config、CMake、G++、NumPy 和 ROS 消息包。默认读取 /opt/ros/jazzy。
+2. 双击 **Start_Station.cmd**。首次启动会编译插件，加载场景需要一些时间。保留命令行直到控制台关闭。Windows 通过标准管道接收 Gazebo 相机帧，无需 WSLg 原生窗口。
+3. 选择「定点侧视」观察潜航器的垂向位移。设置 1–15 米目标深度，点击「下潜 / 定深」。上浮回到中心深度 0.55 米。跟随机位随潜航器移动，可拖动旋转、右键平移、滚轮缩放。
+4. 选择「无人艇」，输入油门百分比与舵角（左负右正，±30°），点击「下达指令」。可切换自动导航或停车。观察实测航向、航速、回执序号及航迹。关闭窗口会结束本次仿真并保存记录。
+
+![水下侧视](docs/dive.png)
+
+## 目录与验证
+
+- ASV_project/gazebo 包含控制台 station.py、仿真启动 station.sh、相机和位姿接口 station_stream.cc、桥接 bridge.py、动力学 plant_system.cc、场景生成 make_world.py。
+- golden_ui 和 golden_protocol 分别保存从黄金版上位机适配的控件与 MAVLink 代码。手动控制每约 0.4 秒更新本次会话中的 HIL_ACTUATOR_CONTROLS 帧，前两通道为油门、舵量。桥接超过 2 秒无新指令时制动。未接实艇串口、MQTT 或外部网络。
+- ASV_project/tools 保存导航与建图。ASV_project/Resource、harbor_mesh_assets、gazebo/fleet/assets、scans 和 vrx_water 提供本地资源。
+- 每次交互会话保存在 ASV_project/results/station-*，含 station.log、telemetry.json、depth.txt、run/trajectory.jsonl、地图和日志。手动会话不评分。
+- WSL 中进入 ASV_project/gazebo，执行 `bash run.sh --check` 编译检查，`python3 test_score_run.py` 测试评分，`bash run.sh` 无界面跑自动航次。Start_Gazebo.cmd 和 Start_Gazebo_Scanned.cmd 为自动航次的 WSLg 入口。Preview_Shore.cmd 仅预览海岸。
+- 交互模式临时通过 Gazebo set_pose 控制潜航器的深度与俯仰，水平位置固定。深度读取自 Gazebo pose/info。海床和岛坡为视觉网格，未参与碰撞和激光雷达。水下色调由实时相机附加，未建模真实水下光学、浮力、压载和六自由度动力学。
+- 地图使用本地 Unix 数据报传递同步点云。WSL 中跨进程 DDS 发现仍受环境影响。相机帧率取决于 GPU 与 WSL 渲染路径。
+
+## 资源来源
+
+VRX 水面保留 vrx_water/LICENSE 与 NOTICE，修改了远场波幅衰减和横向位移。扫描岩石、倒木、地表和烘焙树冠来自 Poly Haven，链接见 scans/SOURCES.txt。船体与潜航器网格由用户提供的 MarineSIM 资产转换，码头和赛道来自本地原工程。黄金版 UI 和协议来自用户提供的工程，保留原文件声明。未确认全部资产的公开再分发权，仓库按私有项目维护。

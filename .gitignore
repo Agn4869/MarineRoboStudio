@@ -1,0 +1,9 @@
+ASV_project/results/
+__pycache__/
+*.py[cod]
+*.log
+*.sqlite*
+.venv/
+build/
+.env
+.vscode/
