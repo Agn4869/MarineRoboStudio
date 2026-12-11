@@ -18,6 +18,7 @@
   const scene = new T.Scene();
   if(location.protocol==="http:") window.marineScene=scene;
   const camera = new T.PerspectiveCamera(55, 1, .14, 5100);
+  if(location.protocol==="http:") window.marineCamera=camera;
   camera.up.set(0, 0, 1);
   const renderer = new T.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
   renderer.outputEncoding = T.sRGBEncoding;

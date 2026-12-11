@@ -12,7 +12,11 @@ class Link:
         self.next_scan=0
         self.client=c=mqtt.Client()
         c.username_pw_set('marine',os.environ['MARINE_KEY'])
-        c.on_connect=lambda client,*args:client.subscribe('marine/asv/cmd') and None
+        from scene_sync import Scene
+        self.scene=Scene(c)
+        def connected(client,*args):
+            client.subscribe([('marine/asv/cmd',0),('marine/scene/pose',0)])
+        c.on_connect=connected
         c.on_message=self.message
         c.connect('127.0.0.1',21883,10)
         c.loop_start()
@@ -22,6 +26,9 @@ class Link:
         if msg.retain or len(msg.payload)>4096:return
         try:
             d=json.loads(msg.payload)
+            if msg.topic=='marine/scene/pose':
+                if isinstance(d,dict):self.scene.edit(d)
+                return
             if not isinstance(d,dict) or d.get('mode') not in ('stop','auto','manual'):return
             def valid(v,m):return type(v) in (int,float) and -m<=v<=m
             if d['mode']=='manual' and not all(valid(d.get(k),1) for k in ('power','helm')):return

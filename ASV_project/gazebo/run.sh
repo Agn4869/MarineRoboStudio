@@ -93,6 +93,7 @@ trap 'exit 130' INT TERM
 printf 'Run artifacts: %s\n' "$output"
 cmake -S "$here" -B "$build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$build" --parallel 2
+export MARINE_SYNC="$build/scene_sync"
 python3 make_world.py --course course.json --output "$output"
 python3 "$here/../tools/accumulated_map.py" "$output" >"$output/map.log" 2>&1 &
 mapper=$!

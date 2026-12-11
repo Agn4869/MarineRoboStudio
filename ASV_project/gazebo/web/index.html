@@ -1,17 +1,54 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,"><title>MarineSIM · 近海遥控台</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#edf2f5;color:#102d40;font:14px "Microsoft YaHei",sans-serif}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:18px 3vw;background:white;border-bottom:1px solid #dae4eb}strong{font:700 22px Segoe UI;color:#036880}small{color:#537687;letter-spacing:1px}main{display:grid;grid-template-columns:1fr 354px;gap:18px;padding:2vw 3vw}section,aside{min-width:0;background:white;border-radius:20px;overflow:hidden}section{display:flex;flex-direction:column}aside,footer,.pad{padding:18px}iframe{border:0;flex:1;width:100%;min-height:380px}button{border:none;cursor:pointer;color:#135270;background:#e7f1f6;padding:10px 14px;border-radius:10px;font:inherit}button:hover{filter:brightness(.94)}button:disabled{opacity:.4}#send{background:#007b94;color:white;flex:1}#stop{background:#b64034;color:white}canvas{width:100%;background:#102f43;border-radius:14px;cursor:crosshair;margin:12px 0}input{flex:1;min-width:0;accent-color:#007b94}label{display:flex;gap:12px;margin:15px 0}output{width:46px;text-align:right}#online{color:#067e71}#note{min-height:22px;color:#985228}footer b{font:600 21px Consolas;display:block;margin-top:6px}footer{flex-wrap:wrap}h3{margin:0}#tabs button{flex:1}button.active{background:#133e54;color:white} @media(max-width:850px){main{grid-template-columns:1fr}header small{display:none}aside{max-width:100%}}
-</style>
-<header><strong>MarineSIM　<small>近海试验区　/　ASV 01</small></strong><span id="online">等待 ROS 2 遥测</span></header>
-<main><section><div class="row pad"><select id="vehicle" style="font:600 16px Microsoft YaHei;padding:8px;color:#133e54;border:0"><option>无人艇 · Gazebo</option><option>UVDMS · 水下双臂</option></select><button id="camera">切换全景</button></div>
-<iframe id="view" src="/scene/index.html" title="三维海域"></iframe>
-<footer id="boatStats"><div>航速 m/s<b id="speed">—</b></div><div>航向 °<b id="heading">—</b></div><div>东 / 北 m<b id="pos">—</b></div><div>激光雷达点数<b id="hits">—</b></div></footer><footer id="credit" style="display:none">拖动旋转 · 滚轮缩放　<a href="/uvdms/NOTICE.md" target="_blank">UVDMS © Agn4869 · CC BY-NC 4.0 · 已减面及配色</a></footer></section>
-<aside id="rig" style="display:none"><h3>双臂姿态</h3><p>水下 6 m · 关节运动学预览</p></aside><aside id="asv"><div class="row"><h3>航线与点云</h3><small>青色回波 · 北向上</small></div>
-<canvas id="map" width="636" height="504"></canvas>
-<div class="row"><span id="count">点击海图添加航点</span><button id="clear">清空</button></div>
-<p id="note">等待控制指令</p><div class="row" id="tabs"><button class="active" id="manual">手动</button><button id="auto">自动航线</button></div>
-<label>油门<input id="power" type="range" min="0" max="100" value="0"><output>0%</output></label>
-<label>舵角<input id="helm" type="range" min="-30" max="30" value="0"><output>0°</output></label>
-<div class="row"><button id="send" disabled>下达指令</button><button id="stop">停车</button></div></aside></main>
-<script src="mqtt.min.js"></script><script src="robot.js"></script><script src="station.js"></script></html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MarineSIM · 近海试验区</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="console.css"></head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><defs><linearGradient id="o" x1="0" x2=".8" y2="1"><stop stop-color="#37c4fd"/><stop offset="1" stop-color="#0063e6"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#o)"/><path d="M5 20Q10 21 15 14T30 14M6 25Q12 26 18 20T30 20" stroke="white" stroke-width="2.7" stroke-linecap="round"/></svg>MarineSIM<span>近海试验区</span></div>
+ <div class="picker"><select id="vehicle" aria-label="选择航行器"><option>无人艇 · Gazebo</option><option>UVDMS · 水下双臂</option></select></div>
+ <div id="online" role="status">等待 ROS 2 遥测</div>
+</header>
+<main>
+ <section class="ocean">
+  <iframe id="view" src="/scene/index.html" title="三维海域"></iframe>
+  <canvas id="navMap" hidden aria-label="航海图，点击添加航点，拖动平移"></canvas>
+  <div id="navTools" hidden class="glass"><button id="locate">定位本艇</button><button id="fit">全图</button><span id="length"></span></div>
+  <form id="waypoint" class="glass" hidden><b id="number"></b>
+    <label>东 (m)<input id="east" type="number" step="0.1" min="-400" max="400" required></label>
+    <label>北 (m)<input id="north" type="number" step="0.1" min="-400" max="400" required></label>
+    <div class="row"><button type="button" id="remove">删除</button><button id="correct">确定</button></div>
+  </form>
+  <div class="tools">
+   <div class="location glass"><svg viewBox="0 0 20 20"><path d="M10 1 17 18 10 14 3 18Z" fill="currentColor"/></svg><span id="viewTitle">跟随视角</span></div>
+   <div class="row"><button id="nav" class="glass">航海图</button><button id="camera" class="glass">切换全景</button><button id="edit" class="glass">场景编辑</button></div>
+  </div>
+  <div id="zoom" class="glass" hidden><button id="closer" title="放大">+</button><button id="farther" title="缩小">−</button></div>
+  <footer class="glass" id="boatStats">
+   <div>航速<span><b id="speed">—</b> m/s</span></div>
+   <div>航向<span><b id="heading">—</b> °</span></div>
+   <div>东 / 北<span><b id="pos">—</b> m</span></div>
+   <div>激光雷达<span><b id="hits">—</b> 点</span></div>
+  </footer>
+  <footer class="glass" id="credit" style="display:none">拖动旋转 · 滚轮缩放<a href="/uvdms/NOTICE.md" target="_blank">UVDMS © Agn4869 · CC BY-NC 4.0 · 已减面及配色</a></footer>
+ </section>
+ <aside id="rig" style="display:none"><h2>双臂姿态</h2><p>水下 6 m · 关节运动学预览</p></aside>
+ <aside id="asv">
+  <div class="row"><h2 id="mapTitle">航线与点云</h2><small id="orientation">北向上 ↑</small></div>
+  <div class="chart"><canvas id="map" width="636" height="504" aria-label="海图与激光点云"></canvas></div>
+  <div class="key"><span>无人艇</span><span>障碍物</span><span>激光回波</span></div>
+  <div id="editPanel" hidden>
+   <div class="row"><h2>礁石 <small>Reef</small></h2><small id="sync">等待同步</small></div>
+   <div class="details"><div class="row"><span>东 / 北</span><b id="coords">—</b></div><div class="row"><span>范围内回波</span><b id="echo">—</b></div></div>
+   <p id="guide"></p>
+   <div class="row"><button id="undo">撤销移动</button><button id="reset">恢复初始位置</button></div>
+  </div>
+  <div id="drive"><div class="row"><span id="count">点击海图添加航点</span><button id="clear">清空</button></div>
+   <p id="note">等待控制指令</p><div class="row" id="tabs"><button class="active" id="manual">手动</button><button id="auto">自动航线</button></div>
+   <label>油门<input id="power" type="range" min="0" max="100" value="0"><output>0%</output></label>
+   <label>舵角<input id="helm" type="range" min="-30" max="30" value="0"><output>0°</output></label>
+   <div class="row"><button id="send" disabled>下达指令</button><button id="stop">停车</button></div>
+  </div>
+ </aside>
+</main>
+<script src="mqtt.min.js"></script><script src="robot.js"></script><script src="editor.js"></script><script src="operator_map.js"></script><script src="navigation.js"></script><script src="station.js"></script></body></html>

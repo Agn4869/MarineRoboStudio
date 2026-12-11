@@ -2,6 +2,12 @@
 
 双击 Start_Web.cmd 启动，访问 http://127.0.0.1:18765/ 。Stop_Web.cmd 请求结束本次后台仿真。依赖 Windows Python、NumPy 和原 Gazebo 版环境，WSL 另需 mosquitto、mosquitto_passwd、openssl 和 python3-paho-mqtt。首次使用生成本地场景。端口 18765、21883、29001 只监听回环地址。每次启动生成临时认证信息。不建议同时打开多个控制页面。
 
+### 场景编辑与航海图
+
+打开 http://127.0.0.1:18765/#edit 可在三维俯视图或右侧海图拖动 Reef。松手后由 Gazebo 的 set_pose 服务执行，pose/info 回传后确认。场景仅在本次运行有效。青色点来自实时扫描，已累积的历史地图不会随之擦除。点击撤销可恢复上一次移动。
+
+打开 http://127.0.0.1:18765/#nav 可查看大幅航海图。拖动平移、滚轮缩放，点击添加航点，再点编号可修正或删除。草稿需点击执行航线才下发。导航绘图部分改编自 WangHR 的 marine-robotics-framework/src/operator_ui/web/js/operator.js（MIT），本地 ENU 米制坐标，未使用真实地理定位。当前仅接入一艘仿真无人艇。
+
 无人艇模式由 Gazebo Harmonic 和 ROS 2 Jazzy 驱动，Three.js 根据仿真位置渲染。MQTT 主题 marine/asv/cmd、state、points 位于相同的 marine/asv/ 前缀下。激光点云来自 /asv/points，海图最多显示每帧 600 个平面点。控制心跳超时 2 秒请求停车，艇仍有惯性。仅用于本地模拟。
 
 在左上角选择 UVDMS。模型位于水下 6 米，支持旋转、缩放和双臂关节预览。关节在浏览器内计算，未加载整艇水动力或 Gazebo 碰撞。该功能尚未包含在已发布的 Lite 0.1 安装包。

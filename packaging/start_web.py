@@ -27,4 +27,5 @@ if not live():
         if proc.poll() is not None:raise RuntimeError('See web-error.log')
         time.sleep(.5)
     else:raise RuntimeError('Startup timed out')
-webbrowser.open(url+('#uvdms' if '--uvdms' in sys.argv else ''))
+if '--background' not in sys.argv:
+    webbrowser.open(url+('#edit' if '--edit' in sys.argv else '#uvdms' if '--uvdms' in sys.argv else ''))
