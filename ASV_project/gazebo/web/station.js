@@ -14,6 +14,7 @@ const activeDepth=()=>fleet.diving(vehicle())
 $('edit').insertAdjacentHTML('afterend','<button id="armToggle" class="glass" hidden>双臂</button>')
 $('boatStats').insertAdjacentHTML('beforeend','<div class="vesselDepth" id="depthStat" hidden>实际 / 目标深度<span><b id="depthReadout">—</b> m</span></div>')
 function prepareEdit(){
+ cancelPlan()
  free.set(null)
  fleet.stopForEdit()
  nav.close();nav.deselect();arms=false
@@ -131,7 +132,7 @@ function layout(){
 }
 function routeLabel(){
  const c=current()
- $('count').textContent=c.route.length?c.route.length+' 个航点 · '+(submitted()?'已提交':'草稿'):'点击海图添加航点'
+ $('count').textContent=c.route.length?c.route.length+' 个航点 · '+(submitted()?'已提交':'草稿'):c.mode==='auto'?'点图添加航点或试跑示例':'点击海图添加航点'
 }
 function report(){
  const c=current(),d=c.data
@@ -144,17 +145,24 @@ function report(){
  if(d.complete)message='航线完成'
  else if(d.mode==='auto'){
    if(['no_safe_route','near_obstacle'].includes(d.reason))message='前方受阻，请检查航线'
-   else if(c.active?.route?.length)message+=' · 航点 '+(d.route_index+1)+' / '+c.active.route.length
+   else if(c.active?.route?.length)message+=(client.plan&&c.id==='asv'?' · ROS 2 路线':'')+' · 航点 '+(d.route_index+1)+' / '+c.active.route.length
  }
  if(Number.isInteger(d.seq)&&d.seq>=0)message+=' · 回执 '+d.seq
  $('note').textContent=fleet.names[c.id]+'　'+message
+}
+let planning=null
+function cancelPlan(){
+ planning?.abort()
+ planning=null
 }
 function controls(){
  const c=current(),ok=!!c.data&&live()&&!editor.enabled
  $('armToggle').disabled=!!c.removed
  $('diveDepth').disabled=!ok
  $('helm').disabled=$('power').disabled=c.mode==='auto'||!!c.removed
- $('send').disabled=!ok||(c.mode==='auto'&&!c.route.length)
+ $('send').disabled=!ok||!!planning
+ $('send').textContent=planning?'ROS 2 规划中…':c.mode!=='auto'?'下达指令':!c.route.length?'试跑示例航线':c.id==='asv'&&client.plan?'ROS 2 规划并执行':'执行航线'
+ $('power').parentElement.hidden=$('helm').parentElement.hidden=c.mode==='auto'
  $('stop').disabled=!ok
  for(const k of ['surface','holdDepth','applyDepth'])$(k).disabled=!ok||!activeDepth()
 }
@@ -175,6 +183,7 @@ function tab(k){
  controls()
 }
 function stop(c){
+ cancelPlan()
  fleet.stop(c)
  if(c===current()){sliders();routeLabel();controls();draw()}
 }
@@ -190,7 +199,15 @@ $('holdDepth').onclick=()=>depthCommand(current().data?.depth)
 $('applyDepth').onclick=()=>depthCommand(+$('diveDepth').value)
 $('diveDepth').oninput=()=>{current().depth=+$('diveDepth').value;sliders()}
 for(const k of ['power','helm'])$(k).oninput=()=>{current()[k]=+$(k).value;sliders()}
-for(const k of ['manual','auto'])$(k).onclick=()=>tab(k)
+$('auto').onclick=()=>{
+ tab('auto')
+ if(!nav.on&&!current().route.length)$('nav').click()
+ routeLabel()
+}
+$('manual').onclick=()=>{
+ if(current().mode==='auto'||current().active?.mode==='auto')stop(current())
+ nav.close();tab('manual');layout();frame()
+}
 $('camera').onclick=()=>{current().wide=!current().wide;layout();frame()}
 $('armToggle').onclick=()=>{if(!isRobot())return;free.set(null);nav.close();arms=!arms;layout();frame()}
 $('nav').addEventListener('click',()=>{free.set(null);arms=false;layout();frame()})
@@ -207,10 +224,35 @@ m.addEventListener('click',e=>{
  r.push([Math.round((e.offsetX*636/m.clientWidth-300)/1.13),Math.round((298-e.offsetY*504/m.clientHeight)/1.13)])
  tab('auto');routeLabel();draw()
 })
-$('clear').onclick=()=>{nav.deselect();current().route=[];routeLabel();controls();draw()}
-$('send').onclick=()=>{
+$('clear').onclick=()=>{stop(current());nav.deselect();current().route=[];routeLabel();controls();draw()}
+$('send').onclick=async()=>{
  const c=current()
- if(!live()||!c.data||editor.enabled||(c.mode==='auto'&&!c.route.length))return
+ if(!live()||!c.data||editor.enabled||planning)return
+ if(c.mode==='auto'){
+   stop(c)
+   if(!c.route.length){
+     const a=(90-c.data.heading)*Math.PI/180
+     c.route=[8,16].map(r=>[c.data.east+r*Math.cos(a),c.data.north+r*Math.sin(a)])
+   }
+   if(client.plan&&c.id==='asv'){
+     const controller=planning=new AbortController(),draft=JSON.stringify(c.route)
+     const timer=setTimeout(()=>controller.abort(),8500)
+     controls()
+     try{
+       const path=await client.plan([c.data.east,c.data.north],c.route,controller.signal)
+       if(planning!==controller||c!==current()||editor.enabled||draft!==JSON.stringify(c.route))return
+       c.route=path
+     }catch(err){
+       if(planning===controller)$('count').textContent=controller.signal.aborted?'规划超时，请重试':err.message
+       return
+     }finally{
+       clearTimeout(timer)
+       if(planning===controller)planning=null
+       controls()
+     }
+   }
+   nav.close();layout();frame()
+ }
  const cmd=c.mode==='auto'?{mode:'auto',route:c.route.map(p=>p.slice())}:{mode:'manual',power:c.power/100,helm:c.helm/30}
  if(activeDepth())cmd.depth=c.depth??c.data.target
  fleet.submit(c,cmd)
@@ -218,6 +260,7 @@ $('send').onclick=()=>{
 }
 $('stop').onclick=()=>stop(current())
 $('vehicle').onchange=()=>{
+ cancelPlan()
  $('asv').scrollTop=0
  nav.deselect()
  if(editor.enabled)editor.toggle(false)

@@ -38,8 +38,8 @@ function liteStation(cfg){
    if(!p){c.mode='stop';c.complete=true}
    else{
     const dx=p[0]-c.east,dy=p[1]-c.north,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-c.yaw
-    if(r<.6)c.route_index++
-    else{turn=clamp(2*Math.atan2(Math.sin(a),Math.cos(a)),1);speed=Math.min(r,max*.75)*Math.max(0,Math.cos(a))**2}
+    if(r<.6){c.route_index++;if(c.route_index===c.route.length){c.complete=true;c.mode="stop"}}
+    else{turn=clamp(2*Math.atan2(Math.sin(a),Math.cos(a)),1);speed=Math.min(r,Math.sqrt(3*Math.max(0,r-.2)),max*.75)*Math.max(0,Math.cos(a))**2}
    }
   }
   c.speed+=clamp(speed-c.speed,dt*(speed>c.speed?1.2:2))
@@ -67,7 +67,16 @@ function liteStation(cfg){
   emit(prefix+'state',{...asv,sim,fleet})
  },50)
  setInterval(()=>{snapshot();scan(craft.asv)},400)
- return {connected:true,on(k,fn){events[k]=fn},subscribe(){},publish(topic,raw){
+ async function plan(start,route,signal){
+  const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({start,route,objects}),signal})
+  if(response.status===422)throw Error('航点靠近障碍或无法通行，请调整航线')
+  if(!response.ok)throw Error('ROS 2 暂时不可用，请稍后重试')
+  const data=await response.json()
+  if(!data.path?.length)throw Error('未收到可用航线')
+  return data.path
+ }
+ return {connected:true,plan,on(k,fn){events[k]=fn},subscribe(){},publish(topic,raw){
   const d=JSON.parse(raw)
   if(topic==='marine/scene/pose')return queueMicrotask(()=>edit(d))
   const c=craft[d.vehicle];if(!c)return

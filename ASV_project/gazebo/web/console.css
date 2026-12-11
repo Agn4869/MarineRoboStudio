@@ -93,3 +93,13 @@ output{width:48px;text-align:right;color:#465568}
 #remove{color:#c6372a}
 #correct{color:white;background:var(--blue)}
 @media(max-width:650px){.tools{flex-wrap:wrap}.tools .row{gap:5px}.tools button{padding:9px}.tools .location{display:none}#navTools{top:60px;left:10px}#waypoint{top:108px;left:10px;z-index:2}}
+
+.token-ad{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:24px;padding:16px 17px;border-radius:17px;background:radial-gradient(ellipse at 105% 115%,#a7eced,transparent 59%),linear-gradient(110deg,#f1f7ff,#dcecff);box-shadow:inset 0 0 0 1px #186ce218;color:#12355a;text-decoration:none;transition:box-shadow .18s}
+.token-ad:hover,.token-ad:focus-visible{box-shadow:inset 0 0 0 1px #1377ef99,0 4px 14px #1254ab12}
+.token-copy{display:grid;gap:5px;font-size:12px}
+.token-copy small{color:#486583;font-size:11px}
+.token-copy strong{font-size:16px;letter-spacing:-.3px}
+.token-copy strong span,.token-price{color:#055cc6}
+.token-price{white-space:nowrap;font-size:13px;font-weight:600}
+.token-price b{font-size:32px;letter-spacing:-1.4px}
+@media(max-height:800px){.token-ad{margin-top:14px;padding:10px 13px}}
