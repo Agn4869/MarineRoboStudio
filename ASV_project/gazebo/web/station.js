@@ -2,29 +2,27 @@
 const $=id=>document.getElementById(id),cfg=await (await fetch('/config.json')).json()
 const client=mqtt.connect('ws://127.0.0.1:29001/mqtt',{username:'marine',password:cfg.key,queueQoSZero:false})
 const prefix='marine/asv/',m=$('map'),g=m.getContext('2d')
-let active=null,mode='manual',route=[],state,pts=[],last=0,scan=0,wide=false
-client.on('connect',()=>client.subscribe([prefix+'points',prefix+'state','marine/scene/snapshot','marine/scene/ack']))
-client.on('offline',()=>{active=null;last=0})
-let checking=false
-client.on('reconnect',async()=>{
- if(checking)return
- checking=true
- try{
-   const config=await (await fetch('/config.json',{cache:'no-store'})).json()
-   if(config.key!==cfg.key)location.reload()
- }catch{}finally{checking=false}
-})
-const editor=createEditor({$,cfg,client,m,stop,refresh:()=>{frame();draw()},boat:()=>state,points:()=>pts})
+let state,pts=[],last=0,scan=0,arms=false,robot=null,loading=false
+const fleet=createFleet({$,publish:cmd=>{
+ if(client.connected)client.publish(prefix+'cmd',JSON.stringify(cmd))
+},refresh:()=>{layout();frame()},isEditing:()=>editor.enabled,isChart:()=>nav.on})
+const current=fleet.selected,vehicle=()=>$('vehicle').value
+const live=()=>client.connected&&Date.now()-last<2500
+const submitted=()=>current().active?.mode==='auto'&&JSON.stringify(current().route)===JSON.stringify(current().active.route)
+const isRobot=()=>vehicle()==='uvdms'
+const activeDepth=()=>fleet.diving(vehicle())
+$('edit').insertAdjacentHTML('afterend','<button id="armToggle" class="glass" hidden>双臂</button>')
+$('boatStats').insertAdjacentHTML('beforeend','<div class="vesselDepth" id="depthStat" hidden>实际 / 目标深度<span><b id="depthReadout">—</b> m</span></div>')
+const editor=createEditor({$,cfg,client,m,stop:()=>stop(fleet.craft.asv),refresh:()=>{frame();draw()},boat:()=>state,points:()=>pts})
+const nav=createNavigation({$,cfg,submitted,getRoute:()=>current().route,boat:()=>current().data,cloud:()=>pts,
+ vessels:fleet.vessels,vehicle,editor,refresh:()=>{draw();frame()},change:()=>{tab('auto');routeLabel();draw()}})
 const xy=([x,y])=>editor.enabled?editor.mapXY(x,y):[300+x*1.13,298-y*1.13]
-function path(a,color,fill){
+function path(a,color,fill,width=3){
  if(!a.length)return
  g.beginPath();a.forEach((p,i)=>g[i?'lineTo':'moveTo'](...xy(p)))
- if(fill){g.fillStyle=color;g.fill()}else{g.strokeStyle=color;g.lineWidth=3;g.stroke()}
+ if(fill){g.fillStyle=color;g.fill()}else{g.strokeStyle=color;g.lineWidth=width;g.stroke()}
 }
 function dot(p,r,color){g.beginPath();g.arc(...xy(p),r,0,7);g.fillStyle=color;g.fill()}
-const nav=createNavigation({$,cfg,submitted:()=>active?.mode==='auto'&&JSON.stringify(active.route)===JSON.stringify(route),getRoute:()=>route,boat:()=>state,cloud:()=>pts,editor,refresh:()=>{draw();frame()},change:()=>{
- tab('auto');$('count').textContent=route.length?route.length+' 个航点 · 草稿':'点击海图添加航点';draw()
-}})
 function draw(){
  nav.draw()
  g.clearRect(0,0,636,504)
@@ -44,81 +42,203 @@ function draw(){
  cfg.geo.buoys.forEach(p=>dot(p,3,'#fdb345'))
  cfg.course.obstacles.forEach(o=>dot(o.center_enu,o.radius_m*(editor.enabled?editor.scale:1.13),'#f67758'))
  editor.paint(g)
- if(state){
- const p=[state.east,state.north]
- path([p,...route],'#ffd467');route.forEach(p=>dot(p,6,'#ffd467'))
  pts.forEach(p=>dot(p,3,'#36ffdf'))
- g.save();g.translate(...xy(p));g.rotate(state.heading*Math.PI/180);g.fillStyle='white';g.beginPath();g.moveTo(0,-14);g.lineTo(-8,10);g.lineTo(8,10);g.fill();g.restore()
+ const c=current(),b=c.data
+ if(!editor.enabled&&b){
+   path([[b.east,b.north],...c.route],'#ffd467')
+   c.route.forEach(p=>dot(p,6,'#ffd467'))
+ }
+ for(const v of fleet.vessels()){
+   const focus=v.vessel_id===c.id
+   if(!focus&&editor.enabled)continue
+   const [x,y]=xy([v.eastM,v.northM])
+   g.save();g.translate(x,y)
+   g.fillStyle=focus?'#fff':v.color
+   g.font='bold 18px sans-serif';g.textAlign='center';g.fillText(v.label,0,-21)
+   if(focus){g.beginPath();g.arc(0,0,17,0,Math.PI*2);g.strokeStyle='#ffffffa0';g.lineWidth=2;g.stroke()}
+   g.rotate(v.heading_deg*Math.PI/180)
+   g.beginPath();g.moveTo(0,-14);g.lineTo(-8,10);g.lineTo(8,10);g.fill();g.restore()
  }
 }
-let robot=null,loading=false
 function frame(){
  const v=$('view').contentWindow
+ $('orbit').hidden=isRobot()||editor.enabled||nav.on
  if(!v.ready||nav.on)return
- if($('vehicle').selectedIndex===1){
-   if(!robot&&!loading){
-     loading=true
-     mountRobot(v,$('rig')).then(fn=>{robot=fn}).catch(e=>{$('rig').textContent='加载失败 '+e.message})
-   }
-   if(robot)v.renderFrame({...robot(),time:performance.now()/1000})
+ fleet.bind(v)
+ if(!robot&&!loading&&(isRobot()||fleet.craft.uvdms.data)){
+   loading=true
+   mountRobot(v,$('rig')).then(fn=>{robot=fn;frame()}).catch(e=>{$('rig').textContent='加载失败 '+e.message})
+ }
+ const robotView=robot?.(fleet.craft.uvdms.data?.pose||[-76,-84,-6,0,0])
+ const poses=fleet.poses(),time=state?.sim??performance.now()/1000
+ if(editor.enabled){
+   v.renderFrame(poses)
+   editor.render(v,state)
    return
  }
- if(editor.render(v,state))return
- if(!state)return
- const {east:x,north:y,heading,sim}=state,a=(90-heading)*Math.PI/180
- v.renderFrame({boat:[x,y,0,a,0],time:sim,eye:wide?[8,-346,390]:[x-43*Math.cos(a-.42),y-43*Math.sin(a-.42),16],target:wide?[0,33,0]:[x,y,1]})
+ editor.render(v,state)
+ if(isRobot()){
+   if(robotView)v.renderFrame({...poses,...robotView,time})
+ }else if(current().data)v.renderFrame({...poses,...fleet.view(current()),time})
 }
+function layout(){
+ const c=current()
+ $('edit').hidden=c.id!=='asv'
+ $('armToggle').hidden=!isRobot()
+ $('armToggle').textContent=arms?'航行':'双臂'
+ $('armToggle').classList.toggle('active',arms)
+ $('asv').hidden=arms
+ $('rig').style.display=arms?'block':'none'
+ $('credit').style.display=arms?'flex':'none'
+ $('boatStats').style.display=arms?'none':'flex'
+ $('diveControl').hidden=$('depthStat').hidden=!activeDepth()
+ $('hits').parentElement.parentElement.hidden=activeDepth()
+ $('camera').hidden=isRobot()||editor.enabled||nav.on
+ $('camera').textContent=c.wide?'切换跟随':'切换全景'
+ $('viewTitle').textContent=nav.on?'航海图':editor.enabled?'俯视编辑':isRobot()?'水下视角':c.wide?'全景视角':'跟随视角'
+ if(!editor.enabled)$('mapTitle').textContent=fleet.names[c.id]+' · 航线'
+ document.querySelector('.key span').textContent=fleet.names[c.id]
+ document.querySelector('.key span:last-child').textContent='无人艇回波'
+ $('power').parentElement.firstChild.textContent=c.id==='sail'?'推进':'油门'
+ $('stop').textContent=activeDepth()?'停车悬停':'停车'
+ $('armToggle').title=arms?'返回航线与深度控制':'调节双臂关节'
+}
+function routeLabel(){
+ const c=current()
+ $('count').textContent=c.route.length?c.route.length+' 个航点 · '+(submitted()?'已提交':'草稿'):'点击海图添加航点'
+}
+function report(){
+ const c=current(),d=c.data
+ $('pos').textContent=d?d.east.toFixed(1)+' / '+d.north.toFixed(1):'—'
+ $('speed').textContent=d?d.speed.toFixed(2):'—'
+ $('heading').textContent=d?d.heading.toFixed(1):'—'
+ $('depthReadout').textContent=activeDepth()&&d?d.depth.toFixed(2)+' / '+d.target.toFixed(2):'—'
+ if(!d){$('note').textContent='等待'+fleet.names[c.id]+'遥测';return}
+ let message={auto:'自动航行',manual:'手动驾驶',stop:'停车'}[d.mode]||'等待回执'
+ if(d.complete)message='航线完成'
+ else if(d.mode==='auto'){
+   if(['no_safe_route','near_obstacle'].includes(d.reason))message='前方受阻，请检查航线'
+   else if(c.active?.route?.length)message+=' · 航点 '+(d.route_index+1)+' / '+c.active.route.length
+ }
+ if(Number.isInteger(d.seq)&&d.seq>=0)message+=' · 回执 '+d.seq
+ $('note').textContent=fleet.names[c.id]+'　'+message
+}
+function controls(){
+ const c=current(),ok=!!c.data&&live()
+ $('send').disabled=!ok||(c.mode==='auto'&&!c.route.length)
+ $('stop').disabled=!ok
+ for(const k of ['surface','holdDepth','applyDepth'])$(k).disabled=!ok||!activeDepth()
+}
+function sliders(){
+ const c=current()
+ for(const k of ['power','helm']){
+   $(k).value=c[k]
+   $(k).nextElementSibling.value=c[k]+(k==='power'?'%':'°')
+ }
+ $('diveDepth').value=c.depth??.55
+ $('depthValue').value=(c.depth??.55).toFixed(2)+' m'
+}
+function tab(k){
+ current().mode=k
+ for(const id of ['manual','auto'])$(id).classList.toggle('active',k===id)
+ $('helm').disabled=$('power').disabled=k==='auto'
+ $('send').textContent=k==='auto'?'执行航线':'下达指令'
+ controls()
+}
+function stop(c){
+ fleet.stop(c)
+ if(c===current()){sliders();routeLabel();controls();draw()}
+}
+function depthCommand(depth){
+ const c=current()
+ if(!activeDepth()||!live()||!c.data||!Number.isFinite(depth))return
+ c.depth=Math.max(.55,Math.min(15,depth))
+ fleet.submit(c,{...(c.active||{mode:'stop'}),depth:c.depth})
+ sliders()
+}
+$('surface').onclick=()=>depthCommand(.55)
+$('holdDepth').onclick=()=>depthCommand(current().data?.depth)
+$('applyDepth').onclick=()=>depthCommand(+$('diveDepth').value)
+$('diveDepth').oninput=()=>{current().depth=+$('diveDepth').value;sliders()}
+for(const k of ['power','helm'])$(k).oninput=()=>{current()[k]=+$(k).value;sliders()}
+for(const k of ['manual','auto'])$(k).onclick=()=>tab(k)
+$('camera').onclick=()=>{current().wide=!current().wide;layout();frame()}
+$('armToggle').onclick=()=>{if(!isRobot())return;nav.close();arms=!arms;layout();frame()}
+$('nav').addEventListener('click',()=>{arms=false;layout();frame()})
+$('edit').addEventListener('click',e=>{if(vehicle()!=='asv')e.stopImmediatePropagation()},true)
+$('edit').addEventListener('click',()=>{layout();frame()})
+m.onclick=e=>{
+ const r=current().route
+ if(editor.enabled||r.length>=32)return
+ r.push([Math.round((e.offsetX*636/m.clientWidth-300)/1.13),Math.round((298-e.offsetY*504/m.clientHeight)/1.13)])
+ tab('auto');routeLabel();draw()
+}
+$('clear').onclick=()=>{nav.deselect();current().route=[];routeLabel();controls();draw()}
+$('send').onclick=()=>{
+ const c=current()
+ if(!live()||!c.data||editor.enabled||(c.mode==='auto'&&!c.route.length))return
+ const cmd=c.mode==='auto'?{mode:'auto',route:c.route.map(p=>p.slice())}:{mode:'manual',power:c.power/100,helm:c.helm/30}
+ if(activeDepth())cmd.depth=c.depth??c.data.target
+ fleet.submit(c,cmd)
+ routeLabel();draw()
+}
+$('stop').onclick=()=>stop(current())
+$('vehicle').onchange=()=>{
+ $('asv').scrollTop=0
+ nav.deselect()
+ if(editor.enabled)editor.toggle(false)
+ arms=false
+ layout();sliders();tab(current().mode);routeLabel();report();frame();draw()
+}
+client.on('connect',()=>client.subscribe([prefix+'points',prefix+'state','marine/scene/snapshot','marine/scene/ack']))
+client.on('offline',()=>{fleet.disconnect();last=0;controls()})
+let checking=false
+client.on('reconnect',async()=>{
+ if(checking)return
+ checking=true
+ try{
+   const config=await (await fetch('/config.json',{cache:'no-store'})).json()
+   if(config.key!==cfg.key)location.reload()
+ }catch{}finally{checking=false}
+})
 client.on('message',(topic,b)=>{
  const d=JSON.parse(b.toString())
- if(topic.startsWith("marine/scene/")){editor.receive(topic,d);return}
+ if(topic.startsWith('marine/scene/')){editor.receive(topic,d);return}
  if(topic===prefix+'points'){pts=d.xy;scan=Date.now();$('hits').textContent=d.count;draw();return}
- last=Date.now();state=d
- $('pos').textContent=d.east.toFixed(1)+' / '+d.north.toFixed(1)
- $('speed').textContent=d.speed.toFixed(2);$('heading').textContent=d.heading.toFixed(1)
- $('note').textContent=d.complete&&d.mode==='auto'?'航线完成':['no_safe_route','near_obstacle'].includes(d.reason)&&d.mode==='auto'?'前方受阻，请检查航线':({auto:'自动航行',manual:'手动驾驶',stop:'停车'})[d.mode]+(d.seq<0?'':'　·　回执 '+d.seq)
- if(!$('vehicle').selectedIndex)frame()
- draw()
+ if(topic!==prefix+'state')return
+ const initial=current().depth==null
+ last=Date.now();state=d;fleet.update(d)
+ if(initial&&activeDepth())sliders()
+ report();controls();frame();draw()
 })
-function transmit(){if(active&&client.connected)client.publish(prefix+'cmd',JSON.stringify(active))}
-function stop(){active={mode:'stop'};transmit();active=null;$('power').value=$('helm').value=0;sliders()}
-function sliders(){for(const k of ['power','helm'])$(k).nextElementSibling.value=$(k).value+(k==='power'?'%':'°')}
-function tab(k){mode=k;for(const id of ['manual','auto'])$(id).classList.toggle('active',k===id)
- $('helm').disabled=$('power').disabled=k==='auto';$('send').textContent=k==='auto'?'执行航线':'下达指令'}
-for(const k of ['manual','auto'])$(k).onclick=()=>tab(k)
-$('camera').onclick=()=>{wide=!wide;$('viewTitle').textContent=wide?'全景视角':'跟随视角';$('camera').textContent=wide?'切换跟随':'切换全景';frame()}
-$('power').oninput=$('helm').oninput=sliders
-m.onclick=e=>{if(editor.enabled)return;if(route.length>=32)return;route.push([Math.round((e.offsetX*636/m.clientWidth-300)/1.13),Math.round((298-e.offsetY*504/m.clientHeight)/1.13)]);tab('auto');$('count').textContent=route.length+' 个航点';draw()}
-$('clear').onclick=()=>{nav.deselect();route=[];$('count').textContent='点击海图添加航点';draw()}
-$('send').onclick=()=>{if(mode==='auto'&&!route.length)return
- if(mode==='auto')$('count').textContent=route.length+' 个航点 · 已提交'
- active={mode,route:route.slice(),power:$('power').value/100,helm:$('helm').value/30};transmit()}
-$('stop').onclick=stop
-$('vehicle').onchange=()=>{
- const sub=$('vehicle').selectedIndex===1
- if(sub){nav.close();editor.toggle(false);stop()}
- $('nav').hidden=sub
- $('edit').hidden=sub
- $('viewTitle').textContent=sub?'水下视角':wide?'全景视角':'跟随视角'
- for(const id of ['rig','credit','boatStats','asv','camera']){
-   const visible=['rig','credit'].includes(id)===sub
-   $(id).style.display=visible?(['boatStats','credit'].includes(id)?'flex':'block'):'none'
- }
- frame()
-}
+$('view').addEventListener('load',frame)
+window.addEventListener('hashchange',()=>{
+ const target=location.hash.slice(1)
+ if(!['asv','uvdms','sail','sub','edit','nav'].includes(target))return
+ nav.close()
+ $('vehicle').value=['edit','nav'].includes(target)?'asv':target
+ $('vehicle').onchange()
+ if(target==='edit')editor.toggle(true)
+ if(target==='nav')$('nav').click()
+})
+$('vehicle').onchange()
 if(location.hash==='#nav')$('nav').click()
 if(location.hash==='#edit')editor.toggle(true)
-if(location.hash==='#uvdms'){$('vehicle').selectedIndex=1;$('vehicle').onchange()}
-setInterval(()=>{if($('vehicle').selectedIndex)frame()},50)
-window.addEventListener('pagehide',stop)
+if(['#uvdms','#sail','#sub'].includes(location.hash)){
+ $('vehicle').value=location.hash.slice(1);$('vehicle').onchange()
+
+}
+setInterval(()=>{if(isRobot()&&!nav.on)frame()},50)
+window.addEventListener('pagehide',()=>fleet.shutdown())
 setInterval(()=>{
  editor.tick()
- const live=client.connected&&Date.now()-last<2500
- if(!live)active=null
+ const ok=live()
+ if(!ok)fleet.disconnect()
  if(Date.now()-scan>2000){pts=[];$('hits').textContent='—';draw()}
- $('online').classList.toggle('live',live)
- $('online').textContent=live?'MQTT 在线　'+state.sim.toFixed(1)+' s':'遥测离线 · 控制暂停'
- $('send').disabled=!live||(mode==='auto'&&!route.length)
- transmit()
+ $('online').classList.toggle('live',ok)
+ $('online').textContent=ok?'MQTT 在线　'+state.sim.toFixed(1)+' s':'遥测离线 · 控制暂停'
+ controls()
+ if(ok)fleet.heartbeat()
 },350)
 draw()
 })()

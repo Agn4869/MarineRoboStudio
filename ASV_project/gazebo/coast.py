@@ -13,6 +13,21 @@ BUOYS = ((-183, -21), (-168, -18), (-153, -16), (-138, -15),
          (150, -84), (150, -69), (150, -54))
 
 
+BUOY_COLORS = {"amber": (1, .43, .035), "white": (.9, .87, .72)}
+
+
+def buoy_faces(x=0., y=0.):
+    """Return the same waterline-relative geometry for the chart and web entities."""
+    groups = defaultdict(list)
+    for lo, hi, r, s, key in [(-.65, .35, 1, 1, 'amber'), (.35, .72, 1, .38, 'amber'),
+                              (.72, 1.4, .38, .28, 'white'), (1.4, 1.65, .28, .28, 'amber')]:
+        low, high = [[(x+rad*cos(j*tau/10), y+rad*sin(j*tau/10), z) for j in range(10)]
+                     for z, rad in ((lo, r), (hi, s))]
+        groups[key].extend((low[j-1],low[j],high[j],high[j-1]) for j in range(10))
+        groups[key].extend((low[::-1], high))
+    return groups
+
+
 def island_point(island, angle, radius=1.0):
     cx, cy, rx, ry = island
     w = radius*(1+.064*sin(5*angle)+.036*cos(9*angle)+.02*sin(17*angle))
@@ -29,7 +44,7 @@ def map_geometry():
                 moored_ship=MOORED_SHIP,sailboat=SAILBOAT,submarine=SUBMARINE)
 
 
-def populate(world, assets, static_link, mesh_visual, flags):
+def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=False):
     rng = Random(175)
     rand = rng.uniform
     faces = defaultdict(list)
@@ -37,8 +52,8 @@ def populate(world, assets, static_link, mesh_visual, flags):
     colors = dict(wet=(.51,.38,.21), sand=(.85,.71,.46), dune=(.69,.58,.33),
                   grass=(.27,.35,.12), rock=(.27,.27,.24), slate=(.16,.19,.19),
                   bark=(.31,.19,.10), wood=(.64,.48,.29), leaf=(.10,.29,.095),
-                  pine=(.065,.205,.125), tip=(.29,.43,.115), white=(.9,.87,.72),
-                  amber=(1,.43,.035), shark=(.15,.25,.31), belly=(.68,.75,.74), eye=(.02,.025,.03))
+                  pine=(.065,.205,.125), tip=(.29,.43,.115), **BUOY_COLORS,
+                  shark=(.15,.25,.31), belly=(.68,.75,.74), eye=(.02,.025,.03))
     def bridge(a,b,key):
         for i in range(len(a)):
             faces[key].append((a[i-1],a[i],b[i],b[i-1]))
@@ -137,9 +152,10 @@ def populate(world, assets, static_link, mesh_visual, flags):
                 r=rand(.91,1.01)
                 x,y,z=point(a,r,.16+5.3*(1-r))
                 stone(x,y,z-.09,rand(.14,.47),rng.choice(["rock","slate"]))
-    for x,y in BUOYS:
-        for lo,hi,r,s,k in [(-.65,.35,1,1,'amber'),(.35,.72,1,.38,'amber'),(.72,1.4,.38,.28,'white'),(1.4,1.65,.28,.28,'amber')]:
-            pole((x,y,lo),(x,y,hi),r,s,k)
+    if not separate_buoys:
+        for x,y in BUOYS:
+            for key, polygons in buoy_faces(x,y).items():
+                faces[key].extend(polygons)
     for x,y,z,a in [(-54,-88,-.37,.36),(-64,-93,-.68,2.5)]:
         def P(u,v,w):
             return x+u*cos(a)-v*sin(a),y+u*sin(a)+v*cos(a),z+w

@@ -52,7 +52,14 @@ canvas{display:block;width:100%;background:radial-gradient(ellipse at center,#16
 .details .row{padding:14px 0;font-size:13px;color:var(--secondary)}
 .details .row+.row{border-top:1px solid var(--line)}
 .details b{font-weight:600;color:#182837;font-size:15px}
-#sync{color:#087a54}
+#sync{color:#087a54;white-space:nowrap}
+#object{appearance:auto;padding:8px;max-width:60%;text-align:left}
+#editPanel button{white-space:nowrap;padding:10px 6px;font-size:13px}
+#addTools{margin-top:12px}
+#editPanel .details{margin-top:12px}
+#erase{color:#cc322e;background:#fff0ef}
+#save,#addTools button.active{color:white;background:#0678ed}
+#editPanel #guide{margin:10px 0;min-height:40px;line-height:1.55}
 p{font-size:13px;color:var(--secondary);line-height:1.75;margin:14px 0}
 #guide{min-height:48px}
 #editPanel button,#tabs button,#send{flex:1}

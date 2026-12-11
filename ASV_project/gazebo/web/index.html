@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MarineSIM · 近海试验区</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="console.css"></head>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="console.css"><link rel="stylesheet" href="fleet.css"></head>
 <body>
 <header>
  <div class="brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><defs><linearGradient id="o" x1="0" x2=".8" y2="1"><stop stop-color="#37c4fd"/><stop offset="1" stop-color="#0063e6"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#o)"/><path d="M5 20Q10 21 15 14T30 14M6 25Q12 26 18 20T30 20" stroke="white" stroke-width="2.7" stroke-linecap="round"/></svg>MarineSIM<span>近海试验区</span></div>
@@ -32,16 +32,17 @@
   </footer>
   <footer class="glass" id="credit" style="display:none">拖动旋转 · 滚轮缩放<a href="/uvdms/NOTICE.md" target="_blank">UVDMS © Agn4869 · CC BY-NC 4.0 · 已减面及配色</a></footer>
  </section>
- <aside id="rig" style="display:none"><h2>双臂姿态</h2><p>水下 6 m · 关节运动学预览</p></aside>
+ <aside id="rig" style="display:none"><h2>双臂姿态</h2><p>双臂关节 · 运动学预览</p></aside>
  <aside id="asv">
   <div class="row"><h2 id="mapTitle">航线与点云</h2><small id="orientation">北向上 ↑</small></div>
   <div class="chart"><canvas id="map" width="636" height="504" aria-label="海图与激光点云"></canvas></div>
   <div class="key"><span>无人艇</span><span>障碍物</span><span>激光回波</span></div>
   <div id="editPanel" hidden>
-   <div class="row"><h2>礁石 <small>Reef</small></h2><small id="sync">等待同步</small></div>
+   <div class="row"><select id="object" aria-label="选择场景物体"></select><small id="sync">等待同步</small></div>
+   <div class="row" id="addTools"><button id="addReef">＋ 礁石</button><button id="addBuoy">＋ 浮标</button><button id="erase">删除</button></div>
    <div class="details"><div class="row"><span>东 / 北</span><b id="coords">—</b></div><div class="row"><span>范围内回波</span><b id="echo">—</b></div></div>
    <p id="guide"></p>
-   <div class="row"><button id="undo">撤销移动</button><button id="reset">恢复初始位置</button></div>
+   <div class="row"><button id="undo">撤销</button><button id="reset">归位</button><button id="save">保存场景</button></div>
   </div>
   <div id="drive"><div class="row"><span id="count">点击海图添加航点</span><button id="clear">清空</button></div>
    <p id="note">等待控制指令</p><div class="row" id="tabs"><button class="active" id="manual">手动</button><button id="auto">自动航线</button></div>
@@ -51,4 +52,4 @@
   </div>
  </aside>
 </main>
-<script src="mqtt.min.js"></script><script src="robot.js"></script><script src="editor.js"></script><script src="operator_map.js"></script><script src="navigation.js"></script><script src="station.js"></script></body></html>
+<script src="mqtt.min.js"></script><script src="robot.js"></script><script src="editor.js"></script><script src="operator_map.js"></script><script src="navigation.js"></script><script src="fleet.js"></script><script src="station.js"></script></body></html>

@@ -2,6 +2,8 @@
 """Generate the Gazebo ASV course and its local OBJ assets (standard library only)."""
 
 import argparse
+from copy import deepcopy
+import re
 from collections import defaultdict
 import json
 import math
@@ -304,6 +306,57 @@ def obstacle(world, assets, spec):
             mesh_visual(link, assets, f"{name}_stone_{i}", polygons, rgb, 0.92, 0)
 
 
+def web_obstacles(world, assets, course, reef_base):
+    """Build reusable local-frame prototypes even when the saved scene is empty."""
+    from coast import BUOYS, BUOY_COLORS, buoy_faces
+
+    prototypes = ET.Element("sdf", version="1.10")
+    positions = {}
+    for spec in course["obstacles"]:
+        positions[spec["name"]] = spec["center_enu"]
+        obstacle(prototypes, assets, dict(spec, center_enu=(0, 0)))
+    positions.update({f"Buoy{i}": xy for i, xy in enumerate(BUOYS, 1)})
+    link = static_link(prototypes, "Buoy", 0, 0)
+    collision = add(link, "collision", name="buoy_envelope")
+    pose(collision, 0, 0, .5, 0, 0, 0)
+    cylinder = add(add(collision, "geometry"), "cylinder")
+    add(cylinder, "radius", 1)
+    add(cylinder, "length", 2.3)
+    for key, faces in buoy_faces().items():
+        mesh_visual(link, assets, "buoy_"+key, faces, BUOY_COLORS[key], .84, 0,
+                    flags=NON_TARGET_FLAGS | LIDAR_MASK, double_sided=True)
+    models = {m.get("name"): m for m in prototypes}
+    if reef_base is not None and "Reef" in models:
+        models["Reef"].find("link").append(reef_base)
+    station = os.environ.get("ASV_STATION_DIR")
+    if station:
+        templates = Path(station) / "templates"
+        templates.mkdir(exist_ok=True, parents=True)
+        for kind, prototype in models.items():
+            root = ET.Element("sdf", version="1.10")
+            root.append(deepcopy(prototype))
+            for uri in root.iter():
+                if uri.tag in ("uri", "albedo_map", "normal_map"):
+                    uri.text = (assets.parent / uri.text).resolve().as_posix()
+            ET.indent(root)
+            ET.ElementTree(root).write(templates / (kind+".sdf"), encoding="utf-8",
+                                       xml_declaration=True)
+        saved = Path(station) / "objects.json"
+        if os.environ.get("MARINE_KEY") != "export" and saved.is_file():
+            positions = json.loads(saved.read_text(encoding="utf-8-sig"))
+    if not isinstance(positions, dict):
+        raise ValueError("objects.json must be an object of ENU coordinate pairs")
+    for name, xy in positions.items():
+        kind = re.sub(r"[0-9]+$", "", name)
+        if kind not in models or not isinstance(xy, (list, tuple)) or len(xy) != 2 or not all(
+                type(n) in (int, float) and math.isfinite(n) for n in xy):
+            raise ValueError(f"Invalid station object or position: {name}")
+        instance = deepcopy(models[kind])
+        instance.set("name", name)
+        instance.find("pose").text = vector_text((*xy, 0, 0, 0, 0))
+        world.append(instance)
+
+
 def ocean_mesh(path, span):
     """Keep the course densely tessellated and extend to the horizon without a seam."""
     half = max(240., 2.3 * span)
@@ -477,8 +530,10 @@ def generate(course, output, scene_only):
     overview(world, course, x, y, span)
     sea(world, assets, x, y, span)
     harbor_backdrop(world, assets)
-    for spec in course["obstacles"]:
-        obstacle(world, assets, spec)
+    web = "MARINE_KEY" in os.environ
+    if not web:
+        for spec in course["obstacles"]:
+            obstacle(world, assets, spec)
     boat(world, assets, course, scene_only)
     ship = static_link(world, "moored_ship", *MOORED_SHIP)
     fleet_mesh(ship, assets, "ship", (-10, 0, .2), (.234,)*3)
@@ -489,10 +544,11 @@ def generate(course, output, scene_only):
         from sailboat import build_sailboat
         build_sailboat(static_link(world, "sailboat", *SAILBOAT), assets, mesh_visual, NON_TARGET_FLAGS)
         from coast import populate
-        populate(world, assets, static_link, mesh_visual, NON_TARGET_FLAGS)
+        populate(world, assets, static_link, mesh_visual, NON_TARGET_FLAGS, separate_buoys=web)
+    reef_base = None
     if station:
         from underwater import populate as seabed
-        seabed(world, assets)
+        reef_base = seabed(world, assets, separate_reef=web)
         sub_model = world.find("model[@name='surfaced_submarine']")
         sub_model.find("pose").text = "-47 -92 -0.55 0 0 0"
         for visual in sub.findall("visual"):
@@ -504,6 +560,8 @@ def generate(course, output, scene_only):
           <camera><horizontal_fov>1.05</horizontal_fov><image><width>960</width>
           <height>540</height></image><clip><near>0.2</near><far>4500</far></clip>
           </camera></sensor></link></model>"""))
+    if web:
+        web_obstacles(world, assets, course, reef_base)
     ET.indent(sdf)
     world_path = output / "asv_demo.sdf"
     ET.ElementTree(sdf).write(world_path, encoding="utf-8", xml_declaration=True)

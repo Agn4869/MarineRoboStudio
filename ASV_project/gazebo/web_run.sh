@@ -5,6 +5,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export ASV_STATION_DIR="$PWD/../results/web-$(date +%Y%m%d-%H%M%S)-$$" ASV_COAST=scan
 export ASV_ROS_DOMAIN_ID=$((10+$$%80))
 mkdir -p "$ASV_STATION_DIR"
+python3 scene_sync.py
 temp=$(mktemp -d)
 export MARINE_KEY=$(openssl rand -hex 24)
 mosquitto_passwd -b -c "$temp/pass" marine "$MARINE_KEY"

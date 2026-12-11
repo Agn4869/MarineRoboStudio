@@ -1,5 +1,5 @@
-function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,change}){
- const c=$('navMap'),g=c.getContext('2d'),track=[]
+function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,change,vessels,vehicle}){
+ const c=$('navMap'),g=c.getContext('2d')
  const s={centerEastM:0,centerNorthM:40,pixelsPerMeter:1.2,waypoints:[],vessels:[],selectedWaypointIndex:-1}
  const map=operatorMap(c,s),project=p=>map.worldToScreen(...p)
  let down=null
@@ -20,10 +20,7 @@ function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,ch
    g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
  }
  function draw(){
-   const b=boat(),last=track.at(-1)
-   if(b&&(!last||Math.hypot(b.east-last[0],b.north-last[1])>.4)){
-     track.push([b.east,b.north]);if(track.length>1500)track.shift()
-   }
+   const b=boat()
    if(c.hidden)return
    const w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio)
    if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
@@ -37,7 +34,8 @@ function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,ch
    for(const o of cfg.course.obstacles)dot(o.center_enu,Math.max(4,o.radius_m*s.pixelsPerMeter),'#ed795c')
    for(const p of cloud())dot(p,2,'#36ffdf')
    s.waypoints=getRoute()
-   s.vessels=b?[{eastM:b.east,northM:b.north,heading_deg:b.heading,vessel_id:'ASV',track}]:[]
+   s.vessels=vessels()
+   s.focusedVesselId=vehicle()
    let length=0
    if(b&&s.waypoints.length){
      const pts=[[b.east,b.north],...s.waypoints]
@@ -46,7 +44,18 @@ function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,ch
      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(z.x,z.y);g.setLineDash([6,6]);g.strokeStyle='#ffad64';g.lineWidth=2;g.stroke();g.setLineDash([])
    }
    $('length').textContent=s.waypoints.length?map.formatMeters(length)+(submitted()?' · 已提交':' · 草稿'):'点图规划 · 滚轮缩放'
-   map.drawTracks();map.drawVessels();map.drawWaypointPath();map.drawNorthArrow(w);map.drawScale(w,h-86)
+   map.drawTracks();map.drawWaypointPath();map.drawVessels()
+   for(const vessel of s.vessels){
+     const {x,y}=project([vessel.eastM,vessel.northM])
+     const selected=vessel.vessel_id===s.focusedVesselId
+     g.font=selected?'bold 13px sans-serif':'12px sans-serif'
+     g.textAlign='center';g.textBaseline='bottom'
+     g.strokeStyle='#122c42';g.lineWidth=3
+     g.strokeText(vessel.label,x,y-24)
+     g.fillStyle=selected?'#ffffff':vessel.color
+     g.fillText(vessel.label,x,y-24)
+   }
+   map.drawNorthArrow(w);map.drawScale(w,h-86)
  }
  function close(){
    if(c.hidden)return
@@ -74,7 +83,7 @@ function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,ch
  }
  c.onpointerdown=e=>{
    c.setPointerCapture(e.pointerId)
-   down={x:e.offsetX,y:e.offsetY,e:s.centerEastM,n:s.centerNorthM}
+   down={x:e.offsetX,y:e.offsetY,e:s.centerEastM,n:s.centerNorthM,vehicle:vehicle()}
  }
  c.onpointermove=e=>{
    if(!down)return
@@ -84,16 +93,16 @@ function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,ch
  }
  c.onpointercancel=()=>{down=null}
  c.onpointerup=e=>{
-   const pan=down?.pan;down=null;if(pan)return
+   const start=down;down=null;if(!start||start.pan||start.vehicle!==vehicle())return
    const i=map.findWaypointAtScreen(e.offsetX,e.offsetY)
    if(i!==null){select(i);draw();return}
    const p=map.screenToWorld(e.offsetX,e.offsetY),r=getRoute()
    if(r.length>=32||Math.max(Math.abs(p.eastM),Math.abs(p.northM))>400)return
    r.push([p.eastM,p.northM].map(n=>Math.round(n*10)/10));select(-1);change()
  }
- $('remove').onclick=()=>{getRoute().splice(s.selectedWaypointIndex,1);select(-1);change()}
+ $('remove').onclick=()=>{if(s.selectedWaypointIndex<0)return;getRoute().splice(s.selectedWaypointIndex,1);select(-1);change()}
  $('waypoint').onsubmit=e=>{
-   e.preventDefault();getRoute()[s.selectedWaypointIndex]=[+$('east').value,+$('north').value];select(-1);change()
+   e.preventDefault();if(s.selectedWaypointIndex<0)return;getRoute()[s.selectedWaypointIndex]=[+$('east').value,+$('north').value];select(-1);change()
  }
  new ResizeObserver(draw).observe(c)
  return {get on(){return !c.hidden},draw,close,deselect:()=>select(-1)}

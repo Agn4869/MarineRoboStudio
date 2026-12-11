@@ -35,7 +35,7 @@ async function mountRobot(v,panel){
      links[j.child].quaternion.setFromAxisAngle(axis,angle)
    }
  }
- let yaw=-.82,pitch=.47,range=1.86
+ let yaw=-.82,pitch=.47,range=2.46
  const controls=document.createElement('div');panel.append(controls)
  for(const arm of ['A','B']){
    const h=document.createElement('b');h.textContent='机械臂 '+arm;controls.append(h)
@@ -52,11 +52,15 @@ async function mountRobot(v,panel){
  const reset=document.createElement('button');reset.textContent='关节归零'
  reset.onclick=()=>controls.querySelectorAll('input').forEach(e=>{e.value=0;e.oninput()});panel.append(reset)
  const canvas=v.document.querySelector('canvas')
- canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
- canvas.onpointermove=e=>{if(e.buttons){yaw-=e.movementX*.008;pitch=Math.max(-1.4,Math.min(1.4,pitch+e.movementY*.008))}}
- canvas.onwheel=e=>{range=Math.max(.45,Math.min(9,range*Math.exp(.001*e.deltaY)))}
+ const enabled=()=>document.getElementById('vehicle').value==='uvdms'&&document.getElementById('navMap').hidden
+ canvas.addEventListener('pointerdown',e=>{if(enabled())canvas.setPointerCapture(e.pointerId)})
+ canvas.addEventListener("pointermove",e=>{if(enabled()&&e.buttons){yaw-=e.movementX*.008;pitch=Math.max(-1.4,Math.min(1.4,pitch+e.movementY*.008))}})
+ canvas.addEventListener("wheel",e=>{if(enabled())range=Math.max(.45,Math.min(32,range*Math.exp(.001*e.deltaY)))})
  pose()
- return ()=>{const h=Math.cos(pitch)*range
- return {target:[-76,-84,-5.84],eye:[-76+h*Math.cos(yaw),-84+h*Math.sin(yaw),-5.84+range*Math.sin(pitch)]}}
+ return (p=[-76,-84,-6,0,0])=>{
+   robot.position.fromArray(p);robot.rotation.set(0,p[4],p[3],'ZYX')
+   const [x,y,z]=p,h=Math.cos(pitch)*range
+   return {target:[x,y,z+.045],eye:[x+h*Math.cos(yaw),y+h*Math.sin(yaw),Math.min(-.15,z+.045+range*Math.sin(pitch))]}
+ }
 }
 

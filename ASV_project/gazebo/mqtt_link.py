@@ -13,6 +13,9 @@ class Link:
         self.client=c=mqtt.Client()
         c.username_pw_set('marine',os.environ['MARINE_KEY'])
         from scene_sync import Scene
+        from web_fleet import WebFleet
+        self.fleet=WebFleet()
+        self.sent={}
         self.scene=Scene(c)
         def connected(client,*args):
             client.subscribe([('marine/asv/cmd',0),('marine/scene/pose',0)])
@@ -36,6 +39,9 @@ class Link:
                 route=d.get('route')
                 if not isinstance(route,list) or not 1<=len(route)<=32:return
                 if not all(isinstance(p,list) and len(p)==2 and all(valid(x,400) for x in p) for p in route):return
+            if d.get('vehicle','asv')!='asv':
+                self.fleet.command(d)
+                return
             self.latest=(time.monotonic(),d)
         except (ValueError,RecursionError):return
 
@@ -61,6 +67,14 @@ class Link:
         self.publish('points',dict(count=len(pts),xy=pts[::max(1,math.ceil(len(pts)/600)),:2].round(2).tolist()))
 
     def publish(self,key,data):
+        if key=='state':
+            data['fleet']=self.fleet.update(data['sim'])
+            for vessel,name in [('sub','surfaced_submarine'),('sail','sailboat'),('uvdms','uvdms')]:
+                pose=data['fleet'][vessel]['pose']
+                line='move '+name+' '+' '.join(f'{v:.6f}' for v in pose)
+                if self.sent.get(name)!=line:
+                    self.scene.write(line)
+                    self.sent[name]=line
         if self.client.is_connected():
             self.client.publish('marine/asv/'+key,json.dumps(data,allow_nan=False,separators=(',',':')))
 

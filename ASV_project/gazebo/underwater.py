@@ -7,7 +7,7 @@ import shutil
 import xml.etree.ElementTree as ET
 
 
-def populate(world, assets):
+def populate(world, assets, *, separate_reef=False):
     if world.find("model[@name='dive_habitat']") is not None:
         return
     model = ET.SubElement(world, 'model', name='dive_habitat')
@@ -125,8 +125,14 @@ def populate(world, assets):
         mesh('kelp'+str(i),leaves[i],color,two_sided=True)
 
     # Join the cut edges of the original shallow islands to the ocean bed.
-    slopes = []
+    slopes, reef_faces = [], []
     for X,Y,rx,ry in [*ISLANDS,(-41,-48,7,7),(HARBOR[0],HARBOR[1]+16,76,37)]:
+        # Keep the generation order (and random offsets) identical, even when
+        # the user removes or duplicates the reef. Only its local origin changes.
+        target = slopes
+        if separate_reef and rx == 7:
+            X,Y=0,0
+            target=reef_faces
         prev=None
         for radius,depth in [(1.0,-.42),(1.12,-1.75),(1.23,-5),(1.3,-11),(1.48,-17),(1.7,-26)]:
             ring=[]
@@ -138,13 +144,18 @@ def populate(world, assets):
                 x,y=X+rx*t*cos(a),Y+ry*t*sin(a)
                 ring.append((x,y,depth+rand(-.07,.07)*abs(depth),i/7,depth*.14))
             if prev:
-                slopes.extend((ring[i-1],ring[i],prev[i],prev[i-1]) for i in range(112))
+                target.extend((ring[i-1],ring[i],prev[i],prev[i-1]) for i in range(112))
             prev=ring
             if depth==-.42:
-                slopes.append(ring[::-1])
+                target.append(ring[::-1])
     mesh('island_slopes',slopes,(.068,.28,.32),'coast_sand_rocks_02',(.004,.048,.071),True)
     for name, fragment in [('surface',FRAGMENT), ('horizon',HORIZON)]:
         _attach(link.find(f"visual[@name='{name}']"), assets, name, fragment)
+    if separate_reef:
+        mesh('reef_base',reef_faces,(.068,.28,.32),'coast_sand_rocks_02',(.004,.048,.071),True)
+        visual = link.find("visual[@name='reef_base']")
+        link.remove(visual)
+        return visual
 
 
 def _attach(underside,assets,key,fragment):

@@ -4,13 +4,13 @@
 
 ### 场景编辑与航海图
 
-打开 http://127.0.0.1:18765/#edit 可在三维俯视图或右侧海图拖动 Reef。松手后由 Gazebo 的 set_pose 服务执行，pose/info 回传后确认。场景仅在本次运行有效。青色点来自实时扫描，已累积的历史地图不会随之擦除。点击撤销可恢复上一次移动。
+打开 http://127.0.0.1:18765/#edit ，选择浮标或礁石后可在三维俯视图、右侧海图拖动。点击「＋ 浮标」或「＋ 礁石」后点击放置，Esc 取消。可删除选中物体、撤销最近操作或恢复原物体坐标。Gazebo 确认后自动保存，也可按「保存场景」。WSL 用户目录 ~/.local/share/marinesim/objects.json 保存本机网页仿真的障碍物清单，下一次 Start_Web.cmd 启动时读回。不保存驾驶状态或船位，也不改动独立评分场景。青色回波来自实时扫描，历史占据栅格不会随物体移动被自动擦除。
 
-打开 http://127.0.0.1:18765/#nav 可查看大幅航海图。拖动平移、滚轮缩放，点击添加航点，再点编号可修正或删除。草稿需点击执行航线才下发。导航绘图部分改编自 WangHR 的 marine-robotics-framework/src/operator_ui/web/js/operator.js（MIT），本地 ENU 米制坐标，未使用真实地理定位。当前仅接入一艘仿真无人艇。
+打开 http://127.0.0.1:18765/#nav 可查看大幅航海图。拖动平移、滚轮缩放，点击添加航点，再点编号可修正或删除。草稿需点击执行航线才下发。导航绘图部分改编自 WangHR 的 marine-robotics-framework/src/operator_ui/web/js/operator.js（MIT），本地 ENU 米制坐标，未使用真实地理定位。四艇分别维护航点与控制指令，切换后已提交的航线继续执行。
 
 无人艇模式由 Gazebo Harmonic 和 ROS 2 Jazzy 驱动，Three.js 根据仿真位置渲染。MQTT 主题 marine/asv/cmd、state、points 位于相同的 marine/asv/ 前缀下。激光点云来自 /asv/points，海图最多显示每帧 600 个平面点。控制心跳超时 2 秒请求停车，艇仍有惯性。仅用于本地模拟。
 
-在左上角选择 UVDMS。模型位于水下 6 米，支持旋转、缩放和双臂关节预览。关节在浏览器内计算，未加载整艇水动力或 Gazebo 碰撞。该功能尚未包含在已发布的 Lite 0.1 安装包。
+顶部选择无人艇、帆船、UUV 或 UVDMS。三维画面滚轮缩放、拖动旋转。后面三艇由简化运动学更新 Gazebo 位姿，未模拟风帆受力、水动力、碰撞或自动避障。两潜艇可独立定深、悬停和上浮。UVDMS 初始 6 米，右上角切换航行和双臂。关节预览仅在浏览器计算，Gazebo 中机械臂保持零位。该功能尚未包含在已发布的 Lite 0.1 安装包。
 
 UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Robotics-Digital-Assets/tree/11f677c6377fa16564eb9e5f8dcb5cd5db52510d/assets/uvdms)，[CC BY-NC 4.0](ASV_project/gazebo/web/uvdms/LICENSE)。修改包括主体顶点聚类、索引化、配色及网页关节装配。详见 [署名及免责声明](ASV_project/gazebo/web/uvdms/NOTICE.md)。重建时将原仓库检出到 dist/source，安装 Python mujoco 和 numpy 后运行 packaging/export_uvdms.py。
 

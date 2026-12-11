@@ -95,6 +95,7 @@ cmake -S "$here" -B "$build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$build" --parallel 2
 export MARINE_SYNC="$build/scene_sync"
 python3 make_world.py --course course.json --output "$output"
+if [[ -n ${MARINE_KEY:-} ]]; then python3 uvdms_world.py "$output/asv_demo.sdf"; fi
 python3 "$here/../tools/accumulated_map.py" "$output" >"$output/map.log" 2>&1 &
 mapper=$!
 for ((i=0; i<100; i++)); do

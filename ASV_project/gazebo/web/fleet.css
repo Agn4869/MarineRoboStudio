@@ -1,0 +1,15 @@
+#orbit{position:absolute;top:50%;right:20px;transform:translateY(-50%);border-radius:19px;display:grid;overflow:hidden}
+#orbit button{border-radius:0;background:transparent;padding:7px 10px;font-size:21px;line-height:1.2}
+#orbit button+button{border-top:1px solid #25486320}
+#orbit button:hover{background:white}
+#orbit #orbitHome{font-size:12px;padding:10px 8px}
+#diveControl{margin:10px 0 15px;background:#f2f7fb;border-radius:13px;padding:12px}
+#diveControl label{margin:0 0 10px;font-size:13px}
+#depthValue{width:57px}
+#diveControl button{background:white;color:#165d94;font-size:13px;padding:7px 8px;flex:1;white-space:nowrap}
+#diveControl #applyDepth{background:#daecff;color:#005daf;flex:1.4}
+#armToggle.active{background:var(--blue);color:#fff}
+#boatStats .vesselDepth b{font-size:clamp(15px,1.25vw,22px)}
+#mapTitle{font-size:17px}
+#note{font-variant-numeric:tabular-nums}
+@media(max-width:810px){#orbit{right:10px}#orbit button{padding:5px 9px}}

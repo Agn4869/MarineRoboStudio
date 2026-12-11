@@ -183,7 +183,7 @@ if __name__ == '__main__':
         export(args.sdf.resolve(), args.output)
     else:
         with tempfile.TemporaryDirectory(prefix='MarineSIM-export-') as temp:
-            env = dict(os.environ, ASV_STATION_DIR=temp, ASV_COAST='scan',
+            env = dict(os.environ, ASV_STATION_DIR=temp, ASV_COAST='scan', MARINE_KEY='export',
                        PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
             subprocess.run([sys.executable, str(GAZEBO/'make_world.py'),
                 '--course', str(GAZEBO/'course.json'), '--output', temp],

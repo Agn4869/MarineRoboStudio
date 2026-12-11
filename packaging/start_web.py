@@ -16,7 +16,7 @@ if '--stop' in sys.argv:
     sys.exit()
 if not live():
     scene=root/'dist/MarineSIM/scene'
-    if not (scene/'scene.json').exists():
+    if not (scene/'scene.json').exists() or 'Buoy1' not in (scene/'scene.json').read_text(encoding='utf8'):
         subprocess.run([sys.executable,str(root/'packaging/export_scene.py')],check=True)
     shutil.copytree(root/'packaging/web',scene,dirs_exist_ok=True)
     with (gaz/'web.log').open('wb') as out,(gaz/'web-error.log').open('wb') as err:
