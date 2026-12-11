@@ -5,6 +5,15 @@ function createEditor({$,cfg,client,m,fleet,stop,refresh,boat,points}){
  const pilots={asv:'asv',sailboat:'sail',surfaced_submarine:'sub',uvdms:'uvdms'}
  const sources={ShipYacht:'moored_ship',ShipAsv:'asv',ShipSail:'sailboat',ShipSub:'surfaced_submarine',ShipRobot:'uvdms'}
  const titles={GoalBeaconWest:'西航标',GoalBeaconEast:'东航标',IslandA:'林木岛',IslandB:'东南岛',IslandC:'长岛',ShipYacht:'游艇',ShipAsv:'无人艇',ShipSail:'帆船',ShipSub:'UUV',ShipRobot:'UVDMS',Reef:'礁石',Buoy:'浮标'}
+ if(cfg.blueROV){
+   pilots.bluerov2='blue';sources.ShipBlue='bluerov2';titles.ShipBlue='BlueROV2'
+   defaults.bluerov2=[-55,-85]
+   for(const [model,id,key,label,start] of [['workrov','work','ShipWork','机械爪 ROV',[-62,-90]],['drone','drone','ShipDrone','四旋翼 X500',[-70,-57]]]){
+     pilots[model]=id;sources[key]=model;titles[key]=label;defaults[model]=start
+     $('asset').add(new Option(label,key))
+   }
+   $('asset').add(new Option('BlueROV2','ShipBlue'))
+ }
  const dims={IslandA:[47,31],IslandB:[45,56],IslandC:[76,32]}
  Object.assign(defaults,{IslandA:[-162,21],IslandB:[209,-85],IslandC:[-98,172],ShipYacht1:[-170,-34],
    asv:[-80,-70],sailboat:[118,55],surfaced_submarine:[-47,-92],uvdms:[-76,-84]})
@@ -15,7 +24,7 @@ function createEditor({$,cfg,client,m,fleet,stop,refresh,boat,points}){
  const live=()=>client.connected&&Date.now()-last<2400
  const kind=n=>n.replace(/[0-9]+$/,'')
  const radius=n=>({Reef:7,Buoy:1,asv:cfg.course.hull.half_length_m,sailboat:cfg.course.vessel_lengths_m.sailboat/2,surfaced_submarine:cfg.course.vessel_lengths_m.surfaced_submarine/2,uvdms:1,
-   ShipYacht:cfg.course.vessel_lengths_m.moored_ship/2,ShipAsv:cfg.course.hull.half_length_m,ShipSail:cfg.course.vessel_lengths_m.sailboat/2,ShipSub:cfg.course.vessel_lengths_m.surfaced_submarine/2,ShipRobot:1,IslandA:47,IslandB:56,IslandC:76})[kind(n)]||3
+   ShipYacht:cfg.course.vessel_lengths_m.moored_ship/2,ShipAsv:cfg.course.hull.half_length_m,ShipSail:cfg.course.vessel_lengths_m.sailboat/2,ShipSub:cfg.course.vessel_lengths_m.surfaced_submarine/2,ShipRobot:1,bluerov2:.3,ShipBlue:.3,ShipWork:.4,ShipDrone:.4,IslandA:47,IslandB:56,IslandC:76})[kind(n)]||3
  const label=n=>pilots[n]?fleet.names[pilots[n]]+' · 起点':({GoalBeaconWest:'西航标',GoalBeaconEast:'东航标'})[n]||
    titles[kind(n)]+' '+(n.match(/[0-9]+$/)?.[0]||'1')+(sources[kind(n)]?' · 静态':'')
  const actual=n=>{
@@ -218,7 +227,7 @@ function createEditor({$,cfg,client,m,fleet,stop,refresh,boat,points}){
          clone.name=n;clone.visible=true;clone.rotation.set(0,0,0)
          nodes.set(n,clone);scene.add(clone)
        }
-       const z=kind(n)==='ShipSub'?-.55:kind(n)==='ShipRobot'?-6:0
+       const z=kind(n)==='ShipWork'?-5:kind(n)==='ShipDrone'?8:kind(n)==='ShipBlue'?-4:kind(n)==='ShipSub'?(cfg.blueROV?-3:-.55):kind(n)==='ShipRobot'?-6:0
        nodes.get(n).position.set(...(n===selected?current():p),z)
      }
      ring.visible=api.enabled&&!!current()

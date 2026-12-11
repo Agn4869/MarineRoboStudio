@@ -10,6 +10,24 @@ class AuthorityTest(unittest.TestCase):
         self.v=Vessel('asv',{})
         self.d=dict(v=1,op='manual',seq=5,epoch=self.v.epoch,throttle=.5,rudder=0)
 
+    def test_inspection_fleet(self):
+        for name in ('sub','blue','work','drone'):
+            v=Vessel(name,{})
+            axis='altitude' if name=='drone' else 'depth'
+            before=v.state(0)[axis]
+            packet=dict(self.d,epoch=v.epoch,**{axis:12})
+            v.command('web',packet)
+            v.tick(.1,0)
+            state=v.state(.1)
+            self.assertGreater(state[axis],before)
+            self.assertEqual(state['pose'][2],state[axis]*(1 if name=='drone' else -1))
+            if name=='work':
+                v.command('web',dict(packet,op='grip',grip=.2,seq=6))
+                self.assertEqual(v.state(.1)['grip'],.2)
+                self.assertEqual(v.state(.1)['mode'],'manual')
+            v.command('web',dict(packet,op='stop',seq=7))
+            self.assertEqual(v.state(.2)['speed'],0)
+
     def test_switch_invalidates_old_packets(self):
         self.v.command('web',self.d)
         self.v.tick(.1,0)

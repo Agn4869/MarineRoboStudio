@@ -9,6 +9,7 @@ root = here.parents[1]
 gaz = root / "ASV_project/gazebo"
 sys.path.insert(0, str(gaz))
 from coast import map_geometry
+from vehicle_assets import extend
 
 out = root / "dist/cloud"
 shutil.copytree(gaz / "web", out, dirs_exist_ok=True)
@@ -17,7 +18,11 @@ shutil.copytree(root / "packaging/web", out / "scene", dirs_exist_ok=True)
 shutil.copy2(here / "lite.js", out)
 shutil.copy2(here / "lab.js", out)
 shutil.copytree(here / "admin", out / "admin", dirs_exist_ok=True)
-config = dict(course=json.loads((gaz / "course.json").read_text(encoding="utf8")), geo=map_geometry())
+for license_file in ('NOTICE.md','BlueSim.txt','X500.txt'):
+    shutil.copy2(here/'vehicles'/license_file, out/('vehicles.md' if license_file=='NOTICE.md' else license_file))
+shutil.copy2(here/'vehicles/newton-source.zip',out)
+config = dict(blueROV=True,course=json.loads((gaz / "course.json").read_text(encoding="utf8")), geo=map_geometry())
+extend(out/'scene',config['course']['vessel_lengths_m']['surfaced_submarine'])
 (out / "config.json").write_text(json.dumps(config), encoding="utf8")
 
 

@@ -1,8 +1,10 @@
 'use strict'
 const $=id=>document.getElementById(id)
-const names={asv:'无人艇',sail:'帆船',sub:'潜航器',uvdms:'水下双臂'}
-const colors={asv:'#0676ed',sail:'#e88619',sub:'#7657d6',uvdms:'#049d91'}
+const names={asv:'无人艇',sail:'帆船',sub:'巡航 AUV',blue:'BlueROV2',work:'机械爪 ROV',drone:'四旋翼 X500',uvdms:'水下双臂'}
+const colors={asv:'#0676ed',sail:'#e88619',sub:'#7657d6',blue:'#0478ae',work:'#bc650a',drone:'#5148b3',uvdms:'#049d91'}
 const icons={asv:'M2 12H22L18 18H6ZM7 12L9 7H15L17 12M12 7V3M3 21H21',sail:'M3 16H21L17 21H7ZM11 3V13H4ZM14 6V13H20Z',sub:'M6 10H18A4 4 0 0 1 18 18H6A4 4 0 0 1 6 10ZM10 10V6H14V10M12 6V3M5 14H7',uvdms:'M4 5H20V13H4ZM8 5V13M16 5V13M6 13L3 18L7 21M18 13L21 18L17 21M11 9H13'}
+icons.blue=icons.work=icons.uvdms
+icons.drone='M5 5L19 19M5 19L19 5M2 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M16 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M2 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M16 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
 const ids=Object.keys(names),states={},pending={},logs=[],series=[],base='agnsim/v1/lab/'
 const url='wss://'+location.host+'/mqtt'
 const sources={web:'网页手动',route:'自动航线',external:'外部 MQTT'}
@@ -22,7 +24,7 @@ function send(k,channel,data){
 function admin(k,op,changes={}){
  if(!fresh())return notify('遥测离线，暂时无法操作')
  const id=crypto.randomUUID()
- const desc=names[k]+' · '+(op==='reset'?'重置起点':op==='stop'?'停车':changes.enabled?(changes.source===states[k].source?'启用':sources[changes.source]):'停用')
+ const desc=names[k]+' · '+(op==='skin'?'切换外观':op==='reset'?'重置起点':op==='stop'?'停车':changes.enabled?(changes.source===states[k].source?'启用':sources[changes.source]):'停用')
  pending[id]=desc
  send(k,'admin',{op,id,...changes})
  setTimeout(()=>{if(pending[id]){delete pending[id];notify('未收到回执，请检查连接')}},4500)
@@ -32,7 +34,7 @@ function render(){
  $('status').textContent=online?'MQTT 已连接':'遥测离线'
  $('status').className=online?'good':''
  const list=Object.values(states)
- $('total').innerHTML=online?list.filter(s=>s.enabled).length+' <span>/ 4</span>':'—'
+ $('total').innerHTML=online?list.filter(s=>s.enabled).length+' <span>/ '+ids.length+'</span>':'—'
  $('moving').textContent=online?list.filter(s=>s.speed>.01).length:'—'
  $('modes').textContent=online?list.filter(s=>s.source==='route').length+' 艘使用自动航线':'等待连接'
  for(const k of ids){
@@ -49,7 +51,9 @@ function render(){
   r.querySelector('.toggle').disabled=!online
  }
  const s=states[selected]
- if(s&&$('detail').open)$('metrics').innerHTML='东 / 北　'+s.east.toFixed(2)+' / '+s.north.toFixed(2)+' m<br>航向　'+s.heading.toFixed(1)+'°<br>深度　'+s.depth.toFixed(2)+' m<br>控制源　'+sources[s.source]+'<br>动力学　基础运动学'
+ $('skinRow').hidden=selected!=='sub'
+ if(s&&selected==='sub'&&document.activeElement!==$('skin'))$('skin').value=s.skin
+ if(s&&$('detail').open)$('metrics').innerHTML='东 / 北　'+s.east.toFixed(2)+' / '+s.north.toFixed(2)+' m<br>航向　'+s.heading.toFixed(1)+'°<br>'+(selected==='drone'?'高度':'深度')+'　'+(s.altitude??s.depth).toFixed(2)+' m<br>控制源　'+sources[s.source]+'<br>动力学　基础运动学'
  if(page==='mqtt'&&states.asv){
   $('live').textContent=JSON.stringify(states.asv,null,2)
   $('sample').textContent=JSON.stringify({v:1,op:'manual',epoch:states.asv.epoch,seq:Math.max(1,states.asv.seq+1),throttle:0,rudder:0},null,2)
@@ -83,6 +87,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.
 $('halt').onclick=()=>ids.forEach(k=>admin(k,'stop'))
 $('close').onclick=()=>$('detail').close()
 $('drive').onclick=()=>{$('detail').close();show('sim')}
+$('skin').onchange=e=>{admin('sub','skin',{skin:e.target.value});e.target.blur()}
 $('reset').onclick=()=>admin(selected,'reset')
 $('more').onclick=()=>show('log')
 $('logout').onclick=()=>{client.end(true);location.reload()}

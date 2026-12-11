@@ -6,8 +6,8 @@ from motion import Craft
 from native_motion import FleetMotion
 
 BASE = 'agnsim/v1/lab/'
-START = {'asv':(-80,-70,0), 'sail':(118,55,0), 'sub':(-47,-92,.55), 'uvdms':(-76,-84,6)}
-SLOT = {'asv':0,'sail':2,'sub':1,'uvdms':1}
+START = {'asv':(-80,-70,0), 'sail':(118,55,0), 'sub':(-47,-92,3),'blue':(-55,-85,4),'work':(-62,-90,5),'drone':(-70,-57,8), 'uvdms':(-76,-84,6)}
+SLOT = {'asv':0,'sail':2,'sub':1,'uvdms':1,'blue':1,'work':1,'drone':1}
 STORE = Path(os.getenv('STATE_DIRECTORY','.')) / 'fleet.json'
 
 
@@ -20,6 +20,7 @@ def number(x, lo, hi):
 class Vessel:
     def __init__(self, name, settings):
         self.name=name
+        self.skin=settings.get('skin','survey')
         self.source=settings.get('source','web')
         self.enabled=settings.get('enabled',True)
         self.slot=SLOT[name]
@@ -31,6 +32,10 @@ class Vessel:
         group=[Craft('unused',0,0) for _ in range(3)]
         group[self.slot]=self.boat
         self.model=FleetMotion(group)
+        self.grip=.65
+        if self.name in ('blue','work','drone'):
+            speed={'blue':1.5,'work':1.3,'drone':6}[self.name]
+            self.model._limits=(self.model._limits[0],(speed,1.1,.65,1.0,35.),self.model._limits[2])
         self.model.depth=self.target
         self.brake('reset')
 
@@ -53,6 +58,8 @@ class Vessel:
         if channel=='admin':
             if op=='reset':self.reset()
             elif op=='stop':self.brake('stop')
+            elif op=='skin' and self.name=='sub' and d['skin'] in ('survey','classic'):
+                self.skin=d['skin']
             elif op=='configure':
                 if type(d['enabled'])!=bool or d['source'] not in ('web','route','external'):raise ValueError('config')
                 self.brake('switch')
@@ -63,18 +70,23 @@ class Vessel:
         if channel!=('external' if self.source=='external' else 'web'):raise ValueError('source')
         seq=number(d['seq'],0,2**53-1)
         if type(seq)!=int or seq<=self.seq:raise ValueError('sequence')
+        if op=='grip' and self.name=='work':
+            self.grip=number(d['grip'],0,1)
+            self.seq=seq
+            return
         if op=='stop':
             self.brake('stop')
             return
         mode='auto' if self.source=='route' else 'manual'
-        if op=='depth' and channel=='web' and self.slot==1:
-            self.target=number(d['depth'],.55,15)
+        vertical='altitude' if self.name=='drone' else 'depth'
+        if op==vertical and self.slot==1:
+            self.target=number(d[vertical],.55,15)
             self.seq=seq
             self.expires=time.monotonic()+1.8
             return
         if op!=mode:raise ValueError('mode')
         b=self.boat
-        target=number(d.get('depth',self.target),.55,15) if self.slot==1 else 0
+        target=number(d.get(vertical,self.target),.55,15) if self.slot==1 else 0
         if mode=='auto':
             route=d['route']
             if not isinstance(route,list) or not 1<=len(route)<=128:raise ValueError('route')
@@ -102,11 +114,14 @@ class Vessel:
     def state(self,sim):
         b=self.boat
         depth=self.model.depth if self.slot==1 else 0
-        return dict(v=1,vehicle=self.name,sim=round(sim,3),enabled=self.enabled,source=self.source,
+        air=self.name=='drone'
+        return dict(v=1,vehicle=self.name,skin=self.skin if self.name=='sub' else self.name,sim=round(sim,3),enabled=self.enabled,source=self.source,
                     epoch=self.epoch,seq=self.seq,reason=self.reason,mode=b.mode,east=b.x,north=b.y,
-                    heading=(90-math.degrees(b.yaw))%360,speed=b.speed,depth=depth,target=self.target,
+                    heading=(90-math.degrees(b.yaw))%360,speed=b.speed,target=self.target,
+                    **({'altitude':depth} if air else {'depth':depth}),
+                    **({'grip':self.grip} if self.name=='work' else {}),
                     route_index=b.index,complete=bool(b.route and b.index==len(b.route)),
-                    pose=[b.x,b.y,-depth,b.yaw,self.model.pitch if self.slot==1 else 0])
+                    pose=[b.x,b.y,depth if air else -depth,b.yaw,b.speed*.025 if air else self.model.pitch if self.slot==1 else 0])
 
 
 def main():
@@ -127,9 +142,9 @@ def main():
             d=json.loads(msg.payload)
             ticket=str(d.get('id',''))[:48]
             fleet[name].command(channel,d)
-            if channel=='admin' and d['op']=='configure':
+            if channel=='admin' and d['op'] in ('configure','skin'):
                 tmp=STORE.with_suffix('.tmp')
-                tmp.write_text(json.dumps({k:dict(enabled=b.enabled,source=b.source) for k,b in fleet.items()}))
+                tmp.write_text(json.dumps({k:dict(enabled=b.enabled,source=b.source,skin=b.skin) for k,b in fleet.items()}))
                 tmp.replace(STORE)
             result='ok'
         except (ValueError,KeyError,TypeError,AttributeError,RecursionError,OverflowError):

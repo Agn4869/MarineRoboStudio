@@ -3,7 +3,19 @@ const $=id=>document.getElementById(id),cfg=await (await fetch('/config.json')).
 const client=mqtt.connect('ws://127.0.0.1:29001/mqtt',{username:'marine',password:cfg.key,queueQoSZero:false})
 const prefix='marine/asv/',m=$('map'),g=m.getContext('2d')
 let state,pts=[],last=0,scan=0,arms=false,robot=null,loading=false
-const fleet=createFleet({$,publish:cmd=>{
+if(cfg.blueROV){
+ $('tabs').insertAdjacentHTML('beforebegin','<label id="gripControl" hidden>夹爪开度<input type="range" id="grip" min="0" max="100" value="65"><output id="opening">65%</output></label>')
+ $('grip').oninput=()=>{
+   const c=current()
+   if(c.id!=='work'||!live()||editor.enabled||!c.data)return
+   $('opening').value=$('grip').value+'%'
+   client.publish('marine/asv/cmd',JSON.stringify({vehicle:'work',mode:'grip',grip:+$('grip').value/100,epoch:c.data.epoch}))
+ }
+ $('tabs').insertAdjacentHTML('beforebegin','<label id="skinControl" hidden>艇身外观<select id="skin"><option value="survey">黄色 AUV</option><option value="classic">经典灰色</option></select></label>')
+ try{$('skin').value=localStorage.getItem('agnsim.skin')==='classic'?'classic':'survey'}catch{}
+ $('skin').onchange=()=>{try{localStorage.setItem('agnsim.skin',$('skin').value)}catch{};frame()}
+}
+const fleet=createFleet({$,extended:cfg.blueROV,publish:cmd=>{
  if(client.managed)cmd.epoch??=fleet.craft[cmd.vehicle].data?.epoch
  if(client.connected)client.publish(prefix+'cmd',JSON.stringify(cmd))
 },refresh:()=>{layout();frame()},isEditing:()=>editor.enabled,isChart:()=>nav.on,isFree:()=>free.on})
@@ -72,12 +84,15 @@ function draw(){
    path([[b.east,b.north],...c.route],'#ffd467')
    c.route.forEach(p=>dot(p,6,'#ffd467'))
  }
- for(const v of fleet.vessels()){
+ const markers=fleet.vessels().map(v=>({...v,p:xy([v.eastM,v.northM])}))
+ markers.sort((a,b)=>Number(a.vessel_id===c.id)-Number(b.vessel_id===c.id))
+ for(const v of markers){
    const focus=v.vessel_id===c.id
    const [x,y]=xy([v.eastM,v.northM])
    g.save();g.translate(x,y)
    g.fillStyle=focus?'#fff':v.color
-   g.font='bold 18px sans-serif';g.textAlign='center';g.fillText(v.label,0,-21)
+   g.font='bold 18px sans-serif';g.textAlign='center'
+   if(focus||!markers.some(o=>o!==v&&Math.abs(o.p[0]-x)<110&&Math.abs(o.p[1]-y)<39))g.fillText(v.label,0,-21)
    if(focus){g.beginPath();g.arc(0,0,17,0,Math.PI*2);g.strokeStyle='#ffffffa0';g.lineWidth=2;g.stroke()}
    g.rotate(v.heading_deg*Math.PI/180)
    g.beginPath();g.moveTo(0,-14);g.lineTo(-8,10);g.lineTo(8,10);g.fill();g.restore()
@@ -111,6 +126,15 @@ function frame(){
 }
 function layout(){
  const c=current()
+ if(cfg.blueROV)$('skinControl').hidden=c.id!=='sub'||!!client.managed
+ if(cfg.blueROV){
+   $('gripControl').hidden=c.id!=='work'
+   const air=c.id==='drone',metric=air?'高度':'深度'
+   $('diveDepth').parentElement.firstChild.textContent='目标'+metric
+   $('depthStat').firstChild.textContent='实际 / 目标'+metric
+   $('applyDepth').textContent='下达'+metric
+   $('surface').textContent=air?'低空悬停':'上浮'
+ }
  $('edit').hidden=!!client.managed
  if(client.managed){$('consoleLink').hidden=true;document.querySelector('.token-ad').hidden=true}
  $('armToggle').hidden=!isRobot()
@@ -139,6 +163,13 @@ function routeLabel(){
 }
 function report(){
  const c=current(),d=c.data
+ if(c.id==='work'){
+   $('grip').disabled=!d||editor.enabled||!live()||d.enabled===false||d.source==='external'
+   if(d&&document.activeElement!==$('grip')){
+     $('grip').value=Math.round(100*d.grip)
+     $('opening').value=$('grip').value+'%'
+   }
+ }
  $('pos').textContent=d?d.east.toFixed(1)+' / '+d.north.toFixed(1):'—'
  $('speed').textContent=d?d.speed.toFixed(2):'—'
  $('heading').textContent=d?d.heading.toFixed(1):'—'
@@ -317,7 +348,7 @@ $('view').addEventListener('load',frame)
 window.addEventListener('hashchange',()=>{
  const target=location.hash.slice(1)
  if(target==='free'){if(editor.enabled)editor.toggle(false);if(!free.on)$('freeCamera').click();return}
- if(!['asv','uvdms','sail','sub','edit','nav'].includes(target))return
+ if(!['asv','uvdms','sail','sub',...(cfg.blueROV?['blue','work','drone']:[]),'edit','nav'].includes(target))return
  free.set(null)
  nav.close()
  $('vehicle').value=['edit','nav'].includes(target)?'asv':target
@@ -329,7 +360,7 @@ $('vehicle').onchange()
 if(location.hash==='#free')$('freeCamera').click()
 if(location.hash==='#nav')$('nav').click()
 if(location.hash==='#edit'&&!client.managed)editor.toggle(true)
-if(['#uvdms','#sail','#sub'].includes(location.hash)){
+if(['#uvdms','#sail','#sub',...(cfg.blueROV?['#blue','#work','#drone']:[])].includes(location.hash)){
  $('vehicle').value=location.hash.slice(1);$('vehicle').onchange()
 
 }

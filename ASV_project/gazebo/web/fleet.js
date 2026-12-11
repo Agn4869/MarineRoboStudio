@@ -1,15 +1,26 @@
 // Each vehicle owns its draft, last submitted command, telemetry trail and camera.
-function createFleet({$,publish,refresh,isEditing,isChart,isFree=()=>false}){
+function createFleet({$,extended=false,publish,refresh,isEditing,isChart,isFree=()=>false}){
  const selector=$('vehicle')
  selector.options[0].value='asv'
  selector.options[1].value='uvdms'
  selector.add(new Option('帆船 · Sailboat','sail'))
- selector.add(new Option('潜航器 · UUV','sub'))
+ selector.add(new Option(extended?'黄色 AUV · ARMs':'潜航器 · UUV','sub'))
+ if(extended){
+   selector.add(new Option('BlueROV2','blue'))
+   selector.add(new Option('机械爪 ROV · Newton','work'))
+   selector.add(new Option('四旋翼 · X500','drone'))
+ }
  const names={asv:'无人艇',sail:'帆船',sub:'潜航器',uvdms:'UVDMS'}
  const colors={asv:'#56d8ff',sail:'#eeb8ff',sub:'#c0ed78',uvdms:'#ffd184'}
- const diving=id=>id==='sub'||id==='uvdms'
+ if(extended)Object.assign(names,{blue:'BlueROV2',work:'机械爪 ROV',drone:'X500',sub:'巡航 AUV'})
+ colors.blue='#68adff';colors.work='#ffb56b';colors.drone='#b5b2ff'
+ const diving=id=>['sub','uvdms','blue','work','drone'].includes(id)
  const ids=Object.keys(names)
  function resetCamera(id){
+   if(id==='drone')return {range:1.28,pitch:.48,azimuth:2.25}
+   if(id==='work')return {range:.95,pitch:.24,azimuth:2.35}
+   if(id==='blue')return {range:.77,pitch:.34,azimuth:2.42}
+   if(extended&&id==='sub')return {range:3.15,pitch:.14,azimuth:1.81}
    return {range:id==='sub'?4.7:id==='sail'?13:3.8,pitch:id==='sub'?.025:.34,azimuth:id==='sub'?-1.18:-.42}
  }
  const craft=Object.fromEntries(ids.map(id=>[id,{
@@ -80,7 +91,7 @@ function createFleet({$,publish,refresh,isEditing,isChart,isFree=()=>false}){
  function zoom(factor){
    if(!canOrbit())return
    const c=selected(),cam=c.wide?c.overview:c.camera
-   cam.range=Math.max(c.wide?10:.7,Math.min(1150,cam.range*factor))
+   cam.range=Math.max(c.wide?10:['blue','work','drone'].includes(c.id)?.38:.7,Math.min(1150,cam.range*factor))
    refresh()
  }
  $('orbitIn').onclick=()=>zoom(.78)
@@ -123,21 +134,21 @@ function createFleet({$,publish,refresh,isEditing,isChart,isFree=()=>false}){
    const b=c.data,cam=c.wide?c.overview:c.camera
    const az=cam.azimuth+(c.wide?Math.PI/2:(90-b.heading)*Math.PI/180)
    const h=Math.cos(cam.pitch)*cam.range
-   const target=c.wide?[0,33,0]:[b.east,b.north,c.id==='sub'?(b.pose?.[2]??-b.depth):c.id==='sail'?2.25:.16]
+   const target=c.wide?[0,33,0]:[b.east,b.north,diving(c.id)?(b.pose?.[2]??-b.depth):c.id==='sail'?2.25:.16]
    const z=Math.max(-19.5,target[2]+Math.sin(cam.pitch)*cam.range)
    return {target,eye:[target[0]-h*Math.cos(az),target[1]-h*Math.sin(az),z]}
  }
  function poses(){
    const b=craft.asv.data
    return {boat:b?[b.east,b.north,0,(90-b.heading)*Math.PI/180,0]:undefined,
-           sail:craft.sail.data?.pose,sub:craft.sub.data?.pose}
+           sail:craft.sail.data?.pose,sub:craft.sub.data?.pose,blue:craft.blue?.data?.pose,work:craft.work?.data?.pose,grip:craft.work?.data?.grip,drone:craft.drone?.data?.pose,skin:craft.sub.data?.skin||$('skin')?.value}
  }
  return {names,craft,selected,vessels,update,submit,stop,stopForEdit,heartbeat,disconnect,shutdown,bind,view,poses,diving}
 }
 
 // Both charts read live scene geometry, including ships added by the editor.
 function drawStaticShips(g,geo,project,size){
- const labels={ShipYacht:'游艇',ShipAsv:'无人艇',ShipSail:'帆船',ShipSub:'潜航器',ShipRobot:'UVDMS',
+ const labels={ShipYacht:'游艇',ShipAsv:'无人艇',ShipSail:'帆船',ShipSub:'潜航器',ShipBlue:'BlueROV2',ShipRobot:'UVDMS',
                moored_ship:'系泊船',sailboat:'帆船',surfaced_submarine:'潜航器'}
  g.save()
  for(const ship of geo.ships||[]){

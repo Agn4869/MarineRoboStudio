@@ -2,9 +2,13 @@
 
 入口为 [控制中心](https://fmu.agncode.top/admin/)。公开首页使用浏览器本地运动学和本地场景，后台独立运行共享的 lab 会话。登录后打开三维驾驶台控制这一会话。退出管理界面不会关闭服务器进程。使用「全部停车」可让所有船立即停下。
 
+## 扩展航行器
+
+blue 为 BlueROV2，work 为加装 Newton 夹爪的 BlueROV2。work 支持 op=grip 和数值 grip（0 闭合，1 张开），不续期推进命令。drone 为 X500，使用 altitude 替代 depth，正向向上。垂向指令的 op 与字段同名，范围 0.55 至 15 米，target 为目标值。sub 可通过 cmd/admin 的 op=skin 切换 skin 为 survey 或 classic。所有模型使用简化运动学。
+
 ## 消息
 
-使用 MQTT 3.1.1 over WSS，地址为 `wss://fmu.agncode.top/mqtt`。独立客户端使用 pilot 账户，禁止保留消息。主题前缀为 `agnsim/v1/lab/{vehicle}/`，vehicle 取 asv、sail、sub 或 uvdms。消息为 UTF-8 JSON，最大 MQTT 包 16 KiB。
+使用 MQTT 3.1.1 over WSS，地址为 `wss://fmu.agncode.top/mqtt`。独立客户端使用 pilot 账户，禁止保留消息。主题前缀为 `agnsim/v1/lab/{vehicle}/`，vehicle 取 asv、sail、sub、uvdms、blue、work 或 drone。消息为 UTF-8 JSON，最大 MQTT 包 16 KiB。
 
 | 后缀 | 发布者 | 说明 |
 | --- | --- | --- |
@@ -12,7 +16,7 @@
 | sensor/lidar | engine | 仅 asv，约 2 Hz，100 米范围的简化二维模拟回波，xy 为 ENU 绝对坐标。未计算完整遮挡 |
 | cmd/admin | admin | configure 指定 enabled 和 source，另有 reset、stop。配置存入服务器 fleet.json |
 | cmd/web | admin | web 接受 manual，route 接受 auto。两者允许 stop，水下航行器允许 depth |
-| cmd/external | pilot | 仅 external 接受 manual、stop。只授权给可信控制器 |
+| cmd/external | pilot | external 接受 manual、stop 以及适用的垂向与夹爪指令。只授权给可信控制器 |
 | ack | engine | 带 id 的请求返回 id、result。拒绝时为 rejected。实时控制通过 state.seq 核对接收情况 |
 
 ## 外部控制

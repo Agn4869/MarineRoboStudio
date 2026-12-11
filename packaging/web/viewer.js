@@ -187,9 +187,33 @@
     }
     const obj=new T.Mesh(geo,material);
     obj.name=m.name || '';
+    if(m.skin){obj.userData.skin=m.skin;obj.visible=m.skin==='survey'}
     group.add(obj);
   }
   let current={eye:[-116,-122,37],target:[-69,-65,0],time:0};
+  const joints=[];
+  function mountEquipment(){
+    const work=models.get('workrov'), drone=models.get('drone');
+    if(!work||!drone)return;
+    for(const part of models.get('bluerov2').children)work.add(part.clone());
+    const jaw=work.getObjectByName('jaw');
+    const twin=jaw.clone();
+    work.add(twin);
+    for(const [part,sign] of [[jaw,-1],[twin,1]]){
+      part.position.set(.334,sign*.012,-.088);
+      part.rotation.order='ZYX';
+      part.rotation.x=sign===1?Math.PI:0;
+      joints.push(()=>part.rotation.z=sign*((current.grip??.65)*.91-.14));
+    }
+    for(const sign of [-1,1]){
+      const prop=drone.getObjectByName(sign===1?'prop2':'prop0');
+      const other=prop.clone();
+      drone.add(other);
+      prop.position.set(.174,sign*.174,.06);
+      other.position.set(-.174,-sign*.174,.06);
+      joints.push(()=>prop.rotation.z=other.rotation.z=sign*clock.value*12);
+    }
+  }
   let pending=false;
   function pose(name,values) {
     const obj=models.get(name);
@@ -212,6 +236,13 @@
     clock.value=Number(current.time || 0)%3600;
     pose('asv',current.boat);
     pose('surfaced_submarine',current.sub);
+    pose('bluerov2',current.blue);
+    pose('workrov',current.work);
+    pose('drone',current.drone);
+    for(const update of joints)update();
+    const sub=models.get('surfaced_submarine');
+    if(sub)for(const part of sub.children)
+      if(part.userData.skin)part.visible=part.userData.skin===(current.skin||'survey');
     pose('sailboat',current.sail);
     renderer.render(scene,camera);
     window.frameCount++;
@@ -249,6 +280,7 @@
       }
     }
     await Promise.all(jobs);
+    mountEquipment();
     status.style.display='none';
     window.ready=true;
     draw();

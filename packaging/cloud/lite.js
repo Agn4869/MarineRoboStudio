@@ -1,18 +1,18 @@
 function liteStation(cfg){
  const events={},prefix='marine/asv/',key='marine.lite.v1',pi=Math.PI
- const ids={asv:'asv',surfaced_submarine:'sub',sailboat:'sail',uvdms:'uvdms'}
- let starts={asv:cfg.course.start.enu,surfaced_submarine:cfg.geo.submarine,sailboat:cfg.geo.sailboat,uvdms:[-76,-84]}
+ const ids={asv:'asv',surfaced_submarine:'sub',sailboat:'sail',uvdms:'uvdms',bluerov2:'blue',workrov:'work',drone:'drone'}
+ let starts={asv:cfg.course.start.enu,surfaced_submarine:cfg.geo.submarine,sailboat:cfg.geo.sailboat,uvdms:[-76,-84],bluerov2:[-55,-85],workrov:[-62,-90],drone:[-70,-57]}
  let objects={IslandA:[-162,21],IslandB:[209,-85],IslandC:[-98,172],ShipYacht1:cfg.geo.moored_ship}
  cfg.course.obstacles.forEach(o=>objects[o.name]=o.center_enu)
  cfg.geo.buoys.forEach((p,i)=>objects['Buoy'+(i+1)]=p)
  let saved=false,rev=1,sim=0,last=performance.now()
- try{const data=JSON.parse(localStorage.getItem(key));if(data?.starts?.asv&&data.objects){starts=data.starts;objects=data.objects;saved=true}}catch{}
+ try{const data=JSON.parse(localStorage.getItem(key));if(data?.starts?.asv&&data.objects){starts={...(data.blueVersion>=2?{}:{workrov:[-62,-90],drone:[-70,-57]}),...(data.blueVersion?{}:{bluerov2:[-55,-85]}),...data.starts};objects=data.objects;saved=true}}catch{}
  const craft={}
  function reset(n){
   const id=ids[n]
   if(!starts[n]){delete craft[id];return}
-  const depth=id==='uvdms'?6:id==='sub'?.55:0
-  craft[id]={east:starts[n][0],north:starts[n][1],yaw:id==='asv'?pi/9:0,speed:0,mode:'stop',depth,target:depth,route_index:0,route:[],complete:false}
+  const depth=id==='drone'?8:id==='work'?5:id==='uvdms'?6:id==='blue'?4:id==='sub'?3:0
+  craft[id]={grip:.65,east:starts[n][0],north:starts[n][1],yaw:id==='asv'?pi/9:0,speed:0,mode:'stop',depth,target:depth,route_index:0,route:[],complete:false}
  }
  Object.keys(ids).forEach(reset)
  const emit=(name,obj)=>events.message?.(name,JSON.stringify(obj))
@@ -25,13 +25,13 @@ function liteStation(cfg){
    if(ids[n])reset(n)
    rev++
   }
-  try{localStorage.setItem(key,JSON.stringify({objects,starts}));saved=true}catch{saved=false}
+  try{localStorage.setItem(key,JSON.stringify({objects,starts,blueVersion:2}));saved=true}catch{saved=false}
   snapshot();emit('marine/scene/ack',{id:d.id,result:'ok',saved})
  }
  const clamp=(x,m)=>Math.max(-m,Math.min(m,x))
  function advance(c,id,dt){
   let speed=0,turn=0
-  const max={asv:4,sail:3,sub:2,uvdms:1.2}[id]
+  const max={asv:4,sail:3,sub:2,uvdms:1.2,blue:1.5,work:1.3,drone:6}[id]
   if(c.mode==='manual'){speed=max*c.power;turn=-c.helm*Math.min(1,c.speed)}
   if(c.mode==='auto'){
    const p=c.route[c.route_index]
@@ -46,7 +46,7 @@ function liteStation(cfg){
   c.yaw+=turn*dt;c.heading=(450-c.yaw*180/pi%360)%360
   c.east+=Math.cos(c.yaw)*dt*c.speed;c.north+=Math.sin(c.yaw)*dt*c.speed
   const dive=clamp(c.target-c.depth,1)
-  c.depth+=dive*dt;c.pose=[c.east,c.north,-c.depth,c.yaw,dive*.12]
+  c.depth+=dive*dt;c.pose=[c.east,c.north,id==='drone'?c.depth:-c.depth,c.yaw,id==='drone'?c.speed*.025:dive*.12]
  }
  function scan(c){
   const xy=[]
@@ -80,6 +80,7 @@ function liteStation(cfg){
   const d=JSON.parse(raw)
   if(topic==='marine/scene/pose')return queueMicrotask(()=>edit(d))
   const c=craft[d.vehicle];if(!c)return
+  if(d.mode==='grip'){c.grip=d.grip;return}
   const route=d.route||[]
   if(JSON.stringify(c.route)!==JSON.stringify(route)){c.route=route;c.route_index=0;c.complete=false}
   c.mode=c.complete&&d.mode==='auto'?'stop':d.mode
