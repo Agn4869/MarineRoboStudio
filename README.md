@@ -1,3 +1,17 @@
+# AgnSim · 近海试验区
+
+[在线仿真](https://fmu.agncode.top/) · [航海图](https://fmu.agncode.top/#nav) · [场景编辑](https://fmu.agncode.top/#edit) · [部署说明](packaging/cloud/README.md)
+
+| 版本 | 入口 | 仿真与导航 |
+| --- | --- | --- |
+| AgnSim 在线版 | 浏览器 | Three.js 渲染，浏览器运动学，ROS 2 Jazzy 为无人艇规划静态绕障路线 |
+| 本机网页控制台 | Start_Web.cmd | WSL、Gazebo Harmonic、ROS 2、MQTT 和实时点云 |
+| Windows Lite 0.1 | GitHub Releases 的旧版安装包 | 离线桌面仿真，功能与在线版有差异 |
+
+在线版选择无人艇，点击「自动航线」，在海图标点后选择「ROS 2 规划并执行」。没有航点时可点击「试跑示例航线」。切回手动可停止自动跟踪。场景保存在当前浏览器，其他设备不会自动同步。
+
+在线版使用模拟回波。规划只考虑提交时的简化静态障碍物，不处理动态船舶，也没有接入 USV7 FMU。用于仿真实验。
+
 ## 本机网页控制台
 
 双击 Start_Web.cmd 启动，访问 http://127.0.0.1:18765/ 。Stop_Web.cmd 请求结束本次后台仿真。依赖 Windows Python、NumPy 和原 Gazebo 版环境，WSL 另需 mosquitto、mosquitto_passwd、openssl 和 python3-paho-mqtt。首次使用生成本地场景。端口 18765、21883、29001 只监听回环地址。每次启动生成临时认证信息。不建议同时打开多个控制页面。
@@ -22,7 +36,7 @@ UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Rob
 
 ![UVDMS](docs/uvdms.png)
 
-# MarineSIM 海试控制台
+## MarineSIM 桌面控制台
 
 ## Windows 单机版
 

@@ -13,6 +13,7 @@ from coast import map_geometry
 out = root / "dist/cloud"
 shutil.copytree(gaz / "web", out, dirs_exist_ok=True)
 shutil.copytree(root / "dist/MarineSIM/scene", out / "scene", dirs_exist_ok=True)
+shutil.copytree(root / "packaging/web", out / "scene", dirs_exist_ok=True)
 shutil.copy2(here / "lite.js", out)
 config = dict(course=json.loads((gaz / "course.json").read_text(encoding="utf8")), geo=map_geometry())
 (out / "config.json").write_text(json.dumps(config), encoding="utf8")
