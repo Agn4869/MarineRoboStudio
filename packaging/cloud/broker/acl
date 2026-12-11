@@ -1,0 +1,16 @@
+user engine
+topic read agnsim/v1/lab/+/cmd/+
+topic write agnsim/v1/lab/+/state
+topic write agnsim/v1/lab/+/ack
+topic write agnsim/v1/lab/asv/sensor/lidar
+user admin
+topic read agnsim/v1/lab/+/state
+topic read agnsim/v1/lab/+/ack
+topic read agnsim/v1/lab/asv/sensor/lidar
+topic write agnsim/v1/lab/+/cmd/admin
+topic write agnsim/v1/lab/+/cmd/web
+user pilot
+topic read agnsim/v1/lab/+/state
+topic read agnsim/v1/lab/+/ack
+topic read agnsim/v1/lab/asv/sensor/lidar
+topic write agnsim/v1/lab/+/cmd/external

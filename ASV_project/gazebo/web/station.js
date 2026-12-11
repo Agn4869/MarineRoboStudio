@@ -4,6 +4,7 @@ const client=mqtt.connect('ws://127.0.0.1:29001/mqtt',{username:'marine',passwor
 const prefix='marine/asv/',m=$('map'),g=m.getContext('2d')
 let state,pts=[],last=0,scan=0,arms=false,robot=null,loading=false
 const fleet=createFleet({$,publish:cmd=>{
+ if(client.managed)cmd.epoch??=fleet.craft[cmd.vehicle].data?.epoch
  if(client.connected)client.publish(prefix+'cmd',JSON.stringify(cmd))
 },refresh:()=>{layout();frame()},isEditing:()=>editor.enabled,isChart:()=>nav.on,isFree:()=>free.on})
 const current=fleet.selected,vehicle=()=>$('vehicle').value
@@ -101,6 +102,7 @@ function frame(){
    return
  }
  editor.render(v,state)
+ client.visibility?.(v)
  if(free.on)v.renderFrame({...poses,...free.view(),time})
  else if(current().removed&&state)v.renderFrame({...poses,...fleet.view(fleet.craft.asv),time})
  else if(isRobot()){
@@ -109,7 +111,8 @@ function frame(){
 }
 function layout(){
  const c=current()
- $('edit').hidden=false
+ $('edit').hidden=!!client.managed
+ if(client.managed){$('consoleLink').hidden=true;document.querySelector('.token-ad').hidden=true}
  $('armToggle').hidden=!isRobot()
  $('armToggle').textContent=arms?'航行':'双臂'
  $('armToggle').classList.toggle('active',arms)
@@ -148,6 +151,11 @@ function report(){
    else if(c.active?.route?.length)message+=(client.plan&&c.id==='asv'?' · ROS 2 路线':'')+' · 航点 '+(d.route_index+1)+' / '+c.active.route.length
  }
  if(Number.isInteger(d.seq)&&d.seq>=0)message+=' · 回执 '+d.seq
+ if(client.managed){
+   if(!d.enabled)message='已停用 · 请在航行器管理中启用'
+   else if(d.source==='external')message='外部 MQTT 控制中'
+   else message=(d.source==='web'?'网页手动':'自动航线')+' · '+message
+ }
  $('note').textContent=fleet.names[c.id]+'　'+message
 }
 let planning=null
@@ -156,10 +164,14 @@ function cancelPlan(){
  planning=null
 }
 function controls(){
- const c=current(),ok=!!c.data&&live()&&!editor.enabled
- $('armToggle').disabled=!!c.removed
+ const c=current(),ok=!!c.data&&live()&&!editor.enabled&&(!client.managed||c.data.enabled&&c.data.source!=='external')
+ if(client.managed){
+   $('manual').disabled=!ok||c.data.source!=='web'
+   $('auto').disabled=!ok||c.data.source!=='route'
+ }
+ $('armToggle').disabled=!!c.removed||!!client.managed&&!c.data?.enabled
  $('diveDepth').disabled=!ok
- $('helm').disabled=$('power').disabled=c.mode==='auto'||!!c.removed
+ $('helm').disabled=$('power').disabled=c.mode==='auto'||!!c.removed||!ok
  $('send').disabled=!ok||!!planning
  $('send').textContent=planning?'ROS 2 规划中…':c.mode!=='auto'?'下达指令':!c.route.length?'试跑示例航线':c.id==='asv'&&client.plan?'ROS 2 规划并执行':'执行航线'
  $('power').parentElement.hidden=$('helm').parentElement.hidden=c.mode==='auto'
@@ -191,7 +203,7 @@ function depthCommand(depth){
  const c=current()
  if(editor.enabled||!activeDepth()||!live()||!c.data||!Number.isFinite(depth))return
  c.depth=Math.max(.55,Math.min(15,depth))
- fleet.submit(c,{...(c.active||{mode:'stop'}),depth:c.depth})
+ fleet.submit(c,{...(c.active?.mode!=='stop'&&c.active||{mode:client.managed?'depth':'stop'}),depth:c.depth})
  sliders()
 }
 $('surface').onclick=()=>depthCommand(.55)
@@ -214,6 +226,7 @@ $('nav').addEventListener('click',()=>{free.set(null);arms=false;layout();frame(
 $('edit').addEventListener('click',()=>{layout();controls();frame()})
 m.addEventListener('click',e=>{
  const r=current().route
+ if(client.managed&&current().data?.source!=='route')return
  if(editor.enabled||r.length>=32||current().removed||e.button!==0)return
  const hit=(p,radius=0)=>{
    const [x,y]=xy(p)
@@ -227,20 +240,20 @@ m.addEventListener('click',e=>{
 $('clear').onclick=()=>{stop(current());nav.deselect();current().route=[];routeLabel();controls();draw()}
 $('send').onclick=async()=>{
  const c=current()
- if(!live()||!c.data||editor.enabled||planning)return
+ if(!live()||!c.data||editor.enabled||planning||$('send').disabled)return
  if(c.mode==='auto'){
-   stop(c)
+   if(!client.managed)stop(c)
    if(!c.route.length){
      const a=(90-c.data.heading)*Math.PI/180
      c.route=[8,16].map(r=>[c.data.east+r*Math.cos(a),c.data.north+r*Math.sin(a)])
    }
    if(client.plan&&c.id==='asv'){
-     const controller=planning=new AbortController(),draft=JSON.stringify(c.route)
+     const controller=planning=new AbortController(),draft=JSON.stringify(c.route),epoch=c.data.epoch
      const timer=setTimeout(()=>controller.abort(),8500)
      controls()
      try{
        const path=await client.plan([c.data.east,c.data.north],c.route,controller.signal)
-       if(planning!==controller||c!==current()||editor.enabled||draft!==JSON.stringify(c.route))return
+       if(c.data?.epoch!==epoch||planning!==controller||c!==current()||editor.enabled||draft!==JSON.stringify(c.route))return
        c.route=path
      }catch(err){
        if(planning===controller)$('count').textContent=controller.signal.aborted?'规划超时，请重试':err.message
@@ -285,6 +298,16 @@ client.on('message',(topic,b)=>{
  if(topic!==prefix+'state')return
  const initial=current().depth==null,wasRemoved=!!current().removed
  last=Date.now();state=d;fleet.update(d)
+ if(client.managed){
+  for(const c of Object.values(fleet.craft)){
+   if(c.active&&c.active.epoch!==c.data?.epoch){
+     c.active=null;c.power=c.helm=0;c.depth=c.data?.target
+     if(c===current()){sliders();routeLabel()}
+   }
+  }
+  const mode=current().data?.source==='route'?'auto':'manual'
+  if(current().mode!==mode){cancelPlan();tab(mode);routeLabel()}
+ }
  if(wasRemoved!==!!current().removed){
    arms=false;layout();sliders();routeLabel()
  }else if(initial&&activeDepth()&&current().data)sliders()
@@ -299,13 +322,13 @@ window.addEventListener('hashchange',()=>{
  nav.close()
  $('vehicle').value=['edit','nav'].includes(target)?'asv':target
  $('vehicle').onchange()
- if(target==='edit')editor.toggle(true)
+ if(target==='edit'&&!client.managed)editor.toggle(true)
  if(target==='nav')$('nav').click()
 })
 $('vehicle').onchange()
 if(location.hash==='#free')$('freeCamera').click()
 if(location.hash==='#nav')$('nav').click()
-if(location.hash==='#edit')editor.toggle(true)
+if(location.hash==='#edit'&&!client.managed)editor.toggle(true)
 if(['#uvdms','#sail','#sub'].includes(location.hash)){
  $('vehicle').value=location.hash.slice(1);$('vehicle').onchange()
 
@@ -318,7 +341,7 @@ setInterval(()=>{
  if(!ok)fleet.disconnect()
  if(Date.now()-scan>2000){pts=[];$('hits').textContent='—';draw()}
  $('online').classList.toggle('live',ok)
- $('online').textContent=ok?'MQTT 在线　'+state.sim.toFixed(1)+' s':'遥测离线 · 控制暂停'
+ $('online').textContent=ok?(client.managed?'MQTT · ':'MQTT 在线　')+state.sim.toFixed(1)+' s':'遥测离线 · 控制暂停'
  controls()
  if(ok)fleet.heartbeat()
 },350)

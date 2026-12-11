@@ -15,6 +15,8 @@ shutil.copytree(gaz / "web", out, dirs_exist_ok=True)
 shutil.copytree(root / "dist/MarineSIM/scene", out / "scene", dirs_exist_ok=True)
 shutil.copytree(root / "packaging/web", out / "scene", dirs_exist_ok=True)
 shutil.copy2(here / "lite.js", out)
+shutil.copy2(here / "lab.js", out)
+shutil.copytree(here / "admin", out / "admin", dirs_exist_ok=True)
 config = dict(course=json.loads((gaz / "course.json").read_text(encoding="utf8")), geo=map_geometry())
 (out / "config.json").write_text(json.dumps(config), encoding="utf8")
 
@@ -30,9 +32,9 @@ def patch(name, changes):
 
 
 patch("station.js", [
-    ("mqtt.connect('ws://127.0.0.1:29001/mqtt',{username:'marine',password:cfg.key,queueQoSZero:false})", "liteStation(cfg)"),
+    ("mqtt.connect('ws://127.0.0.1:29001/mqtt',{username:'marine',password:cfg.key,queueQoSZero:false})", "new URLSearchParams(location.search).has('lab') && window.parent!==window && parent.labBridge ? managedStation(cfg,parent.labBridge) : liteStation(cfg)"),
     ("MQTT 在线", "轻量仿真"), ("无人艇回波", "模拟回波")])
-patch("index.html", [("mqtt.min.js", "lite.js"), ("Gazebo", "Lite"),
+patch("index.html", [('src="mqtt.min.js"', 'src="lab.js"></script><script src="lite.js"'), ('<div id="online"', '<div style="display:flex;align-items:center;gap:14px"><a id="consoleLink" style="color:#1467c5;text-decoration:none" href="/admin/">管理后台</a><div id="online"'), ('遥测</div>', '遥测</div></div>'), ("Gazebo", "Lite"),
                      ("等待 ROS 2 遥测", "启动轻量仿真"), ("激光雷达", "模拟回波"), ("激光点云", "模拟点云")])
 patch("editor.js", [("Gazebo", "本机"), ("下次启动", "本浏览器下次启动")])
 patch("scene/viewer.js", [('location.protocol==="http:"', 'location.protocol!=="file:"')])

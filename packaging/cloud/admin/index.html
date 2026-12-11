@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>控制中心 · AgnSim</title><link rel="stylesheet" href="style.css"><link rel="icon" href="data:,"></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="waves" viewBox="0 0 32 32"><path d="M4 18Q9 20 14 13T28 13M5 24Q11 25 16 19T28 19"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="boat" viewBox="0 0 24 24"><path d="M3 12L12 9L21 12L18 18H6ZM6 11V6H18V11M12 6V3M3 21H21"/></symbol>
+<symbol id="radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7Q2 12 7 17M17 7Q22 12 17 17M4 4Q-4 12 4 20M20 4Q28 12 20 20"/></symbol>
+<symbol id="log" viewBox="0 0 24 24"><path d="M4 4H20V20H4ZM8 9H16M8 14H13"/></symbol>
+<symbol id="sea" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M16 7L14 14L7 17L10 10Z"/></symbol>
+</defs></svg>
+<div id="login"><form id="signin"><i class="logo"><svg><use href="#waves"/></svg></i><h1>AgnSim 控制中心</h1><p>登录以管理近海试验区的航行器</p>
+<label>管理员账号<input value="admin" autocomplete="username" name="username" readonly></label>
+<label>密码<input type="password" id="secret" required autocomplete="current-password" placeholder="输入管理密码"></label><button class="primary" id="submit">登录</button><output id="error"></output><a href="/">返回公开体验 ↗</a></form></div>
+<div id="app" hidden><aside><div class="brand"><i class="logo"><svg><use href="#waves"/></svg></i>AgnSim</div>
+<small>工作空间</small><nav>
+<button data-page="home" class="active"><svg><use href="#grid"/></svg>运行总览</button>
+<button data-page="fleet"><svg><use href="#boat"/></svg>航行器管理</button>
+<button data-page="sim"><svg><use href="#sea"/></svg>三维驾驶台</button>
+<small>连接与诊断</small>
+<button data-page="mqtt"><svg><use href="#radio"/></svg>MQTT 通信</button>
+<button data-page="log"><svg><use href="#log"/></svg>操作记录</button></nav>
+<footer><div class="avatar">A</div><div>admin<small>管理员</small></div><button id="logout">退出</button></footer></aside>
+<main><header><div><span>近海试验区</span><em> / </em><b id="crumb">运行总览</b></div><span id="status">正在连接</span></header>
+<section id="home"><div class="heading"><h1 id="heading">运行总览</h1><button id="halt">全部停车</button></div>
+<div id="summary"><article class="ocean"><div>已启用航行器</div><strong id="total">—</strong><canvas id="water" width="660" height="225"></canvas></article>
+<article>航行中<strong id="moving">—</strong><p id="modes">等待遥测</p></article>
+<article>遥测频率<strong id="rate">—</strong><p>四艇合计 · MQTT</p></article>
+<article>模拟雷达回波<strong id="echo">—</strong><p>无人艇 · 100 m 量程</p></article></div>
+<div class="panel"><div class="bar"><h2>航行器</h2><span>切换控制源会先停车</span></div><div class="scroll"><div class="table"><div class="row key"><span>名称</span><span>运行状态</span><span>航速</span><span>控制源</span><span>启用</span><span></span></div><div id="rows"></div></div></div></div>
+<div id="lower"><div class="panel"><div class="bar"><h2>航速变化</h2><span>最近 60 秒 · m/s</span></div><canvas id="graph" width="1000" height="280"></canvas><div id="legend"></div></div><div class="panel"><div class="bar"><h2>最近操作</h2><button id="more">查看全部 →</button></div><div id="recent"></div></div></div>
+</section>
+<section id="mqtt" hidden><h1>MQTT 通信</h1><div class="panel text"><h2>外部控制器接入</h2><p>使用独立的 pilot 凭据连接。将目标艇控制源设为「外部 MQTT」，再从状态消息读取当前 epoch。切换来源或超时后请重新读取。</p><pre id="endpoint"></pre><h2>消息示例</h2><p>下方是无人艇的零油门示例。序号递增，每 350 毫秒发送一次。超过 1.8 秒无有效指令将停车。不要使用保留消息。</p><pre id="sample"></pre><h2>实时遥测</h2><pre id="live"></pre></div></section>
+<section id="log" hidden><h1>操作记录</h1><div class="panel text"><p>当前登录期间的最近 100 条操作及回执</p><div id="records"></div></div></section>
+<iframe id="sim" title="受管仿真" hidden></iframe>
+</main></div><dialog id="detail"><button id="close">×</button><h2 id="title"></h2><div id="metrics"></div><button id="reset">重置起点</button><button class="primary" id="drive">打开驾驶台 ↗</button></dialog><div id="toast" hidden></div>
+<script src="/mqtt.min.js"></script><script src="app.js"></script></body></html>

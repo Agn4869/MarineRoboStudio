@@ -1,6 +1,6 @@
 # AgnSim · 近海试验区
 
-[在线仿真](https://fmu.agncode.top/) · [航海图](https://fmu.agncode.top/#nav) · [场景编辑](https://fmu.agncode.top/#edit) · [部署说明](packaging/cloud/README.md)
+[在线仿真](https://fmu.agncode.top/) · [管理后台](https://fmu.agncode.top/admin/) · [MQTT 协议](packaging/cloud/PROTOCOL.md) · [航海图](https://fmu.agncode.top/#nav) · [场景编辑](https://fmu.agncode.top/#edit) · [部署说明](packaging/cloud/README.md)
 
 | 版本 | 入口 | 仿真与导航 |
 | --- | --- | --- |

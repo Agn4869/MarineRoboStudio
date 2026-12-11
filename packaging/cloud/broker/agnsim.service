@@ -1,0 +1,23 @@
+[Unit]
+Description=AgnSim MQTT simulation
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+DynamicUser=yes
+StateDirectory=agnsim
+WorkingDirectory=/www/marinesim/control
+LoadCredential=engine:/www/marinesim/keys/engine
+ExecStart=/usr/bin/python3 -B engine.py
+Restart=always
+RestartSec=4
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+CPUQuota=35%
+[Install]
+WantedBy=multi-user.target
