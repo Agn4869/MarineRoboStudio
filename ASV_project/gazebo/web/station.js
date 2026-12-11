@@ -5,7 +5,7 @@ const prefix='marine/asv/',m=$('map'),g=m.getContext('2d')
 let state,pts=[],last=0,scan=0,arms=false,robot=null,loading=false
 const fleet=createFleet({$,publish:cmd=>{
  if(client.connected)client.publish(prefix+'cmd',JSON.stringify(cmd))
-},refresh:()=>{layout();frame()},isEditing:()=>editor.enabled,isChart:()=>nav.on})
+},refresh:()=>{layout();frame()},isEditing:()=>editor.enabled,isChart:()=>nav.on,isFree:()=>free.on})
 const current=fleet.selected,vehicle=()=>$('vehicle').value
 const live=()=>client.connected&&Date.now()-last<2500
 const submitted=()=>current().active?.mode==='auto'&&JSON.stringify(current().route)===JSON.stringify(current().active.route)
@@ -13,9 +13,30 @@ const isRobot=()=>vehicle()==='uvdms'
 const activeDepth=()=>fleet.diving(vehicle())
 $('edit').insertAdjacentHTML('afterend','<button id="armToggle" class="glass" hidden>双臂</button>')
 $('boatStats').insertAdjacentHTML('beforeend','<div class="vesselDepth" id="depthStat" hidden>实际 / 目标深度<span><b id="depthReadout">—</b> m</span></div>')
-const editor=createEditor({$,cfg,client,m,stop:()=>stop(fleet.craft.asv),refresh:()=>{frame();draw()},boat:()=>state,points:()=>pts})
+function prepareEdit(){
+ free.set(null)
+ fleet.stopForEdit()
+ nav.close();nav.deselect();arms=false
+ $('vehicle').value='asv'
+ $('asv').scrollTop=0
+ layout();sliders();tab(current().mode);routeLabel();report()
+}
+const editor=createEditor({$,cfg,client,m,fleet,stop:prepareEdit,refresh:()=>{frame();draw()},boat:()=>state,points:()=>pts})
 const nav=createNavigation({$,cfg,submitted,getRoute:()=>current().route,boat:()=>current().data,cloud:()=>pts,
  vessels:fleet.vessels,vehicle,editor,refresh:()=>{draw();frame()},change:()=>{tab('auto');routeLabel();draw()}})
+const free=createFreeCamera({$,refresh:frame,follow})
+function follow(){
+ free.set(null);current().wide=false;layout();frame()
+}
+$('freeCamera').onclick=()=>{
+ if(free.on)return follow()
+ if(editor.enabled)return
+ nav.close()
+ const c=current(),u=fleet.craft.uvdms
+ const pose=isRobot()&&u.data&&robot?robot(u.data.pose):c.data?fleet.view(c):{eye:[-100,-130,55],target:[0,0,0]}
+ arms=false
+ free.set(pose);layout();frame()
+}
 const xy=([x,y])=>editor.enabled?editor.mapXY(x,y):[300+x*1.13,298-y*1.13]
 function path(a,color,fill,width=3){
  if(!a.length)return
@@ -41,6 +62,7 @@ function draw(){
  path(cfg.geo.harbor,'#7495a7',true)
  cfg.geo.buoys.forEach(p=>dot(p,3,'#fdb345'))
  cfg.course.obstacles.forEach(o=>dot(o.center_enu,o.radius_m*(editor.enabled?editor.scale:1.13),'#f67758'))
+ drawStaticShips(g,cfg.geo,xy,1.55)
  editor.paint(g)
  pts.forEach(p=>dot(p,3,'#36ffdf'))
  const c=current(),b=c.data
@@ -50,7 +72,6 @@ function draw(){
  }
  for(const v of fleet.vessels()){
    const focus=v.vessel_id===c.id
-   if(!focus&&editor.enabled)continue
    const [x,y]=xy([v.eastM,v.northM])
    g.save();g.translate(x,y)
    g.fillStyle=focus?'#fff':v.color
@@ -62,10 +83,12 @@ function draw(){
 }
 function frame(){
  const v=$('view').contentWindow
- $('orbit').hidden=isRobot()||editor.enabled||nav.on
+ $('orbit').hidden=free.on||isRobot()||!!current().removed||editor.enabled||nav.on
+ $('freeCamera').hidden=editor.enabled
  if(!v.ready||nav.on)return
  fleet.bind(v)
- if(!robot&&!loading&&(isRobot()||fleet.craft.uvdms.data)){
+ free.bind(v)
+ if(!robot&&!loading&&!fleet.craft.uvdms.removed&&(isRobot()||fleet.craft.uvdms.data)){
    loading=true
    mountRobot(v,$('rig')).then(fn=>{robot=fn;frame()}).catch(e=>{$('rig').textContent='加载失败 '+e.message})
  }
@@ -77,13 +100,15 @@ function frame(){
    return
  }
  editor.render(v,state)
- if(isRobot()){
+ if(free.on)v.renderFrame({...poses,...free.view(),time})
+ else if(current().removed&&state)v.renderFrame({...poses,...fleet.view(fleet.craft.asv),time})
+ else if(isRobot()){
    if(robotView)v.renderFrame({...poses,...robotView,time})
  }else if(current().data)v.renderFrame({...poses,...fleet.view(current()),time})
 }
 function layout(){
  const c=current()
- $('edit').hidden=c.id!=='asv'
+ $('edit').hidden=false
  $('armToggle').hidden=!isRobot()
  $('armToggle').textContent=arms?'航行':'双臂'
  $('armToggle').classList.toggle('active',arms)
@@ -93,9 +118,10 @@ function layout(){
  $('boatStats').style.display=arms?'none':'flex'
  $('diveControl').hidden=$('depthStat').hidden=!activeDepth()
  $('hits').parentElement.parentElement.hidden=activeDepth()
- $('camera').hidden=isRobot()||editor.enabled||nav.on
+ $('camera').hidden=free.on||isRobot()||!!c.removed||editor.enabled||nav.on
  $('camera').textContent=c.wide?'切换跟随':'切换全景'
- $('viewTitle').textContent=nav.on?'航海图':editor.enabled?'俯视编辑':isRobot()?'水下视角':c.wide?'全景视角':'跟随视角'
+ $('viewTitle').textContent=nav.on?'航海图':editor.enabled?'俯视编辑':c.removed?'已移除 · 无人艇视角':isRobot()?'水下视角':c.wide?'全景视角':'跟随视角'
+ if(free.on)$('viewTitle').textContent='自由视角'
  if(!editor.enabled)$('mapTitle').textContent=fleet.names[c.id]+' · 航线'
  document.querySelector('.key span').textContent=fleet.names[c.id]
  document.querySelector('.key span:last-child').textContent='无人艇回波'
@@ -113,7 +139,7 @@ function report(){
  $('speed').textContent=d?d.speed.toFixed(2):'—'
  $('heading').textContent=d?d.heading.toFixed(1):'—'
  $('depthReadout').textContent=activeDepth()&&d?d.depth.toFixed(2)+' / '+d.target.toFixed(2):'—'
- if(!d){$('note').textContent='等待'+fleet.names[c.id]+'遥测';return}
+ if(!d){$('note').textContent=c.removed?fleet.names[c.id]+'已移除，可在场景编辑中添加同类船只恢复。':'等待'+fleet.names[c.id]+'遥测';return}
  let message={auto:'自动航行',manual:'手动驾驶',stop:'停车'}[d.mode]||'等待回执'
  if(d.complete)message='航线完成'
  else if(d.mode==='auto'){
@@ -124,7 +150,10 @@ function report(){
  $('note').textContent=fleet.names[c.id]+'　'+message
 }
 function controls(){
- const c=current(),ok=!!c.data&&live()
+ const c=current(),ok=!!c.data&&live()&&!editor.enabled
+ $('armToggle').disabled=!!c.removed
+ $('diveDepth').disabled=!ok
+ $('helm').disabled=$('power').disabled=c.mode==='auto'||!!c.removed
  $('send').disabled=!ok||(c.mode==='auto'&&!c.route.length)
  $('stop').disabled=!ok
  for(const k of ['surface','holdDepth','applyDepth'])$(k).disabled=!ok||!activeDepth()
@@ -151,7 +180,7 @@ function stop(c){
 }
 function depthCommand(depth){
  const c=current()
- if(!activeDepth()||!live()||!c.data||!Number.isFinite(depth))return
+ if(editor.enabled||!activeDepth()||!live()||!c.data||!Number.isFinite(depth))return
  c.depth=Math.max(.55,Math.min(15,depth))
  fleet.submit(c,{...(c.active||{mode:'stop'}),depth:c.depth})
  sliders()
@@ -163,16 +192,21 @@ $('diveDepth').oninput=()=>{current().depth=+$('diveDepth').value;sliders()}
 for(const k of ['power','helm'])$(k).oninput=()=>{current()[k]=+$(k).value;sliders()}
 for(const k of ['manual','auto'])$(k).onclick=()=>tab(k)
 $('camera').onclick=()=>{current().wide=!current().wide;layout();frame()}
-$('armToggle').onclick=()=>{if(!isRobot())return;nav.close();arms=!arms;layout();frame()}
-$('nav').addEventListener('click',()=>{arms=false;layout();frame()})
-$('edit').addEventListener('click',e=>{if(vehicle()!=='asv')e.stopImmediatePropagation()},true)
-$('edit').addEventListener('click',()=>{layout();frame()})
-m.onclick=e=>{
+$('armToggle').onclick=()=>{if(!isRobot())return;free.set(null);nav.close();arms=!arms;layout();frame()}
+$('nav').addEventListener('click',()=>{free.set(null);arms=false;layout();frame()})
+$('edit').addEventListener('click',()=>{layout();controls();frame()})
+m.addEventListener('click',e=>{
  const r=current().route
- if(editor.enabled||r.length>=32)return
+ if(editor.enabled||r.length>=32||current().removed||e.button!==0)return
+ const hit=(p,radius=0)=>{
+   const [x,y]=xy(p)
+   return Math.hypot(e.offsetX-x*m.clientWidth/636,e.offsetY-y*m.clientHeight/504)<=Math.max(7,radius*1.13*m.clientWidth/636)
+ }
+ if(cfg.geo.buoys.some(p=>hit(p))||cfg.course.obstacles.some(o=>hit(o.center_enu,o.radius_m))||
+    cfg.geo.ships?.some(ship=>hit(ship.xy)))return
  r.push([Math.round((e.offsetX*636/m.clientWidth-300)/1.13),Math.round((298-e.offsetY*504/m.clientHeight)/1.13)])
  tab('auto');routeLabel();draw()
-}
+})
 $('clear').onclick=()=>{nav.deselect();current().route=[];routeLabel();controls();draw()}
 $('send').onclick=()=>{
  const c=current()
@@ -206,15 +240,19 @@ client.on('message',(topic,b)=>{
  if(topic.startsWith('marine/scene/')){editor.receive(topic,d);return}
  if(topic===prefix+'points'){pts=d.xy;scan=Date.now();$('hits').textContent=d.count;draw();return}
  if(topic!==prefix+'state')return
- const initial=current().depth==null
+ const initial=current().depth==null,wasRemoved=!!current().removed
  last=Date.now();state=d;fleet.update(d)
- if(initial&&activeDepth())sliders()
+ if(wasRemoved!==!!current().removed){
+   arms=false;layout();sliders();routeLabel()
+ }else if(initial&&activeDepth()&&current().data)sliders()
  report();controls();frame();draw()
 })
 $('view').addEventListener('load',frame)
 window.addEventListener('hashchange',()=>{
  const target=location.hash.slice(1)
+ if(target==='free'){if(editor.enabled)editor.toggle(false);if(!free.on)$('freeCamera').click();return}
  if(!['asv','uvdms','sail','sub','edit','nav'].includes(target))return
+ free.set(null)
  nav.close()
  $('vehicle').value=['edit','nav'].includes(target)?'asv':target
  $('vehicle').onchange()
@@ -222,6 +260,7 @@ window.addEventListener('hashchange',()=>{
  if(target==='nav')$('nav').click()
 })
 $('vehicle').onchange()
+if(location.hash==='#free')$('freeCamera').click()
 if(location.hash==='#nav')$('nav').click()
 if(location.hash==='#edit')editor.toggle(true)
 if(['#uvdms','#sail','#sub'].includes(location.hash)){

@@ -16,7 +16,7 @@ class Link:
         from web_fleet import WebFleet
         self.fleet=WebFleet()
         self.sent={}
-        self.scene=Scene(c)
+        self.scene=Scene(c,self.fleet)
         def connected(client,*args):
             client.subscribe([('marine/asv/cmd',0),('marine/scene/pose',0)])
         c.on_connect=connected
@@ -40,7 +40,8 @@ class Link:
                 if not isinstance(route,list) or not 1<=len(route)<=32:return
                 if not all(isinstance(p,list) and len(p)==2 and all(valid(x,400) for x in p) for p in route):return
             if d.get('vehicle','asv')!='asv':
-                self.fleet.command(d)
+                if d['vehicle'] in self.scene.enabled():
+                    self.fleet.command(d)
                 return
             self.latest=(time.monotonic(),d)
         except (ValueError,RecursionError):return
@@ -68,8 +69,12 @@ class Link:
 
     def publish(self,key,data):
         if key=='state':
-            data['fleet']=self.fleet.update(data['sim'])
+            enabled=self.scene.enabled()
+            data['fleet']={k:v for k,v in self.fleet.update(data['sim']).items() if k in enabled}
             for vessel,name in [('sub','surfaced_submarine'),('sail','sailboat'),('uvdms','uvdms')]:
+                if vessel not in data['fleet']:
+                    self.sent.pop(name,None)
+                    continue
                 pose=data['fleet'][vessel]['pose']
                 line='move '+name+' '+' '.join(f'{v:.6f}' for v in pose)
                 if self.sent.get(name)!=line:

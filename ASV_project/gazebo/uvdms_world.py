@@ -112,4 +112,9 @@ def add_uvdms(path):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('world', type=Path)
-    add_uvdms(parser.parse_args().world)
+    path = parser.parse_args().world
+    add_uvdms(path)
+    import os
+    if os.environ.get('MARINE_KEY'):
+        from ship_scene import prepare
+        prepare(path)

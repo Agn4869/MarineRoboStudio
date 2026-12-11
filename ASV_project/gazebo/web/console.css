@@ -53,6 +53,9 @@ canvas{display:block;width:100%;background:radial-gradient(ellipse at center,#16
 .details .row+.row{border-top:1px solid var(--line)}
 .details b{font-weight:600;color:#182837;font-size:15px}
 #sync{color:#087a54;white-space:nowrap}
+#library{margin-top:10px}
+#library select{appearance:auto;max-width:45%;padding:8px;font-size:13px}
+#put.active{background:#0678ed;color:white}
 #object{appearance:auto;padding:8px;max-width:60%;text-align:left}
 #editPanel button{white-space:nowrap;padding:10px 6px;font-size:13px}
 #addTools{margin-top:12px}

@@ -2,12 +2,12 @@
 from math import cos, sin, tau, hypot
 from pathlib import Path
 from random import Random
-from coast import ISLANDS, HARBOR, SUBMARINE
+from coast import ISLANDS, ISLAND_LAYOUT, HARBOR, SUBMARINE
 import shutil
 import xml.etree.ElementTree as ET
 
 
-def populate(world, assets, *, separate_reef=False):
+def populate(world, assets, *, separate_reef=False, island_models=None):
     if world.find("model[@name='dive_habitat']") is not None:
         return
     model = ET.SubElement(world, 'model', name='dive_habitat')
@@ -17,7 +17,7 @@ def populate(world, assets, *, separate_reef=False):
     rand = rng.uniform
     cx, cy = SUBMARINE
 
-    def mesh(name, faces, rgb, texture=None, glow=None, two_sided=False):
+    def mesh(name, faces, rgb, texture=None, glow=None, two_sided=False, *, parent=link):
         # Per-corner UVs and normals. Keep all schools of kelp in a few batches.
         path = assets / ('dive_' + name + '.obj')
         with path.open('w', encoding='ascii') as stream:
@@ -37,7 +37,7 @@ def populate(world, assets, *, separate_reef=False):
                     stream.write('f '+' '.join(f'{k}/{k}/{k}' for k in
                                  (start,start+j-1,start+j))+'\n')
                 start += len(polygon)
-        visual = ET.SubElement(link,'visual',name=name)
+        visual = ET.SubElement(parent,'visual',name=name)
         ET.SubElement(visual,'visibility_flags').text = str(0x0FFFFFFB)
         ET.SubElement(visual,'cast_shadows').text = 'false'
         geo = ET.SubElement(visual,'geometry')
@@ -126,11 +126,17 @@ def populate(world, assets, *, separate_reef=False):
 
     # Join the cut edges of the original shallow islands to the ocean bed.
     slopes, reef_faces = [], []
-    for X,Y,rx,ry in [*ISLANDS,(-41,-48,7,7),(HARBOR[0],HARBOR[1]+16,76,37)]:
+    parts = [*ISLAND_LAYOUT.items(), ("Reef",(-41,-48,7,7)),
+             ("Harbor",(HARBOR[0],HARBOR[1]+16,76,37))]
+    for label,(X,Y,rx,ry) in parts:
         # Keep the generation order (and random offsets) identical, even when
         # the user removes or duplicates the reef. Only its local origin changes.
         target = slopes
-        if separate_reef and rx == 7:
+        island_template = island_models is not None and label in ISLAND_LAYOUT
+        if island_template:
+            X,Y=0,0
+            target=[]
+        elif separate_reef and label == 'Reef':
             X,Y=0,0
             target=reef_faces
         prev=None
@@ -148,6 +154,10 @@ def populate(world, assets, *, separate_reef=False):
             prev=ring
             if depth==-.42:
                 target.append(ring[::-1])
+        if island_template:
+            island_link = island_models.find(f"model[@name='{label}']/link")
+            mesh(label+'_slope',target,(.068,.28,.32),'coast_sand_rocks_02',
+                 (.004,.048,.071),True,parent=island_link)
     mesh('island_slopes',slopes,(.068,.28,.32),'coast_sand_rocks_02',(.004,.048,.071),True)
     for name, fragment in [('surface',FRAGMENT), ('horizon',HORIZON)]:
         _attach(link.find(f"visual[@name='{name}']"), assets, name, fragment)

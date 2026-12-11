@@ -1,5 +1,5 @@
 // Each vehicle owns its draft, last submitted command, telemetry trail and camera.
-function createFleet({$,publish,refresh,isEditing,isChart}){
+function createFleet({$,publish,refresh,isEditing,isChart,isFree=()=>false}){
  const selector=$('vehicle')
  selector.options[0].value='asv'
  selector.options[1].value='uvdms'
@@ -22,6 +22,8 @@ function createFleet({$,publish,refresh,isEditing,isChart}){
  function update(state){
    for(const id of ids){
      const c=craft[id],b=read(state,id)
+     c.removed=id!=='asv'&&!!state.fleet&&!Object.prototype.hasOwnProperty.call(state.fleet,id)
+     if(c.removed){c.track.length=0;c.depth=null;c.power=c.helm=0}
      if(!valid(b)){c.active=null;c.data=null;continue}
      c.data=b
      const prev=c.track[c.track.length-1]
@@ -29,7 +31,7 @@ function createFleet({$,publish,refresh,isEditing,isChart}){
        c.track.push([b.east,b.north])
        if(c.track.length>1500)c.track.shift()
      }
-     if(diving(id)&&c.depth==null)c.depth=b.target??b.depth??.55
+     if(diving(id)&&(c.depth==null||isEditing()))c.depth=b.target??b.depth??.55
    }
  }
  function vessels(){
@@ -56,7 +58,14 @@ function createFleet({$,publish,refresh,isEditing,isChart}){
    publish(cmd)
  }
  function heartbeat(){
+   if(isEditing())return
    for(const c of Object.values(craft))if(c.active&&c.data)publish(c.active)
+ }
+ function stopForEdit(){
+   for(const c of Object.values(craft)){
+     if(c.active||c.data)stop(c)
+     c.active=null
+   }
  }
  function disconnect(){
    for(const c of Object.values(craft))c.active=null
@@ -67,7 +76,7 @@ function createFleet({$,publish,refresh,isEditing,isChart}){
  const ocean=$('view').parentElement
  ocean.insertAdjacentHTML('beforeend','<div id="orbit" class="glass" hidden><button id="orbitIn" title="放大" aria-label="放大三维视图">+</button><button id="orbitHome" title="恢复跟随视角">归位</button><button id="orbitOut" title="缩小" aria-label="缩小三维视图">−</button></div>')
  $('tabs').insertAdjacentHTML('beforebegin','<div id="diveControl" hidden><label>目标深度<input id="diveDepth" type="range" min="0.55" max="15" step="0.05" value="0.55"><output id="depthValue">0.55 m</output></label><div class="row"><button id="surface">上浮</button><button id="holdDepth">悬停</button><button id="applyDepth">下达深度</button></div></div>')
- function canOrbit(){return selected()?.id!=='uvdms'&&!isEditing()&&!isChart()}
+ function canOrbit(){return !isFree()&&!selected()?.removed&&selected()?.id!=='uvdms'&&!isEditing()&&!isChart()}
  function zoom(factor){
    if(!canOrbit())return
    const c=selected(),cam=c.wide?c.overview:c.camera
@@ -123,5 +132,118 @@ function createFleet({$,publish,refresh,isEditing,isChart}){
    return {boat:b?[b.east,b.north,0,(90-b.heading)*Math.PI/180,0]:undefined,
            sail:craft.sail.data?.pose,sub:craft.sub.data?.pose}
  }
- return {names,craft,selected,vessels,update,submit,stop,heartbeat,disconnect,shutdown,bind,view,poses,diving}
+ return {names,craft,selected,vessels,update,submit,stop,stopForEdit,heartbeat,disconnect,shutdown,bind,view,poses,diving}
+}
+
+// Both charts read live scene geometry, including ships added by the editor.
+function drawStaticShips(g,geo,project,size){
+ const labels={ShipYacht:'游艇',ShipAsv:'无人艇',ShipSail:'帆船',ShipSub:'潜航器',ShipRobot:'UVDMS',
+               moored_ship:'系泊船',sailboat:'帆船',surfaced_submarine:'潜航器'}
+ g.save()
+ for(const ship of geo.ships||[]){
+   const [x,y]=project(ship.xy)
+   const kind=ship.name?.replace(/\d+$/,'')
+   const base=labels[kind]||labels[ship.kind]
+   const label=ship.label||(base?base+(ship.name?.match(/\d+$/)?.[0]||''):ship.name||ship.kind)
+   g.save();g.translate(x,y);g.scale(size,size)
+   g.beginPath();g.moveTo(-9,-4);g.lineTo(5,-4);g.lineTo(10,0);g.lineTo(5,4);g.lineTo(-9,4);g.closePath()
+   g.strokeStyle='#102e42';g.lineWidth=2;g.stroke();g.fillStyle='#b9d2e2';g.fill()
+   g.font='12px sans-serif';g.textAlign='center';g.textBaseline='bottom'
+   g.lineWidth=3;g.strokeText(label,0,-7);g.fillText(label,0,-7);g.restore()
+ }
+ g.restore()
+}
+
+// World coordinates are ENU, with Z measured from the sea surface.
+function createFreeCamera({$,refresh,follow}){
+ $('camera').insertAdjacentHTML('afterend','<button id="freeCamera" class="glass" aria-pressed="false">自由视角</button>')
+ $('view').parentElement.insertAdjacentHTML('beforeend',`<div id="freeHint" class="glass" hidden>
+   <output id="freeHeight"></output><span>左拖转向 · 右拖平移 · 滚轮推拉</span>
+   <span>WASD 移动 · Q 下潜 / E 上升 · Shift 加速</span></div>
+   <div id="freeLift" class="glass" hidden><button id="freeUp" aria-label="相机上升">上升</button><button id="freeDown" aria-label="相机下潜">下潜</button></div>`)
+ const keys=new Set()
+ let on=false,canvas,drag,eye,yaw,pitch,raf=0,last=0
+ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
+ function view(){
+   const h=Math.cos(pitch)
+   return {eye:eye.slice(),target:[eye[0]+h*Math.cos(yaw),eye[1]+h*Math.sin(yaw),eye[2]+Math.sin(pitch)]}
+ }
+ function move(forward,right,up){
+   const cs=Math.cos(yaw),sn=Math.sin(yaw)
+   eye[0]+=forward*cs+right*sn
+   eye[1]+=forward*sn-right*cs
+   eye[2]=clamp(eye[2]+up,-19.5,1200)
+   $('freeHeight').textContent=(eye[2]<0?'水深 ':'高度 ')+Math.abs(eye[2]).toFixed(1)+' m'
+   refresh()
+ }
+ function clear(){
+   keys.clear();drag=null
+   cancelAnimationFrame(raf);raf=0
+ }
+ function set(pose){
+   clear()
+   on=!!pose
+   $('freeHint').hidden=$('freeLift').hidden=!on
+   $('freeCamera').setAttribute('aria-pressed',String(on))
+   $('freeCamera').textContent=on?'回到跟随':'自由视角'
+   if(!on)return
+   eye=pose.eye.slice()
+   const [x,y,z]=pose.target.map((n,i)=>n-eye[i])
+   yaw=Math.atan2(y,x);pitch=Math.atan2(z,Math.hypot(x,y))
+   move(0,0,0)
+ }
+ function tick(now){
+   raf=0
+   if(!on||!keys.size)return
+   const speed=clamp(Math.abs(eye[2])*.65,4,80)*(keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1)
+   const d=clamp((now-last)/1000,0,.08)*speed
+   last=now
+   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+   move(d*axis('KeyW','KeyS'),d*axis('KeyD','KeyA'),d*axis('KeyE','KeyQ'))
+   raf=requestAnimationFrame(tick)
+ }
+ function listen(w){
+   w.addEventListener('blur',clear)
+   w.addEventListener('keyup',e=>keys.delete(e.code))
+   w.addEventListener('keydown',e=>{
+     if(!on||e.altKey||e.ctrlKey||e.metaKey||e.target?.matches?.('input,textarea,select,[contenteditable]'))return
+     if(e.code==='Escape'){follow();return}
+     if(!/^(Key[WASDQE]|ShiftLeft|ShiftRight)$/.test(e.code))return
+     e.preventDefault();keys.add(e.code)
+     if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}
+   })
+ }
+ listen(window)
+ $('freeUp').onclick=()=>move(0,0,2)
+ $('freeDown').onclick=()=>move(0,0,-2)
+ function bind(v){
+   const c=v.document.querySelector('canvas')
+   if(!c||c===canvas)return
+   canvas=c;listen(v)
+   c.addEventListener('contextmenu',e=>{if(on)e.preventDefault()})
+   c.addEventListener('pointerdown',e=>{
+     if(!on)return
+     c.setPointerCapture(e.pointerId)
+     drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey}
+   })
+   c.addEventListener('lostpointercapture',()=>{drag=null})
+   c.addEventListener('pointermove',e=>{
+     if(!on||drag?.id!==e.pointerId)return
+     const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+     drag.x=e.clientX;drag.y=e.clientY
+     if(drag.pan){
+       const scale=clamp(Math.abs(eye[2])*.002,.015,1.5)
+       move(dy*scale,-dx*scale,0)
+     }else{
+       yaw-=dx*.005;pitch=clamp(pitch-dy*.005,-1.565,1.565);refresh()
+     }
+   })
+   c.addEventListener('wheel',e=>{
+     if(!on)return
+     e.preventDefault()
+     const d=-clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?500:1),-240,240)*clamp(Math.abs(eye[2])*.0013,.006,.9)
+     move(d*Math.cos(pitch),0,d*Math.sin(pitch))
+   },{passive:false})
+ }
+ return {get on(){return on},set,view,bind}
 }

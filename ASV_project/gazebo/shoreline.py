@@ -5,11 +5,14 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from coast import ISLANDS, island_point
 
-def dress(link, assets, flags, faces):
-    rng=random.Random(917)
+def dress(link, assets, flags, faces, *, islands=ISLANDS, rng=None, prefix=""):
+    if rng is None:
+        rng=random.Random(917)
+    # Keep the old world-space texture phase while storing local mesh positions.
+    ox,oy = islands[0][:2] if prefix else (0,0)
     cards=defaultdict(list)
     def surface(name,quads,texture,normal=None,cutout=False):
-        path=assets/(name+'.obj')
+        path=assets/(prefix+name+'.obj')
         with path.open('w',encoding='ascii') as f:
             for i,(pts,uv) in enumerate(quads):
                 for p in pts: print('v %.4f %.4f %.4f'%p,file=f)
@@ -33,13 +36,14 @@ def dress(link, assets, flags, faces):
         ET.SubElement(m,'roughness').text='.52' if name=='wet' else '.93'
     for key,tex,scale in [('wet','damp_beach_sand',6),('sand','coast_sand_01',7),('dune','coast_sand_rocks_02',6),('grass','sparse_grass',9)]:
         polys=faces.pop(key)
-        surface(key,[(p,[(x/scale,y/scale) for x,y,z in p]) for p in polys],tex+'_Diffuse.jpg',tex+'_nor_gl.jpg')
-    for island in ISLANDS:
+        surface(key,[(p,[((x+ox)/scale,(y+oy)/scale) for x,y,z in p]) for p in polys],tex+'_Diffuse.jpg',tex+'_nor_gl.jpg')
+    for island in islands:
         for i in range(175):
             tree=i<46
             a=rng.uniform(0,math.tau)
             r=rng.uniform(.09,.65) if tree else rng.uniform(.56,.82)
             x,y=island_point(island,a,r)
+            x,y=x-ox,y-oy
             z=4.3-1.1*r if r<.3 else 5.55-5.15*r
             z-=.42 if tree else .08
             width=rng.uniform(4.5,10) if tree else rng.uniform(3,6)

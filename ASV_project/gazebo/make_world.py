@@ -306,12 +306,11 @@ def obstacle(world, assets, spec):
             mesh_visual(link, assets, f"{name}_stone_{i}", polygons, rgb, 0.92, 0)
 
 
-def web_obstacles(world, assets, course, reef_base):
+def web_obstacles(world, assets, course, reef_base, prototypes):
     """Build reusable local-frame prototypes even when the saved scene is empty."""
-    from coast import BUOYS, BUOY_COLORS, buoy_faces
+    from coast import BUOYS, BUOY_COLORS, buoy_faces, ISLAND_LAYOUT
 
-    prototypes = ET.Element("sdf", version="1.10")
-    positions = {}
+    positions = {m.get("name"): ISLAND_LAYOUT[m.get("name")][:2] for m in prototypes}
     for spec in course["obstacles"]:
         positions[spec["name"]] = spec["center_enu"]
         obstacle(prototypes, assets, dict(spec, center_enu=(0, 0)))
@@ -531,6 +530,7 @@ def generate(course, output, scene_only):
     sea(world, assets, x, y, span)
     harbor_backdrop(world, assets)
     web = "MARINE_KEY" in os.environ
+    island_models = ET.Element("sdf", version="1.10") if web else None
     if not web:
         for spec in course["obstacles"]:
             obstacle(world, assets, spec)
@@ -544,11 +544,12 @@ def generate(course, output, scene_only):
         from sailboat import build_sailboat
         build_sailboat(static_link(world, "sailboat", *SAILBOAT), assets, mesh_visual, NON_TARGET_FLAGS)
         from coast import populate
-        populate(world, assets, static_link, mesh_visual, NON_TARGET_FLAGS, separate_buoys=web)
+        populate(world, assets, static_link, mesh_visual, NON_TARGET_FLAGS,
+                 separate_buoys=web, island_models=island_models)
     reef_base = None
     if station:
         from underwater import populate as seabed
-        reef_base = seabed(world, assets, separate_reef=web)
+        reef_base = seabed(world, assets, separate_reef=web, island_models=island_models)
         sub_model = world.find("model[@name='surfaced_submarine']")
         sub_model.find("pose").text = "-47 -92 -0.55 0 0 0"
         for visual in sub.findall("visual"):
@@ -561,7 +562,7 @@ def generate(course, output, scene_only):
           <height>540</height></image><clip><near>0.2</near><far>4500</far></clip>
           </camera></sensor></link></model>"""))
     if web:
-        web_obstacles(world, assets, course, reef_base)
+        web_obstacles(world, assets, course, reef_base, island_models)
     ET.indent(sdf)
     world_path = output / "asv_demo.sdf"
     ET.ElementTree(sdf).write(world_path, encoding="utf-8", xml_declaration=True)

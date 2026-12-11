@@ -98,6 +98,35 @@ class TestWebFleet(unittest.TestCase):
         self.assertEqual(state['sub']['mode'], 'stop')
         json.dumps(state, allow_nan=False)
 
+    def test_reset_clears_inertia_and_independent_depth(self):
+        for key in ('sub', 'sail', 'uvdms'):
+            self.fleet.command(dict(vehicle=key, mode='manual', power=1, helm=.8, depth=13))
+        moving = self.fleet.update(102.)
+        for key, z in [('sail', 0.), ('sub', -.55), ('uvdms', -6.)]:
+            self.assertGreater(moving[key]['speed'], 0.)
+            self.assertTrue(self.fleet.reset_pose(key, 42., -35.))
+            state = self.fleet.update(102.)[key]
+            self.assertEqual(state['pose'], [42., -35., z, 0., 0.])
+            self.assertEqual((state['speed'], state['mode']), (0., 'stop'))
+            if key == 'sail':
+                self.assertEqual(self.fleet.update(102.)['sub'], moving['sub'])
+            if key != 'sail':
+                self.assertEqual(state['target'], -z)
+        held = self.fleet.update(102.)
+        self.assertEqual(self.fleet.update(105.), held)
+
+    def test_reset_clears_route_and_rejects_bad_positions(self):
+        self.fleet.command(dict(vehicle='sail', mode='auto', route=[list(self.initial['sail']['pose'][:2])]))
+        completed = self.fleet.update(101.)
+        self.assertTrue(completed['sail']['complete'])
+        for key, x, y in [('asv', 1, 2), ('sub', None, 1), ('sail', float('inf'), 0)]:
+            self.assertFalse(self.fleet.reset_pose(key, x, y))
+        self.assertEqual(self.fleet.update(101.), completed)
+        self.assertTrue(self.fleet.reset_pose('sail', 0., 0.))
+        result = self.fleet.update(102.)['sail']
+        self.assertFalse(result['complete'])
+        self.assertEqual(result['route_index'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

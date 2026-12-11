@@ -51,6 +51,26 @@ class WebFleet:
         self._last_sim = None
         self._received = {}
 
+    def reset_pose(self, key, x, y):
+        """Place one vessel at rest with its initial heading, trim and depth."""
+        if key not in ('sail', 'sub', 'uvdms'):
+            return False
+        try:
+            x, y = _number(x), _number(y)
+        except (ValueError, OverflowError):
+            return False
+        with self._lock:
+            model = self._uvdms if key == 'uvdms' else self._motion
+            slot = 2 if key == 'sail' else 1
+            # Replace only this slot. The sailboat and sub share an integrator.
+            model.fleet[slot] = self._craft[key] = Craft(self._craft[key].name, x, y)
+            model._yaw_rate[slot] = 0.
+            self._received.pop(key, None)
+            if key in self._divers:
+                model.depth = self._target[key] = 6. if key == 'uvdms' else .55
+                model.pitch = model._vertical_speed = 0.
+        return True
+
     def command(self, d):
         """Return False without refreshing the watchdog on malformed input."""
         if not isinstance(d, dict):

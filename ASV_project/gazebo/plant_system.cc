@@ -10,6 +10,7 @@
 #include <iomanip>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@
 #include <unistd.h>
 
 #include <gz/msgs/laserscan.pb.h>
+#include <gz/msgs/pose.pb.h>
 #include <gz/plugin/Register.hh>
 #include <gz/sim/Model.hh>
 #include <gz/sim/System.hh>
@@ -67,6 +69,7 @@ class PlantSystem final : public gz::sim::System,
 public:
   ~PlantSystem() override
   {
+    if (resetEnabled) node.Unsubscribe("/marine/reset_asv");
     node.Unsubscribe("/asv/lidar");
     if (fd >= 0) close(fd);
   }
@@ -83,6 +86,7 @@ public:
     lidarEntity = lidar;
     const auto initial = gz::sim::worldPose(entity, ecm);
     planeZ = initial.Pos().Z();
+    initialYaw = initial.Rot().Yaw();
     state = {initial.Pos().X(), initial.Pos().Y(), std::numbers::pi / 2 - initial.Rot().Yaw(),
              params->Get<double>("initial_surge", 0.4).first};
     coeff = {params->Get<double>("Izz", 25).first, params->Get<double>("Yuudelta", -2.8).first,
@@ -100,12 +104,30 @@ public:
       throw std::runtime_error("Cannot bind ASV command socket");
     if (!node.Subscribe("/asv/lidar", &PlantSystem::OnScan, this))
       throw std::runtime_error("Cannot subscribe to Gazebo /asv/lidar");
+    const char *key = std::getenv("MARINE_KEY");
+    resetEnabled = key && *key;
+    if (resetEnabled && !node.Subscribe("/marine/reset_asv", &PlantSystem::OnReset, this))
+      throw std::runtime_error("Cannot subscribe to Gazebo /marine/reset_asv");
   }
 
   void PreUpdate(const gz::sim::UpdateInfo &info, gz::sim::EntityComponentManager &ecm) override
   {
     if (info.paused || fd < 0) return;
     const auto now = nanoseconds(info.simTime);
+    if (resetEnabled)
+    {
+      std::lock_guard lock(mutex);
+      if (pendingReset)
+      {
+        state = *pendingReset;
+        pendingReset.reset();
+        history.clear();
+        command = {};
+        // Reject queued replies and delayed commands from pre-reset scans.
+        commandTime = now;
+        resetTime = now;
+      }
+    }
     Reply reply{};
     while (recv(fd, &reply, sizeof(reply), MSG_TRUNC) == sizeof(reply))
     {
@@ -130,11 +152,32 @@ public:
     const auto pose = gz::sim::worldPose(lidarEntity, ecm);
     if (ns - lastPoseNs >= 100'000'000) RecordPose(ns, pose);
     std::lock_guard lock(mutex);
+    // Gazebo may apply a pose command after the reset iteration's sensor pass.
+    if (ns <= resetTime) return;
     history.push_back({ns, pose, state.u, -state.v, -state.r});
     while (history.front().ns < ns - 5*watchdogNs) history.pop_front();
   }
 
 private:
+  void OnReset(const gz::msgs::Pose &pose)
+  {
+    if ((!pose.name().empty() && pose.name() != "asv") || !pose.has_position()) return;
+    const double x = pose.position().x(), y = pose.position().y();
+    if (!std::isfinite(x) || !std::isfinite(y)) return;
+    double yaw = initialYaw;
+    if (pose.has_orientation())
+    {
+      const auto &q = pose.orientation();
+      const double norm = q.w()*q.w() + q.x()*q.x() + q.y()*q.y() + q.z()*q.z();
+      if (!std::isfinite(norm)) return;
+      if (norm > 1e-12)
+        yaw = std::atan2(2*(q.w()*q.z()+q.x()*q.y()), norm-2*(q.y()*q.y()+q.z()*q.z()));
+    }
+    // Transport callbacks never write the ECM or the running integrator.
+    std::lock_guard lock(mutex);
+    pendingReset = Plant{x, y, std::numbers::pi/2 - yaw, 0., 0., 0.};
+  }
+
   void RecordPose(int64_t ns, const gz::math::Pose3d &pose)
   {
     trajectory << "{\"kind\":\"sample\",\"sim_time_s\":" << ns / 1e9
@@ -183,6 +226,10 @@ private:
   gz::sim::Model model;
   gz::sim::Entity lidarEntity = gz::sim::kNullEntity;
   double planeZ = 0;
+  double initialYaw = 0;
+  bool resetEnabled = false;
+  std::optional<Plant> pendingReset;
+  int64_t resetTime = -1;
   Plant state{};
   Coefficients coeff{};
   Command command;

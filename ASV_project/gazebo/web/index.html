@@ -39,6 +39,10 @@
   <div class="key"><span>无人艇</span><span>障碍物</span><span>激光回波</span></div>
   <div id="editPanel" hidden>
    <div class="row"><select id="object" aria-label="选择场景物体"></select><small id="sync">等待同步</small></div>
+   <div class="row" id="library"><select id="asset" aria-label="新增物体类型">
+   <optgroup label="海岛"><option value="IslandA">林木岛</option><option value="IslandB">东南岛</option><option value="IslandC">长岛</option></optgroup>
+   <optgroup label="航标"><option value="GoalBeaconWest">西航标</option><option value="GoalBeaconEast">东航标</option></optgroup><optgroup label="船舶"><option value="ShipYacht">游艇</option><option value="ShipAsv">无人艇</option><option value="ShipSail">帆船</option><option value="ShipSub">UUV</option><option value="ShipRobot">UVDMS</option></optgroup></select>
+   <button id="put">＋ 放置</button><button id="all">全图</button></div>
    <div class="row" id="addTools"><button id="addReef">＋ 礁石</button><button id="addBuoy">＋ 浮标</button><button id="erase">删除</button></div>
    <div class="details"><div class="row"><span>东 / 北</span><b id="coords">—</b></div><div class="row"><span>范围内回波</span><b id="echo">—</b></div></div>
    <p id="guide"></p>

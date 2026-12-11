@@ -13,3 +13,24 @@
 #mapTitle{font-size:17px}
 #note{font-variant-numeric:tabular-nums}
 @media(max-width:810px){#orbit{right:10px}#orbit button{padding:5px 9px}}
+#freeCamera[aria-pressed=true]{background:var(--blue);color:white}
+#freeHint{position:absolute;left:20px;top:76px;border-radius:14px;padding:9px 13px;display:grid;gap:3px;font-size:12px;color:#425969;pointer-events:none}
+#freeHeight{font-weight:650;color:#143a58;font-size:14px}
+#freeLift{position:absolute;right:20px;top:50%;transform:translateY(-50%);border-radius:16px;overflow:hidden;display:grid}
+#freeLift button{background:transparent;border-radius:0;padding:11px;font-size:13px}
+#freeLift button+button{border-top:1px solid #25486320}
+#freeLift button:hover{background:white}
+.tools .row{flex-wrap:wrap;justify-content:flex-end}
+.tools button,.tools .location{white-space:nowrap}
+@media(min-width:811px) and (max-width:1010px){
+ .tools{inset:14px 12px auto}.tools .row{gap:6px}.tools button,.tools .location{font-size:12px;padding:9px 11px}
+}
+@media(max-width:810px){
+ #freeHint{left:10px;top:59px;padding:7px 10px;font-size:11px}
+ #freeLift{right:10px}
+}
+@media(max-width:410px){
+ .tools button{font-size:11px;padding:8px 7px}
+ .tools .row{gap:4px}
+ #freeHint{top:54px}
+}

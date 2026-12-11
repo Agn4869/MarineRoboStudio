@@ -26,7 +26,7 @@ async function mountRobot(v,panel){
    links[j.parent].add(pivot);pivot.add(links[j.child])
    if(j.axis)joints.push([j,new T.Vector3(...j.axis).normalize()])
  }
- const robot=links.base_link
+ const robot=links.base_link;robot.name='uvdms'
  robot.position.set(-76,-84,-6);scene.add(robot)
  const lamp=new T.PointLight(0xe9faff,.38,4);lamp.position.set(.9,-.8,1.5);robot.add(lamp)
  function pose(){
@@ -52,7 +52,8 @@ async function mountRobot(v,panel){
  const reset=document.createElement('button');reset.textContent='关节归零'
  reset.onclick=()=>controls.querySelectorAll('input').forEach(e=>{e.value=0;e.oninput()});panel.append(reset)
  const canvas=v.document.querySelector('canvas')
- const enabled=()=>document.getElementById('vehicle').value==='uvdms'&&document.getElementById('navMap').hidden
+ const enabled=()=>document.getElementById('vehicle').value==='uvdms'&&document.getElementById('navMap').hidden&&
+   document.getElementById('freeCamera')?.getAttribute('aria-pressed')!=='true'&&!document.getElementById('edit').classList.contains('active')
  canvas.addEventListener('pointerdown',e=>{if(enabled())canvas.setPointerCapture(e.pointerId)})
  canvas.addEventListener("pointermove",e=>{if(enabled()&&e.buttons){yaw-=e.movementX*.008;pitch=Math.max(-1.4,Math.min(1.4,pitch+e.movementY*.008))}})
  canvas.addEventListener("wheel",e=>{if(enabled())range=Math.max(.45,Math.min(32,range*Math.exp(.001*e.deltaY)))})

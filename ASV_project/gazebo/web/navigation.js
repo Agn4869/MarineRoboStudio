@@ -32,6 +32,7 @@ function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,ch
    }
    for(const p of cfg.geo.buoys)dot(p,3,'#f3bc48')
    for(const o of cfg.course.obstacles)dot(o.center_enu,Math.max(4,o.radius_m*s.pixelsPerMeter),'#ed795c')
+   drawStaticShips(g,cfg.geo,p=>{const {x,y}=project(p);return [x,y]},1)
    for(const p of cloud())dot(p,2,'#36ffdf')
    s.waypoints=getRoute()
    s.vessels=vessels()
@@ -97,7 +98,7 @@ function createNavigation({$,cfg,submitted,getRoute,boat,cloud,editor,refresh,ch
    const i=map.findWaypointAtScreen(e.offsetX,e.offsetY)
    if(i!==null){select(i);draw();return}
    const p=map.screenToWorld(e.offsetX,e.offsetY),r=getRoute()
-   if(r.length>=32||Math.max(Math.abs(p.eastM),Math.abs(p.northM))>400)return
+   if(!boat()||r.length>=32||Math.max(Math.abs(p.eastM),Math.abs(p.northM))>400)return
    r.push([p.eastM,p.northM].map(n=>Math.round(n*10)/10));select(-1);change()
  }
  $('remove').onclick=()=>{if(s.selectedWaypointIndex<0)return;getRoute().splice(s.selectedWaypointIndex,1);select(-1);change()}

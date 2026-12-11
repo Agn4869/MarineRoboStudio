@@ -5,6 +5,7 @@ from random import Random
 
 # ENU metres. The 2-D plot and both sides of the water share the same anchors.
 ISLANDS = ((-162, 21, 47, 31), (209, -85, 45, 56), (-98, 172, 76, 32))
+ISLAND_LAYOUT = dict(zip(("IslandA", "IslandB", "IslandC"), ISLANDS))
 HARBOR = (70, 192)
 MOORED_SHIP = (-170, -34)
 SAILBOAT = (118, 55)
@@ -44,11 +45,19 @@ def map_geometry():
                 moored_ship=MOORED_SHIP,sailboat=SAILBOAT,submarine=SUBMARINE)
 
 
-def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=False):
+def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=False, island_models=None):
     rng = Random(175)
     rand = rng.uniform
     faces = defaultdict(list)
     link = static_link(world, "coastal_scenery", 0, 0)
+    backdrop = link
+    separate = island_models is not None
+    if separate:
+        # Generate each prototype exactly once, in the same random order as the
+        # monolithic scenery. New instances will share its mesh and textures.
+        links = {name:static_link(island_models, name, 0, 0) for name in ISLAND_LAYOUT}
+        link = links["IslandA"]
+    foliage_rng = Random(917)
     colors = dict(wet=(.51,.38,.21), sand=(.85,.71,.46), dune=(.69,.58,.33),
                   grass=(.27,.35,.12), rock=(.27,.27,.24), slate=(.16,.19,.19),
                   bark=(.31,.19,.10), wood=(.64,.48,.29), leaf=(.10,.29,.095),
@@ -85,7 +94,7 @@ def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=F
         for src in Path(__file__).with_name("scans").glob("*"):
             if src.suffix in (".obj", ".jpg", ".png"):
                 shutil.copyfile(src, assets / src.name)
-        west, north = ISLANDS[0][:2]
+        west, north = (0, 0) if separate else ISLANDS[0][:2]
         for name,position,scale in [
                 ("coast_rocks_01",f"{west+12} {north-30} 0.41 0 0 0.12","0.39 0.39 1.05"),
                 ("dead_tree_trunk",f"{west-2} {north-26} 0.42 0 -0.065 0.24","3 3 3")]:
@@ -103,10 +112,23 @@ def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=F
             ET.SubElement(metal,"normal_map").text="assets/"+name+"_nor_gl_1k.jpg"
             ET.SubElement(metal,"roughness").text="0.86"
             ET.SubElement(metal,"metalness").text="0"
-    for island in ISLANDS:
+        drift_material = link.find("visual[@name='dead_tree_trunk']/material")
+
+    def emit(target, prefix, islands):
+        if scanned and islands:
+            from shoreline import dress
+            dress(target, assets, flags, faces, islands=islands, rng=foliage_rng, prefix=prefix)
+        for key, polys in faces.items():
+            mesh_visual(target,assets,prefix+'coast_'+key,polys,colors[key],.84,0,
+                        flags=flags,double_sided=True)
+
+    for label, island in ISLAND_LAYOUT.items():
         cx,cy,rx,ry = island
+        local = (0,0,rx,ry) if separate else island
+        if separate:
+            link = links[label]
         def point(a,r,z):
-            return (*island_point(island,a,r),z)
+            return (*island_point(local,a,r),z)
         prev=None
         for r,z,k in [(1.12,-2,''),(1,.16,'wet'),(.95,.42,'wet'),(.82,1.12,'sand'),(.73,1.8,'dune'),(.57,2.6,'grass'),(.3,4,'grass'),(0,4.3,'grass')]:
             row=[point(i*tau/112,r,z+rand(-.12,.12)*r) for i in range(112)]
@@ -140,7 +162,7 @@ def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=F
                 ET.SubElement(mesh,"uri").text="assets/dead_tree_trunk.obj"
                 ET.SubElement(mesh,"scale").text="1.7 1.7 1.7"
                 from copy import deepcopy
-                drift.append(deepcopy(link.find("visual[@name='dead_tree_trunk']/material")))
+                drift.append(deepcopy(drift_material))
                 continue
             x,y,z=point(a,.925,.6)
             pole((x-4,y,z),(x+4,y+1,z+.32),.43,.26,'bark')
@@ -152,6 +174,9 @@ def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=F
                 r=rand(.91,1.01)
                 x,y,z=point(a,r,.16+5.3*(1-r))
                 stone(x,y,z-.09,rand(.14,.47),rng.choice(["rock","slate"]))
+        if separate:
+            emit(link, label+"_", (island,))
+            faces.clear()
     if not separate_buoys:
         for x,y in BUOYS:
             for key, polygons in buoy_faces(x,y).items():
@@ -172,8 +197,4 @@ def populate(world, assets, static_link, mesh_visual, flags, *, separate_buoys=F
         for side in (-1,1):
             faces['shark'].append([P(.95,.32*side,0),P(-.6,1.52*side,-.27),P(.05,.31*side,-.16)])
             stone(*P(1.75,.37*side,.06),.055,'eye')
-    if scanned:
-        from shoreline import dress
-        dress(link, assets, flags, faces)
-    for key,polys in faces.items():
-        mesh_visual(link,assets,'coast_'+key,polys,colors[key],.84,0,flags=flags,double_sided=True)
+    emit(backdrop, "", () if separate else ISLANDS)
