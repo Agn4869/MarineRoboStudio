@@ -50,7 +50,7 @@ class Lite(Station):
         if now-self.mark>=1:
             self.fps.setText(f'Lite  ·  WebGL   {(self.frames_drawn-self.frames)/(now-self.mark):.1f} fps')
             self.frames=self.frames_drawn;self.mark=now
-        x,y,z=c.x,c.y,-self.depth if c is u else 7 if c is s else 1
+        x,y,z=c.x,c.y,-self.depth if c is u else 2.25 if c is s else .16
         if self.cam=='侧视':x,y,z=self.fixed
         elif self.cam=='全景':x,y,z=12,38,0
         elif self.cam=='码头':x,y,z=HARBOR[0],HARBOR[1]+12,1

@@ -10,7 +10,7 @@ function createFleet({$,publish,refresh,isEditing,isChart,isFree=()=>false}){
  const diving=id=>id==='sub'||id==='uvdms'
  const ids=Object.keys(names)
  function resetCamera(id){
-   return {range:id==='sub'?28:id==='sail'?36:46,pitch:id==='sub'?.025:.34,azimuth:id==='sub'?-1.18:-.42}
+   return {range:id==='sub'?4.7:id==='sail'?13:3.8,pitch:id==='sub'?.025:.34,azimuth:id==='sub'?-1.18:-.42}
  }
  const craft=Object.fromEntries(ids.map(id=>[id,{
    id,route:[],active:null,mode:'manual',track:[],power:0,helm:0,depth:null,
@@ -80,7 +80,7 @@ function createFleet({$,publish,refresh,isEditing,isChart,isFree=()=>false}){
  function zoom(factor){
    if(!canOrbit())return
    const c=selected(),cam=c.wide?c.overview:c.camera
-   cam.range=Math.max(c.wide?10:3,Math.min(1150,cam.range*factor))
+   cam.range=Math.max(c.wide?10:.7,Math.min(1150,cam.range*factor))
    refresh()
  }
  $('orbitIn').onclick=()=>zoom(.78)
@@ -123,7 +123,7 @@ function createFleet({$,publish,refresh,isEditing,isChart,isFree=()=>false}){
    const b=c.data,cam=c.wide?c.overview:c.camera
    const az=cam.azimuth+(c.wide?Math.PI/2:(90-b.heading)*Math.PI/180)
    const h=Math.cos(cam.pitch)*cam.range
-   const target=c.wide?[0,33,0]:[b.east,b.north,c.id==='sub'?(b.pose?.[2]??-b.depth):c.id==='sail'?4:1]
+   const target=c.wide?[0,33,0]:[b.east,b.north,c.id==='sub'?(b.pose?.[2]??-b.depth):c.id==='sail'?2.25:.16]
    const z=Math.max(-19.5,target[2]+Math.sin(cam.pitch)*cam.range)
    return {target,eye:[target[0]-h*Math.cos(az),target[1]-h*Math.sin(az),z]}
  }

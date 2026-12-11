@@ -14,8 +14,8 @@ function createEditor({$,cfg,client,m,fleet,stop,refresh,boat,points}){
  const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])
  const live=()=>client.connected&&Date.now()-last<2400
  const kind=n=>n.replace(/[0-9]+$/,'')
- const radius=n=>({Reef:7,Buoy:1,asv:14,sailboat:8,surfaced_submarine:13,uvdms:1,
-   ShipYacht:21,ShipAsv:14,ShipSail:8,ShipSub:13,ShipRobot:1,IslandA:47,IslandB:56,IslandC:76})[kind(n)]||3
+ const radius=n=>({Reef:7,Buoy:1,asv:cfg.course.hull.half_length_m,sailboat:cfg.course.vessel_lengths_m.sailboat/2,surfaced_submarine:cfg.course.vessel_lengths_m.surfaced_submarine/2,uvdms:1,
+   ShipYacht:cfg.course.vessel_lengths_m.moored_ship/2,ShipAsv:cfg.course.hull.half_length_m,ShipSail:cfg.course.vessel_lengths_m.sailboat/2,ShipSub:cfg.course.vessel_lengths_m.surfaced_submarine/2,ShipRobot:1,IslandA:47,IslandB:56,IslandC:76})[kind(n)]||3
  const label=n=>pilots[n]?fleet.names[pilots[n]]+' · 起点':({GoalBeaconWest:'西航标',GoalBeaconEast:'东航标'})[n]||
    titles[kind(n)]+' '+(n.match(/[0-9]+$/)?.[0]||'1')+(sources[kind(n)]?' · 静态':'')
  const actual=n=>{

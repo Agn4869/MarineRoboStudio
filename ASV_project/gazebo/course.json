@@ -1,7 +1,8 @@
 {
   "route": {"waypoints": [[30, -18]], "finish": [35, 49]},
   "start": {"enu": [-80, -70], "heading_deg": 70, "surge_mps": 0.4},
-  "hull": {"half_length_m": 14.2, "half_width_m": 6.4, "bottom_z_m": -1.6, "top_z_m": 6.0, "lidar_z_m": 6.3},
+  "hull": {"half_length_m": 0.875, "half_width_m": 0.235, "bottom_z_m": -0.22409, "top_z_m": 0.51579, "lidar_z_m": 0.56},
+  "vessel_lengths_m": {"sailboat": 5.0, "surfaced_submarine": 2.5, "moored_ship": 9.0},
   "maneuvering": {"Izz": 25.0, "Nuudelta": 1.45, "Yuudelta": -2.8, "Nur": -3.5, "Nrr": -18.8},
   "criteria": {"deadline_s": 540, "min_clearance_m": 2.0, "finish_radius_m": 6.0, "max_sample_gap_s": 0.5},
   "finish_gate": ["GoalBeaconWest", "GoalBeaconEast"],

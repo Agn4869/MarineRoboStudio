@@ -193,10 +193,13 @@ def boat(world, assets, course, scene_only):
             if name in tuning:
                 add(plant, name, tuning[name])
 
-    sx = 2 * hull["half_length_m"] / 186.26
-    sz = (hull["top_z_m"] - hull["bottom_z_m"]) / 78.75
+    sx = 2 * hull["half_length_m"] / 186.2598419
+    sz = (hull["top_z_m"] - hull["bottom_z_m"]) / 78.7484283
     offset = (-5.84*sx, 0, hull["bottom_z_m"] + 23.85*sz)
-    fleet_mesh(link, assets, "175USV_Body", offset, (sx, sx, sz))
+    # The visual OBJ also contains 46 unreferenced collision vertices.
+    # Use only face-referenced extrema for the visible length and centre.
+    visible = 2 * hull["half_length_m"] / 185.997734
+    fleet_mesh(link, assets, "175USV_Body", (-5.8077736*visible, 0, offset[2]), (visible,)*3)
     fleet_mesh(link, assets, "UCX_175USV_Body", offset, (sx, sx, sz), True)
 
     sensor = add(link, "sensor", name="lidar", type="gpu_lidar")
@@ -410,7 +413,7 @@ def sea(world, assets, x, y, span):
     # Three modest, oblique swells; speed follows the deep-water dispersion law.
     wavelengths = (39, 24, 61)
     k = [math.tau / length for length in wavelengths]
-    for name, values in (("amplitude", (.32, .13, .22)), ("wavenumber", k),
+    for name, values in (("amplitude", (.04, .016, .028)), ("wavenumber", k),
                          ("omega", (math.sqrt(9.81*v) for v in k)),
                          ("steepness", (.38, .25, .19)),
                          ("bumpScale", (75, 75)), ("bumpSpeed", (.008, .005))):
@@ -536,13 +539,20 @@ def generate(course, output, scene_only):
             obstacle(world, assets, spec)
     boat(world, assets, course, scene_only)
     ship = static_link(world, "moored_ship", *MOORED_SHIP)
-    fleet_mesh(ship, assets, "ship", (-10, 0, .2), (.234,)*3)
+    # Reference lengths are the longitudinal spans of the source meshes.
+    lengths = course["vessel_lengths_m"]
+    yacht = lengths["moored_ship"] / 85.6
+    fleet_mesh(ship, assets, "ship", (-42.8*yacht, 0, .85*yacht), (yacht,)*3)
+    uuv = lengths["surfaced_submarine"] / 19.033273
     sub = static_link(world, "surfaced_submarine", *SUBMARINE)
     for part in ("submarine_body", "submarine_blade"):
-        fleet_mesh(sub, assets, part, (0, 0, -.55), (1,)*3)
+        fleet_mesh(sub, assets, part, (0, 0, -.55), (uuv,)*3)
     if output.resolve() != (Path(__file__).parent / "fleet").resolve():
         from sailboat import build_sailboat
-        build_sailboat(static_link(world, "sailboat", *SAILBOAT), assets, mesh_visual, NON_TARGET_FLAGS)
+        sail = static_link(world, "sailboat", *SAILBOAT)
+        build_sailboat(sail, assets, mesh_visual, NON_TARGET_FLAGS)
+        for mesh in sail.findall("visual/geometry/mesh"):
+            add(mesh, "scale", vector_text((lengths["sailboat"] / 14.908,)*3))
         from coast import populate
         populate(world, assets, static_link, mesh_visual, NON_TARGET_FLAGS,
                  separate_buoys=web, island_models=island_models)

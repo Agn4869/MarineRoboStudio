@@ -29,7 +29,7 @@ class View(W.QLabel):
             s.dz+=dy*s.distance/700
     def wheelEvent(self,e):
         s=self.window()
-        s.distance=max(3,min(620,s.distance*1.14**(-e.angleDelta().y()/120)))
+        s.distance=max(.7,min(620,s.distance*1.14**(-e.angleDelta().y()/120)))
 
 class Station(W.QMainWindow):
     def __init__(self):
@@ -102,11 +102,11 @@ class Station(W.QMainWindow):
         self.cam=n;self.dx=self.dy=self.dz=0.
         sub=self.craft is self.fleet[1]
         sail=self.craft is self.fleet[2]
-        self.yaw,self.pitch,self.distance={'跟随':(-1.68,.085,28) if sub else (1.205,.1,37) if sail else (.86,.36,51),
-          '侧视':(-1.57,.05 if sub else .18,37 if sub or sail else 54),
-          '尾随':(.35,.11 if sub else .26,38 if sub or sail else 56),
+        self.yaw,self.pitch,self.distance={'跟随':(-1.68,.085,4.7) if sub else (1.205,.1,13) if sail else (.86,.36,3.8),
+          '侧视':(-1.57,.05 if sub else .18,5 if sub else 13 if sail else 4),
+          '尾随':(.35,.11 if sub else .26,5 if sub else 14 if sail else 4.5),
           '码头':(1.32,.40,152),'岸线':(1.14,.34,48),'全景':(1.48,.78,589)}[n]
-        self.fixed=(self.craft.x,self.craft.y,-7 if sub else 7 if sail else 1)
+        self.fixed=(self.craft.x,self.craft.y,-self.depth if sub else 2.25 if sail else .16)
         for key,b in self.views.items():b.setChecked(n==key)
         self.caption.setText(self.craft.name+'   /   '+n)
     def dive(self,target):
@@ -172,7 +172,7 @@ class Station(W.QMainWindow):
         if b is None or now-getattr(self,'sent',0)<.15:return
         self.sent=now
         c=self.craft
-        x,y,z=c.x,c.y,-self.depth if c is sub else 7 if c is sail else 1
+        x,y,z=c.x,c.y,-self.depth if c is sub else 2.25 if c is sail else .16
         if self.cam=='侧视':x,y,z=self.fixed
         elif self.cam=='全景':x,y,z=12,38,0
         elif self.cam=='码头':x,y,z=HARBOR[0],HARBOR[1]+12,1

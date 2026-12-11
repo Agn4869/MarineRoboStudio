@@ -16,7 +16,10 @@ if '--stop' in sys.argv:
     sys.exit()
 if not live():
     scene=root/'dist/MarineSIM/scene'
-    if not (scene/'scene.json').exists() or 'IslandA' not in (scene/'scene.json').read_text(encoding='utf8'):
+    manifest=scene/'scene.json'
+    inputs=[gaz/name for name in ('course.json','make_world.py','sailboat.py')]
+    if (not manifest.exists() or any(p.stat().st_mtime > manifest.stat().st_mtime for p in inputs)
+            or 'IslandA' not in manifest.read_text(encoding='utf8')):
         subprocess.run([sys.executable,str(root/'packaging/export_scene.py')],check=True)
     shutil.copytree(root/'packaging/web',scene,dirs_exist_ok=True)
     with (gaz/'web.log').open('wb') as out,(gaz/'web-error.log').open('wb') as err:
