@@ -86,3 +86,11 @@ UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Rob
 ## 资源来源
 
 VRX 水面保留 vrx_water/LICENSE 与 NOTICE，修改了远场波幅衰减和横向位移。扫描岩石、倒木、地表和烘焙树冠来自 Poly Haven，链接见 scans/SOURCES.txt。船体与潜航器网格由用户提供的 MarineSIM 资产转换，码头和赛道来自本地原工程。黄金版 UI 和协议来自用户提供的工程，保留原文件声明。未确认全部资产的公开再分发权，仓库按私有项目维护。
+
+## 原始船体和历史试验
+
+原始 DXF 位于 `02_Sysplorer模型与MRDF/ASV_3DOF_Plant/Resources`，供 make_world.py 的 original_visual 读取。当前主场景使用 OBJ 模型。
+
+[历史评分摘要](docs/legacy-scores.json) 收录旧桌面工程的 10 次完整评分，包含 7 次通过、3 次失败。不同试验的配置可能不同，不能作为当前版本的通过率。
+
+Preview_MarineSIM.cmd 和 Preview_MarineSIM_WSLg.cmd 重新生成独立船模预览到 dist/gallery，沿用旧展示比例。Preview_Shore_Windows.cmd 使用 WSL 的 Gazebo 向 Windows 传送岸线画面。旧预览工具使用 ROS 2 Jazzy，Windows 窗口另需 Python、Tk 和 Pillow。

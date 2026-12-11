@@ -1,0 +1,108 @@
+[
+  {
+    "run": "gazebo-20261211-105329-796",
+    "status": "pass",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 111.0,
+    "gate_crossing_s": 96.29913785443637,
+    "finish_entry_s": 107.42692069959496,
+    "min_clearance_m": 2.2622920551839822,
+    "reasons": []
+  },
+  {
+    "run": "gazebo-20261211-105555-767",
+    "status": "pass",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 106.7,
+    "gate_crossing_s": 91.917631706685,
+    "finish_entry_s": 103.13363280755885,
+    "min_clearance_m": 2.5515418419692626,
+    "reasons": []
+  },
+  {
+    "run": "gazebo-20261211-111834-430",
+    "status": "fail",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 386.3,
+    "gate_crossing_s": 372.3948708207843,
+    "finish_entry_s": 383.27581398214335,
+    "min_clearance_m": 1.7265091639866288,
+    "reasons": [
+      "insufficient_clearance"
+    ]
+  },
+  {
+    "run": "gazebo-20261211-112611-327",
+    "status": "fail",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 105.9,
+    "gate_crossing_s": 90.9651137931076,
+    "finish_entry_s": 102.66822514527139,
+    "min_clearance_m": 1.6886107585359422,
+    "reasons": [
+      "insufficient_clearance"
+    ]
+  },
+  {
+    "run": "gazebo-20261211-112930-344",
+    "status": "pass",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 105.7,
+    "gate_crossing_s": 91.45110823006942,
+    "finish_entry_s": 102.30507097154172,
+    "min_clearance_m": 2.4748022403398213,
+    "reasons": []
+  },
+  {
+    "run": "gazebo-20261211-113446-325",
+    "status": "pass",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 107.6,
+    "gate_crossing_s": 93.26056142078603,
+    "finish_entry_s": 104.12052061087195,
+    "min_clearance_m": 2.981381280383003,
+    "reasons": []
+  },
+  {
+    "run": "gazebo-20261211-113550-866",
+    "status": "pass",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 102.6,
+    "gate_crossing_s": 86.95458413691263,
+    "finish_entry_s": 98.09929022488764,
+    "min_clearance_m": 2.543192770781877,
+    "reasons": []
+  },
+  {
+    "run": "gazebo-20261211-120421-4263",
+    "status": "pass",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 106.4,
+    "gate_crossing_s": 89.69745188444813,
+    "finish_entry_s": 100.77937015291414,
+    "min_clearance_m": 2.4607701393286145,
+    "reasons": []
+  },
+  {
+    "run": "gazebo-20261211-120644-4912",
+    "status": "fail",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 240.9,
+    "gate_crossing_s": 225.69376284562202,
+    "finish_entry_s": 236.91855487461672,
+    "min_clearance_m": 1.8891920848158694,
+    "reasons": [
+      "insufficient_clearance"
+    ]
+  },
+  {
+    "run": "gazebo-20261211-120838-5684",
+    "status": "pass",
+    "solver": "gazebo_planar_3dof_reconstruction",
+    "duration_s": 188.8,
+    "gate_crossing_s": 173.072209936705,
+    "finish_entry_s": 184.18190885294578,
+    "min_clearance_m": 3.6886173996658282,
+    "reasons": []
+  }
+]
