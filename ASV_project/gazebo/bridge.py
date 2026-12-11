@@ -46,6 +46,7 @@ class Station:
         self.protocol = mavlink
         self.mav = mavlink.MAVLink(None)
         self.directory = Path(directory)
+        self.link = None
         self.control = self.directory / 'control.json'
         self.seq = -1
         self.mode = 'stop'
@@ -56,6 +57,8 @@ class Station:
         self.force, self.rudder = -60., 0.
 
     def poll(self):
+        if self.link:
+            return self.link.poll()
         now = time.monotonic()
         if now >= self.expires:
             self.mode = 'stop'
@@ -103,6 +106,8 @@ class Station:
         if now < self.next_report:
             return
         self.next_report = now + .1
+        if self.link:
+            self.link.publish('state', dict(data, mode=self.mode, seq=self.seq))
         temp = self.directory / 'telemetry.tmp'
         try:
             temp.write_text(json.dumps(dict(data, mode=self.mode, seq=self.seq),
@@ -131,6 +136,9 @@ class Bridge(Node):
         directory = os.environ.get('ASV_STATION_DIR')
         self.station = Station(directory) if directory else None
         if self.station:
+            if os.environ.get("MARINE_KEY"):
+                from mqtt_link import Link
+                self.station.link = Link(self, self.station)
             self.navigator = navigator
             self.default_goals = navigator.goals
             self.poll_station()

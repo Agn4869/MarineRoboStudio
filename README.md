@@ -1,3 +1,15 @@
+## 本机网页控制台
+
+双击 Start_Web.cmd 启动，访问 http://127.0.0.1:18765/ 。Stop_Web.cmd 请求结束本次后台仿真。依赖 Windows Python、NumPy 和原 Gazebo 版环境，WSL 另需 mosquitto、mosquitto_passwd、openssl 和 python3-paho-mqtt。首次使用生成本地场景。端口 18765、21883、29001 只监听回环地址。每次启动生成临时认证信息。不建议同时打开多个控制页面。
+
+无人艇模式由 Gazebo Harmonic 和 ROS 2 Jazzy 驱动，Three.js 根据仿真位置渲染。MQTT 主题 marine/asv/cmd、state、points 位于相同的 marine/asv/ 前缀下。激光点云来自 /asv/points，海图最多显示每帧 600 个平面点。控制心跳超时 2 秒请求停车，艇仍有惯性。仅用于本地模拟。
+
+在左上角选择 UVDMS。模型位于水下 6 米，支持旋转、缩放和双臂关节预览。关节在浏览器内计算，未加载整艇水动力或 Gazebo 碰撞。该功能尚未包含在已发布的 Lite 0.1 安装包。
+
+UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Robotics-Digital-Assets/tree/11f677c6377fa16564eb9e5f8dcb5cd5db52510d/assets/uvdms)，[CC BY-NC 4.0](ASV_project/gazebo/web/uvdms/LICENSE)。修改包括主体顶点聚类、索引化、配色及网页关节装配。详见 [署名及免责声明](ASV_project/gazebo/web/uvdms/NOTICE.md)。重建时将原仓库检出到 dist/source，安装 Python mujoco 和 numpy 后运行 packaging/export_uvdms.py。
+
+![UVDMS](docs/uvdms.png)
+
 # MarineSIM 海试控制台
 
 ## Windows 单机版

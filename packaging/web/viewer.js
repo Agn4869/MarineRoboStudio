@@ -16,6 +16,7 @@
   const T = window.THREE;
   if (!T) return fail('缺少 three.min.js');
   const scene = new T.Scene();
+  if(location.protocol==="http:") window.marineScene=scene;
   const camera = new T.PerspectiveCamera(55, 1, .14, 5100);
   camera.up.set(0, 0, 1);
   const renderer = new T.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});

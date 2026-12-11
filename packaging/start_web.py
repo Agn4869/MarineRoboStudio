@@ -1,0 +1,30 @@
+import json,shutil,subprocess,sys,time,urllib.request,webbrowser
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+gaz=root/'ASV_project/gazebo'
+url='http://127.0.0.1:18765/'
+def live():
+    try:
+        with urllib.request.urlopen(url+'config.json',timeout=1) as r:
+            return 'course' in json.load(r)
+    except (OSError,ValueError):return False
+if '--stop' in sys.argv:
+    for path in sorted((gaz.parent/'results').glob('web-*'),reverse=True):
+        if (path/'broker.log').exists() and not (path/'stop').exists():
+            (path/'stop').touch()
+            break
+    sys.exit()
+if not live():
+    scene=root/'dist/MarineSIM/scene'
+    if not (scene/'scene.json').exists():
+        subprocess.run([sys.executable,str(root/'packaging/export_scene.py')],check=True)
+    shutil.copytree(root/'packaging/web',scene,dirs_exist_ok=True)
+    with (gaz/'web.log').open('wb') as out,(gaz/'web-error.log').open('wb') as err:
+        proc=subprocess.Popen(['wsl.exe','-e','bash','web_run.sh'],cwd=gaz,stdout=out,stderr=err,
+                              creationflags=subprocess.CREATE_NO_WINDOW)
+    for _ in range(40):
+        if live():break
+        if proc.poll() is not None:raise RuntimeError('See web-error.log')
+        time.sleep(.5)
+    else:raise RuntimeError('Startup timed out')
+webbrowser.open(url+('#uvdms' if '--uvdms' in sys.argv else ''))
