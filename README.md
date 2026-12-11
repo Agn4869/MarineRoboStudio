@@ -1,4 +1,26 @@
-# MarineSim Gazebo Station
+# MarineSIM 海试控制台
+
+## Windows 单机版
+
+从 [Releases](https://github.com/Agn4869/MarineSim-Gazebo-Station/releases) 下载 MarineSIM-Lite-Setup-win64.exe。运行安装程序后，双击桌面的 MarineSIM Lite。三维场景和程序依赖随包提供，无需联网、安装 Python 或配置 WSL。显卡驱动需支持 WebGL。
+
+选择无人艇、潜航器或帆船。手动模式下调整油门和舵角，点击「下达指令」。自动模式下可清空预设航点，在地图上依次点击目标并执行航线。潜航器可以单独设置深度，跟随视角会进入水下。运行轨迹保存在用户目录的 AppData/Local/MarineSIM/Runs。
+
+轻量版采用 Three.js 和简化运动学，无碰撞、风浪受力、自动避障、ROS 传感器或评分。航点连线可能经过陆地。海面波动只影响画面。运动接口见 ASV_project/gazebo/native_motion.py。
+
+![单机版](docs/lite.png)
+
+### 从源码构建单机版
+
+在 Windows x64 上用 Python 3.13、NumPy、PyQt5、PyQtWebEngine、PyInstaller 和 Inno Setup 7 构建。运行以下 PowerShell 命令，按本机位置指定编译器。
+
+```powershell
+./packaging/package.ps1 -Compiler "C:\Program Files\Inno Setup 7\ISCC.exe"
+```
+
+生成的安装包位于 dist。运行已安装的 MarineSIM-Lite.exe 并附加 --verify 可自动测试四个视角，在当次运行记录中保存截图。Three.js 的 MIT 许可随安装包分发。项目素材仅供内部验证，对外分发前需核实各素材及依赖的授权。
+
+## Gazebo 仿真版
 
 基于 Windows PyQt5 和 WSL 2 的近海仿真控制台。水面艇使用三自由度动力学、激光雷达和 ROS 2 导航。潜航器用于观察下潜、悬停与上浮，采用运动学位姿控制。
 

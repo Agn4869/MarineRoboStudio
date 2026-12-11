@@ -51,6 +51,7 @@ class AsvNavigationNode(Node):
         self.planning_clearance_m = hull_radius + 5.0
         self.recovery_clearance_m = hull_radius + 4.0
         self.target_index = 0
+        self.route_active = True
         self.armed = arm
         # The MRDF bridge interprets negative force as an active brake request.
         self.active_brake = self.declare_parameter('active_brake', False).value
@@ -73,6 +74,19 @@ class AsvNavigationNode(Node):
         self.create_subscription(Odometry, '/asv/odom', self.on_odom, 10)
         self.create_subscription(PointCloud2, '/asv/points', self.on_scan, qos_profile_sensor_data)
         self.get_logger().info(f'LiDAR obstacle avoidance | goals={goals} arm={arm}')
+
+    def set_route(self, goals, *, active):
+        """Pause progress during manual override; resume the same leg on return."""
+        if self.goals == goals and self.route_active == active:
+            return False
+        if self.goals != goals:
+            self.goals = goals
+            self.target_index = 0
+        self.route_active = active
+        self._clear_path()
+        # Both old sensor pairs and old actuator messages may still be queued.
+        self.last_control_stamp = time.time_ns()
+        return True
 
     def on_odom(self, msg):
         if msg.header.frame_id != 'map':
@@ -119,6 +133,7 @@ class AsvNavigationNode(Node):
         self.publish_command(force=-60.0 if self.active_brake else 0.0)
 
     def publish_status(self, state, reason, goal=None, clearance=None):
+        self.last_reason = reason
         complete = self.target_index == len(self.goals)
         payload = {'schema_version': 1, 'timestamp_ns': time.time_ns(), 'state': state,
                    'reason': reason, 'target_index': self.target_index, 'armed': self.armed,
@@ -200,7 +215,7 @@ class AsvNavigationNode(Node):
             self.pub_grid.publish(msg)
 
     def control_frame(self):
-        if (self.odom_stamp is None or self.odom_stamp != self.scan_stamp
+        if (not self.route_active or self.odom_stamp is None or self.odom_stamp != self.scan_stamp
                 or self.odom_stamp <= self.last_control_stamp):
             return
         self.last_control_stamp = self.odom_stamp

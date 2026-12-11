@@ -49,6 +49,7 @@ class Station:
         self.control = self.directory / 'control.json'
         self.seq = -1
         self.mode = 'stop'
+        self.route = ()
         self.expires = 0.
         self.next_check = 0.
         self.next_report = 0.
@@ -70,6 +71,14 @@ class Station:
             if seq <= self.seq:
                 return
             force, rudder = -60., 0.
+            if mode == 'auto':
+                route = row.get('route', [])
+                if not isinstance(route, list) or any(
+                        not isinstance(point, list) or len(point) != 2
+                        or not all(type(v) in (int, float) and math.isfinite(v) for v in point)
+                        for point in route):
+                    raise ValueError('expected an array of finite [east, north] waypoints')
+                route = tuple(map(tuple, route))
             if mode == 'manual':
                 msg = self.mav.decode(bytearray.fromhex(row['packet']))
                 if not isinstance(msg, self.protocol.MAVLink_hil_actuator_controls_message):
@@ -81,10 +90,12 @@ class Station:
             # WSL and Windows clocks may differ. Require a live sequence change
             # before starting, then expire on monotonic time, never on file mtime.
             if self.seq >= 0:
+                if mode == 'auto':
+                    self.route = route
                 self.mode, self.force, self.rudder = mode, force, rudder
                 self.expires = now + 2.
             self.seq = seq
-        except (OSError, ValueError, TypeError, KeyError, IndexError, self.protocol.MAVError):
+        except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError, self.protocol.MAVError):
             self.mode, self.force, self.rudder = 'stop', -60., 0.
 
     def report(self, **data):
@@ -103,7 +114,7 @@ class Station:
 
 
 class Bridge(Node):
-    def __init__(self, sock, socket_dir, course, trace):
+    def __init__(self, sock, socket_dir, course, trace, navigator):
         super().__init__('asv_gazebo_bridge')
         self.sock = sock
         self.command_path = str(socket_dir / 'command')
@@ -120,7 +131,10 @@ class Bridge(Node):
         directory = os.environ.get('ASV_STATION_DIR')
         self.station = Station(directory) if directory else None
         if self.station:
-            self.create_timer(.1, self.station.poll)
+            self.navigator = navigator
+            self.default_goals = navigator.goals
+            self.poll_station()
+            self.create_timer(.1, self.poll_station)
         self.last_map_ns = None
         self.odom = self.create_publisher(Odometry, '/asv/odom', 10)
         self.points = self.create_publisher(PointCloud2, '/asv/points', qos_profile_sensor_data)
@@ -135,6 +149,13 @@ class Bridge(Node):
 
     def record(self, **row):
         self.trace.write(json.dumps(row, allow_nan=False) + '\n')
+
+    def poll_station(self):
+        self.station.poll()
+        if self.navigator.set_route(self.station.route or self.default_goals,
+                                    active=self.station.mode == 'auto'):
+            # Ignore in-flight actuator commands for the previous route.
+            self.stamp_to_sim.clear()
 
     def send_command(self, msg):
         if self.station and self.station.mode != 'auto':
@@ -158,7 +179,7 @@ class Bridge(Node):
         self.last_ns = ns
         self.surge = surge
         if self.station:
-            self.station.poll()
+            self.poll_station()
             if self.station.mode != 'auto':
                 self.sock.sendto(COMMAND.pack(ns, self.station.force, self.station.rudder),
                                  self.command_path)
@@ -200,7 +221,10 @@ class Bridge(Node):
         if self.station:
             self.station.report(sim=self.seconds, east=east, north=north,
                                 heading=(90.-math.degrees(yaw)) % 360.,
-                                speed=surge, hits=len(xyz))
+                                speed=surge, hits=len(xyz),
+                                route_index=self.navigator.target_index,
+                                reason=getattr(self.navigator, "last_reason", ""),
+                                complete=self.navigator.target_index == len(self.navigator.goals))
         self.record(kind='sample', sim_time_s=self.seconds, east_m=east, north_m=north,
                     surge_mps=surge, lidar_hits=len(xyz))
         if self.first_ns is None:
@@ -237,8 +261,8 @@ def main():
               (args.output / 'nav.jsonl').open('x', buffering=1) as nav_trace):
             sock.bind(str(socket_dir / 'scan'))
             sock.setblocking(False)
-            bridge = Bridge(sock, socket_dir, course, trace)
             navigator = AsvNavigationNode(goals, criteria['finish_radius_m'], radius, trace_stream=nav_trace)
+            bridge = Bridge(sock, socket_dir, course, trace, navigator)
             executor.add_node(bridge)
             executor.add_node(navigator)
             (socket_dir / 'ready').touch()

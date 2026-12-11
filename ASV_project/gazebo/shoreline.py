@@ -3,6 +3,7 @@ import math
 import random
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from coast import ISLANDS, island_point
 
 def dress(link, assets, flags, faces):
     rng=random.Random(917)
@@ -33,13 +34,12 @@ def dress(link, assets, flags, faces):
     for key,tex,scale in [('wet','damp_beach_sand',6),('sand','coast_sand_01',7),('dune','coast_sand_rocks_02',6),('grass','sparse_grass',9)]:
         polys=faces.pop(key)
         surface(key,[(p,[(x/scale,y/scale) for x,y,z in p]) for p in polys],tex+'_Diffuse.jpg',tex+'_nor_gl.jpg')
-    for cx,cy,rx,ry in [(-87,5,47,31),(114,-53,45,56),(-62,100,76,32)]:
+    for island in ISLANDS:
         for i in range(175):
             tree=i<46
             a=rng.uniform(0,math.tau)
             r=rng.uniform(.09,.65) if tree else rng.uniform(.56,.82)
-            w=r*(1+.064*math.sin(5*a)+.036*math.cos(9*a)+.02*math.sin(17*a))
-            x,y=cx+rx*w*math.cos(a),cy+ry*w*math.sin(a)
+            x,y=island_point(island,a,r)
             z=4.3-1.1*r if r<.3 else 5.55-5.15*r
             z-=.42 if tree else .08
             width=rng.uniform(4.5,10) if tree else rng.uniform(3,6)

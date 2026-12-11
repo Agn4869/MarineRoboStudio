@@ -3,6 +3,32 @@ from collections import defaultdict
 from math import sin, cos, tau, hypot
 from random import Random
 
+# ENU metres. The 2-D plot and both sides of the water share the same anchors.
+ISLANDS = ((-162, 21, 47, 31), (209, -85, 45, 56), (-98, 172, 76, 32))
+HARBOR = (70, 192)
+MOORED_SHIP = (-170, -34)
+SAILBOAT = (118, 55)
+SUBMARINE = (-47, -92)
+BUOYS = ((-183, -21), (-168, -18), (-153, -16), (-138, -15),
+         (150, -84), (150, -69), (150, -54))
+
+
+def island_point(island, angle, radius=1.0):
+    cx, cy, rx, ry = island
+    w = radius*(1+.064*sin(5*angle)+.036*cos(9*angle)+.02*sin(17*angle))
+    return cx+rx*w*cos(angle), cy+ry*w*sin(angle)
+
+
+def map_geometry():
+    """Static chart outlines in east/north metres. Moving positions come from telemetry."""
+    x,y=HARBOR
+    quay=[(-60,0),(42,0),(42,-26),(60,-26),(60,46),(-60,46)]
+    return dict(islands=[[island_point(island, i*tau/112) for i in range(112)]
+                         for island in ISLANDS],
+                harbor=[(x+u,y+v) for u,v in quay],buoys=list(BUOYS),
+                moored_ship=MOORED_SHIP,sailboat=SAILBOAT,submarine=SUBMARINE)
+
+
 def populate(world, assets, static_link, mesh_visual, flags):
     rng = Random(175)
     rand = rng.uniform
@@ -44,7 +70,10 @@ def populate(world, assets, static_link, mesh_visual, flags):
         for src in Path(__file__).with_name("scans").glob("*"):
             if src.suffix in (".obj", ".jpg", ".png"):
                 shutil.copyfile(src, assets / src.name)
-        for name,position,scale in [("coast_rocks_01","-75 -25 0.41 0 0 0.12","0.39 0.39 1.05"), ("dead_tree_trunk","-89 -21 0.42 0 -0.065 0.24","3 3 3")]:
+        west, north = ISLANDS[0][:2]
+        for name,position,scale in [
+                ("coast_rocks_01",f"{west+12} {north-30} 0.41 0 0 0.12","0.39 0.39 1.05"),
+                ("dead_tree_trunk",f"{west-2} {north-26} 0.42 0 -0.065 0.24","3 3 3")]:
             visual = ET.SubElement(link,"visual",name=name)
             ET.SubElement(visual,"pose").text=position
             ET.SubElement(visual,"visibility_flags").text=str(flags)
@@ -59,10 +88,10 @@ def populate(world, assets, static_link, mesh_visual, flags):
             ET.SubElement(metal,"normal_map").text="assets/"+name+"_nor_gl_1k.jpg"
             ET.SubElement(metal,"roughness").text="0.86"
             ET.SubElement(metal,"metalness").text="0"
-    for cx,cy,rx,ry in [(-87,5,47,31),(114,-53,45,56),(-62,100,76,32)]:
+    for island in ISLANDS:
+        cx,cy,rx,ry = island
         def point(a,r,z):
-            w=r*(1+.064*sin(5*a)+.036*cos(9*a)+.02*sin(17*a))
-            return cx+rx*w*cos(a),cy+ry*w*sin(a),z
+            return (*island_point(island,a,r),z)
         prev=None
         for r,z,k in [(1.12,-2,''),(1,.16,'wet'),(.95,.42,'wet'),(.82,1.12,'sand'),(.73,1.8,'dune'),(.57,2.6,'grass'),(.3,4,'grass'),(0,4.3,'grass')]:
             row=[point(i*tau/112,r,z+rand(-.12,.12)*r) for i in range(112)]
@@ -73,7 +102,7 @@ def populate(world, assets, static_link, mesh_visual, flags):
         for j in range(66):
             a=rng.choice([.3,2.8,4.96])+rand(-.34,.34)
             x,y,_=point(a,rand(.84,1.09),0)
-            if scanned and cx == -87 and a > 4: continue
+            if scanned and island == ISLANDS[0] and a > 4: continue
             stone(x,y,-.28,rand(.55,3.7),rng.choice(['rock','slate']))
         for j in range(0 if scanned else 55):
             a=rand(0,tau)
@@ -87,7 +116,7 @@ def populate(world, assets, static_link, mesh_visual, flags):
                 pole((x,y,p),(x,y,p+.43*h),h*(.24-.033*t),.025,rng.choice(['leaf','pine','tip'] if t==3 else ['leaf','pine']))
         for a in ((4.16,5.52) if scanned else (4.16,4.48,5.52,3.8)):
             if scanned:
-                if cx == -87 and a > 4.4: continue
+                if island == ISLANDS[0] and a > 4.4: continue
                 x,y,z=point(a,.91,.56)
                 drift=ET.SubElement(link,"visual",name=f"drift_{abs(cx)}_{int(a*100)}")
                 ET.SubElement(drift,"pose").text=f"{x} {y} {z} 0 0 {a+1.4}"
@@ -102,13 +131,13 @@ def populate(world, assets, static_link, mesh_visual, flags):
             pole((x-4,y,z),(x+4,y+1,z+.32),.43,.26,'bark')
             for j in range(6):
                 pole((x+j-3,y+.13*j,z+.15),(x+j-4,y+rand(-1.7,1.6),z+rand(.5,1.9)),.15,.035,'wood')
-        if scanned and cx == -87:
+        if scanned and island == ISLANDS[0]:
             for j in range(145):
                 a=rng.choice([4.58,4.75,5.12,5.33])+rand(-.105,.105)
                 r=rand(.91,1.01)
                 x,y,z=point(a,r,.16+5.3*(1-r))
                 stone(x,y,z-.09,rand(.14,.47),rng.choice(["rock","slate"]))
-    for x,y in [(-108,-37),(-93,-34),(-78,-32),(-63,-31),(67,-52),(67,-37),(67,-22)]:
+    for x,y in BUOYS:
         for lo,hi,r,s,k in [(-.65,.35,1,1,'amber'),(.35,.72,1,.38,'amber'),(.72,1.4,.38,.28,'white'),(1.4,1.65,.28,.28,'amber')]:
             pole((x,y,lo),(x,y,hi),r,s,k)
     for x,y,z,a in [(-54,-88,-.37,.36),(-64,-93,-.68,2.5)]:

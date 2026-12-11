@@ -2,6 +2,7 @@
 # Build and run the simplified ASV course in WSL / Gazebo Harmonic.
 set -eo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+source ./render_env.sh
 here=$PWD
 mode=(-s)
 if [[ ${1:-} == --gui ]]; then mode=(); shift; fi

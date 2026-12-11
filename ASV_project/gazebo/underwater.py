@@ -2,6 +2,7 @@
 from math import cos, sin, tau, hypot
 from pathlib import Path
 from random import Random
+from coast import ISLANDS, HARBOR, SUBMARINE
 import shutil
 import xml.etree.ElementTree as ET
 
@@ -14,7 +15,7 @@ def populate(world, assets):
     link = ET.SubElement(model, 'link', name='seabed')
     rng = Random(416)
     rand = rng.uniform
-    cx, cy = -47., -92.
+    cx, cy = SUBMARINE
 
     def mesh(name, faces, rgb, texture=None, glow=None, two_sided=False):
         # Per-corner UVs and normals. Keep all schools of kelp in a few batches.
@@ -125,7 +126,7 @@ def populate(world, assets):
 
     # Join the cut edges of the original shallow islands to the ocean bed.
     slopes = []
-    for X,Y,rx,ry in [(-87,5,47,31),(114,-53,45,56),(-62,100,76,32),(-41,-48,7,7),(57,136,76,37)]:
+    for X,Y,rx,ry in [*ISLANDS,(-41,-48,7,7),(HARBOR[0],HARBOR[1]+16,76,37)]:
         prev=None
         for radius,depth in [(1.0,-.42),(1.12,-1.75),(1.23,-5),(1.3,-11),(1.48,-17),(1.7,-26)]:
             ring=[]

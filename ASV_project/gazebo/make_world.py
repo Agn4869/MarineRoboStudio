@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import xml.etree.ElementTree as ET
+from coast import HARBOR as QUAY_POSITION, MOORED_SHIP, SUBMARINE, SAILBOAT
 
 
 PROJECT = Path(__file__).resolve().parent.parent
@@ -376,10 +377,10 @@ def sea(world, assets, x, y, span):
         bind("fragment", name, kind, f"assets/{filename}", arg)
 
 
-def harbor_backdrop(world, assets, finish):
+def harbor_backdrop(world, assets):
     # Place the existing colored quay behind the gate. Scenery never enters
     # Gazebo's collision system, the LiDAR depth pass, or the scored obstacles.
-    link = static_link(world, "harbor_backdrop", finish[0]+22, finish[1]+71)
+    link = static_link(world, "harbor_backdrop", *QUAY_POSITION)
     vertices, groups = obj_parts(HARBOR / "harbor.obj")
     palette = {}
     for line in (HARBOR / "harbor.mtl").read_text(encoding="ascii").splitlines():
@@ -475,17 +476,18 @@ def generate(course, output, scene_only):
     span = max(40, max(math.hypot(px - x, py - y) for px, py in points))
     overview(world, course, x, y, span)
     sea(world, assets, x, y, span)
-    harbor_backdrop(world, assets, course["route"]["finish"])
+    harbor_backdrop(world, assets)
     for spec in course["obstacles"]:
         obstacle(world, assets, spec)
     boat(world, assets, course, scene_only)
-    ex, ny = course["start"]["enu"]
-    ship = static_link(world, "moored_ship", ex-6, ny+32)
+    ship = static_link(world, "moored_ship", *MOORED_SHIP)
     fleet_mesh(ship, assets, "ship", (-10, 0, .2), (.234,)*3)
-    sub = static_link(world, "surfaced_submarine", ex+33, ny-22)
+    sub = static_link(world, "surfaced_submarine", *SUBMARINE)
     for part in ("submarine_body", "submarine_blade"):
         fleet_mesh(sub, assets, part, (0, 0, -.55), (1,)*3)
     if output.resolve() != (Path(__file__).parent / "fleet").resolve():
+        from sailboat import build_sailboat
+        build_sailboat(static_link(world, "sailboat", *SAILBOAT), assets, mesh_visual, NON_TARGET_FLAGS)
         from coast import populate
         populate(world, assets, static_link, mesh_visual, NON_TARGET_FLAGS)
     if station:
@@ -498,7 +500,7 @@ def generate(course, output, scene_only):
         world.append(ET.fromstring("""<model name="shore_camera"><static>true</static>
           <pose>-47 -126 -3 0 0 1.570796</pose><link name="body">
           <sensor name="viewer" type="camera"><always_on>true</always_on>
-          <update_rate>8</update_rate><topic>/shore_view</topic>
+          <update_rate>16</update_rate><topic>/shore_view</topic>
           <camera><horizontal_fov>1.05</horizontal_fov><image><width>960</width>
           <height>540</height></image><clip><near>0.2</near><far>4500</far></clip>
           </camera></sensor></link></model>"""))

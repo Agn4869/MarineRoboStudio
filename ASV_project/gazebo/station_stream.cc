@@ -10,7 +10,7 @@
 #include <fstream>
 #include <filesystem>
 #include <cstdlib>
-#include <mutex>
+#include <algorithm>
 #include <atomic>
 namespace fs=std::filesystem;
 const fs::path root(std::getenv("ASV_STATION_DIR"));
@@ -32,11 +32,13 @@ void poses(const gz::msgs::Pose_V &all){
  static auto last=std::chrono::steady_clock::now();
  auto now=std::chrono::steady_clock::now();
  if(now-last<std::chrono::milliseconds(160))return;
- for(const auto &p:all.pose())if(p.name()=="surfaced_submarine"){
+ for(const auto &p:all.pose()){
+  if(p.name()!="surfaced_submarine" && p.name()!="sailboat")continue;
   last=now;
-  std::ofstream(root/"pose.tmp")<<-p.position().z()<<std::endl;
-  std::error_code ec;fs::rename(root/"pose.tmp",root/"depth.txt",ec);
-  break;
+  auto base=p.name();
+  const auto &v=p.position();
+  std::ofstream(root/(base+".tmp"))<<v.x()<<" "<<v.y()<<" "<<v.z()<<std::endl;
+  std::error_code ec;fs::rename(root/(base+".tmp"),root/(base+".txt"),ec);
  }
 }
 int main(){
@@ -51,9 +53,10 @@ int main(){
   gz::msgs::Boolean rep;bool ok=false;
   return n.Request("/world/asv_demo/set_pose",msg,350,rep,ok)&&ok&&rep.data();
  };
- double x,y,z,p,r,depth,angle;
- while(std::cin>>x>>y>>z>>p>>r>>depth>>angle){
-   if(move("surfaced_submarine",-47,-92,-std::clamp(depth,.55,15.),angle,0))
-     if(move("shore_camera",x,y,z,p,r))cameraZ=z;
+ double x,y,z,p,r,depth,angle,u,v,h,a,b,c;
+ while(std::cin>>x>>y>>z>>p>>r>>depth>>angle>>u>>v>>h>>a>>b>>c){
+   move("surfaced_submarine",u,v,-std::clamp(depth,.55,15.),angle,h);
+   move("sailboat",a,b,0,0,c);
+   if(move("shore_camera",x,y,z,p,r))cameraZ=z;
  }
 }

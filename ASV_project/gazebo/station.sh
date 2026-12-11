@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -eo pipefail
 cd -- "$(dirname -- "$0")"
-export ASV_STATION_DIR="$(realpath "$1")" ASV_COAST=scan
+target="$1"
+if [[ "$target" == ?:* ]]; then target=$(wslpath -u "$target"); fi
+export ASV_STATION_DIR="$(realpath "$target")" ASV_COAST=scan
+[[ -r "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash" ]] || { echo 'ROS 2 Jazzy missing in WSL' >&2; exit 1; }
 export ASV_STATION_PARTITION="station_$$" GZ_PARTITION="station_$$"
+export ASV_ROS_DOMAIN_ID="${ASV_ROS_DOMAIN_ID:-$((10 + $$ % 85))}"
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
 export PKG_CONFIG_PATH=$(echo /opt/ros/*/opt/*/lib/pkgconfig | tr ' ' ':')
