@@ -1,0 +1,38 @@
+"""After export_scene.py, build an independent static site in dist/cloud."""
+import json
+import shutil
+import sys
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+root = here.parents[1]
+gaz = root / "ASV_project/gazebo"
+sys.path.insert(0, str(gaz))
+from coast import map_geometry
+
+out = root / "dist/cloud"
+shutil.copytree(gaz / "web", out, dirs_exist_ok=True)
+shutil.copytree(root / "dist/MarineSIM/scene", out / "scene", dirs_exist_ok=True)
+shutil.copy2(here / "lite.js", out)
+config = dict(course=json.loads((gaz / "course.json").read_text(encoding="utf8")), geo=map_geometry())
+(out / "config.json").write_text(json.dumps(config), encoding="utf8")
+
+
+def patch(name, changes):
+    file = out / name
+    text = file.read_text(encoding="utf8")
+    for before, after in changes:
+        if before not in text:
+            raise ValueError(f"Expected {before!r} in {name}")
+        text = text.replace(before, after)
+    file.write_text(text, encoding="utf8", newline="\n")
+
+
+patch("station.js", [
+    ("mqtt.connect('ws://127.0.0.1:29001/mqtt',{username:'marine',password:cfg.key,queueQoSZero:false})", "liteStation(cfg)"),
+    ("MQTT 在线", "轻量仿真"), ("无人艇回波", "模拟回波")])
+patch("index.html", [("mqtt.min.js", "lite.js"), ("Gazebo", "Lite"),
+                     ("等待 ROS 2 遥测", "启动轻量仿真"), ("激光雷达", "模拟回波"), ("激光点云", "模拟点云")])
+patch("editor.js", [("Gazebo", "本机"), ("下次启动", "本浏览器下次启动")])
+patch("scene/viewer.js", [('location.protocol==="http:"', 'location.protocol!=="file:"')])
+
