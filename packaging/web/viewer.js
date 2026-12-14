@@ -1,4 +1,4 @@
-/* MarineSIM's ENU viewport. Everything, including Three.js, is served from disk. */
+/* AgnSim Lite ENU viewport. Everything, including Three.js, is served from disk. */
 'use strict';
 (() => {
   window.ready = false;

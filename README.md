@@ -1,4 +1,16 @@
-# AgnSim · 近海试验区
+# AgnSim · 海洋机器人仿真与可视化
+
+近海试验区提供三维场景、航海图、交互和仿真状态展示。AgnSim 是平台名称，Gazebo 是本机版的仿真后端。旧版安装包与脚本保留原文件名。
+
+| 项目 | 分工 |
+| --- | --- |
+| [usv-fmu-simulator](https://github.com/Agn4869/usv-fmu-simulator) | 船舶动力学模型接入与 FMU 独立验证 |
+| [marine-robotics-framework](https://github.com/Agn4869/marine-robotics-framework) | 算法实现、数值验证与二维调试 |
+| AgnSim | 场景、仿真集成和三维显示 |
+
+上表描述项目分工。各版本当前使用的模型和后端见下表。
+
+[跨仓库协作指南（本次接口版本）](https://github.com/Agn4869/marine-robotics-framework/blob/2ea610b652eefbeefc3aaacbb3c266968e8c5cf2/docs/integration.md) 说明了模型、算法与三维展示如何分工，并列出坐标转换示例和联调检查步骤。后续更新见[算法库首页](https://github.com/Agn4869/marine-robotics-framework)。
 
 [在线仿真](https://fmu.agncode.top/) · [管理后台](https://fmu.agncode.top/admin/) · [MQTT 协议](packaging/cloud/PROTOCOL.md) · [航海图](https://fmu.agncode.top/#nav) · [场景编辑](https://fmu.agncode.top/#edit) · [部署说明](packaging/cloud/README.md)
 
