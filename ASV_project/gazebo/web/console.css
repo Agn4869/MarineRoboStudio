@@ -103,3 +103,7 @@ output{width:48px;text-align:right;color:#465568}
 .token-price{white-space:nowrap;font-size:13px;font-weight:600}
 .token-price b{font-size:32px;letter-spacing:-1.4px}
 @media(max-height:800px){.token-ad{margin-top:14px;padding:10px 13px}}
+
+header .brand{white-space:nowrap;font-size:18px}
+@media(max-width:1250px){header .brand span{display:none}}
+@media(max-width:680px){header .brand{font-size:15px;gap:5px}header .brand svg{width:24px}}

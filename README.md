@@ -1,22 +1,25 @@
-# AgnSim · 海洋机器人仿真与可视化
+# MarineRoboStudio
 
-近海试验区提供三维场景、航海图、交互和仿真状态展示。AgnSim 是平台名称，Gazebo 是本机版的仿真后端。旧版安装包与脚本保留原文件名。
+[MarineRoboLab](https://agn4869.github.io/MarineRoboLab/) · [MarineRoboSim](https://agn4869.github.io/MarineRoboLab/simulation.html) · **MarineRoboStudio** · [MarineRoboAssets](https://agn4869.github.io/MarineRoboLab/simulation.html#assets)
+
+近海试验区提供三维场景、航海图、交互和仿真状态展示。平台原名 AgnSim，Gazebo 是本机版的仿真后端。旧版安装包与脚本保留原文件名。
 
 | 项目 | 分工 |
 | --- | --- |
-| [usv-fmu-simulator](https://github.com/Agn4869/usv-fmu-simulator) | 船舶动力学模型接入与 FMU 独立验证 |
-| [marine-robotics-framework](https://github.com/Agn4869/marine-robotics-framework) | 算法实现、数值验证与二维调试 |
-| AgnSim | 场景、仿真集成和三维显示 |
+| [MarineRoboSim](https://github.com/Agn4869/usv-fmu-simulator) | 船舶动力学模型接入与 FMU 独立验证 |
+| [MarineRoboLab](https://github.com/Agn4869/MarineRoboLab) | 算法实现、数值验证与二维调试 |
+| [MarineRoboAssets](https://github.com/Agn4869/Robotics-Digital-Assets) | 机器人模型与物理资产 |
+| MarineRoboStudio | 场景、仿真集成和三维显示 |
 
 上表描述项目分工。各版本当前使用的模型和后端见下表。
 
-[跨仓库协作指南（本次接口版本）](https://github.com/Agn4869/marine-robotics-framework/blob/2ea610b652eefbeefc3aaacbb3c266968e8c5cf2/docs/integration.md) 说明了模型、算法与三维展示如何分工，并列出坐标转换示例和联调检查步骤。后续更新见[算法库首页](https://github.com/Agn4869/marine-robotics-framework)。
+[跨仓库协作指南](https://github.com/Agn4869/MarineRoboLab/blob/main/docs/integration.md) 说明了模型、算法与三维展示如何分工，并列出坐标转换示例和联调检查步骤。后续更新见[算法库首页](https://github.com/Agn4869/MarineRoboLab)。
 
 [在线仿真](https://fmu.agncode.top/) · [管理后台](https://fmu.agncode.top/admin/) · [MQTT 协议](packaging/cloud/PROTOCOL.md) · [航海图](https://fmu.agncode.top/#nav) · [场景编辑](https://fmu.agncode.top/#edit) · [部署说明](packaging/cloud/README.md)
 
 | 版本 | 入口 | 仿真与导航 |
 | --- | --- | --- |
-| AgnSim 在线版 | 浏览器 | Three.js 渲染，浏览器运动学，ROS 2 Jazzy 为无人艇规划静态绕障路线 |
+| MarineRoboStudio 在线版 | 浏览器 | Three.js 渲染，浏览器运动学，ROS 2 Jazzy 为无人艇规划静态绕障路线 |
 | 本机网页控制台 | Start_Web.cmd | WSL、Gazebo Harmonic、ROS 2、MQTT 和实时点云 |
 | Windows Lite 0.1 | GitHub Releases 的旧版安装包 | 离线桌面仿真，功能与在线版有差异 |
 
@@ -38,7 +41,7 @@
 
 Gazebo 确认后自动保存，也可按「保存场景」。WSL 用户目录 ~/.local/share/marinesim/objects.json 存储场景及起点，下一次 Start_Web.cmd 启动时读回。旧格式迁移前保留 objects.v1.json。不改变独立评分场景。实时点云会更新，历史占据栅格不会随物体移动被自动擦除。
 
-打开 http://127.0.0.1:18765/#nav 可查看大幅航海图。拖动平移、滚轮缩放，点击添加航点，再点编号可修正或删除。草稿需点击执行航线才下发。导航绘图部分改编自 WangHR 的 marine-robotics-framework/src/operator_ui/web/js/operator.js（MIT），本地 ENU 米制坐标，未使用真实地理定位。四艇分别维护航点与控制指令，切换后已提交的航线继续执行。
+打开 http://127.0.0.1:18765/#nav 可查看大幅航海图。拖动平移、滚轮缩放，点击添加航点，再点编号可修正或删除。草稿需点击执行航线才下发。导航绘图部分改编自 WangHR 的 MarineRoboLab/src/operator_ui/web/js/operator.js（MIT），本地 ENU 米制坐标，未使用真实地理定位。四艇分别维护航点与控制指令，切换后已提交的航线继续执行。
 
 无人艇模式由 Gazebo Harmonic 和 ROS 2 Jazzy 驱动，Three.js 根据仿真位置渲染。MQTT 主题 marine/asv/cmd、state、points 位于相同的 marine/asv/ 前缀下。激光点云来自 /asv/points，海图最多显示每帧 600 个平面点。控制心跳超时 2 秒请求停车，艇仍有惯性。仅用于本地模拟。
 
@@ -48,7 +51,7 @@ UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Rob
 
 ![UVDMS](docs/uvdms.png)
 
-## MarineSIM 桌面控制台
+## MarineRoboStudio · 桌面控制台
 
 ## Windows 单机版
 
