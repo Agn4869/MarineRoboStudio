@@ -1,6 +1,8 @@
-# AgnSim 在线版部署
+# MarineRoboStudio 在线部署
 
-控制中心位于 /admin/。管理服务、控制协议及独立账号部署方式见 [MQTT v1](PROTOCOL.md)。仅部署静态文件不会启动受管仿真。
+[版本选择](../../README.md) · [本机部署](../../LOCAL.md) · [通信协议](PROTOCOL.md)
+
+控制中心位于 `/admin/`。管理服务、控制协议及独立账号部署方式见 [MQTT v1](PROTOCOL.md)。仅部署静态文件不会启动受管仿真。
 
 ## 构建与验证
 
@@ -36,4 +38,3 @@ curl --unix-socket /www/marinesim/nav/ipc/nav.sock http://localhost/ -d '{"start
 ## 更新与回滚
 
 保留上一版静态目录、规划源码、镜像摘要和 Nginx 配置。更新前核对网页与规划服务版本。替换 Python 文件后重启 marine-ros-nav，再验证示例航线、手动停车和场景保存。回滚时恢复同一版本的静态站点和规划源码。用户浏览器中的 marine.lite.v1 不随服务器更新而删除。
-
