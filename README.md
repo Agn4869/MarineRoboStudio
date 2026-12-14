@@ -1,14 +1,16 @@
-# MarineRoboStudio
+# ![MarineRoboStudio](cover.svg)
 
 [MarineRoboLab](https://agn4869.github.io/MarineRoboLab/) · [MarineRoboSim](https://agn4869.github.io/MarineRoboLab/simulation.html) · **MarineRoboStudio** · [MarineRoboAssets](https://agn4869.github.io/MarineRoboLab/simulation.html#assets)
+
+[**浏览显示平台**](https://agn4869.github.io/MarineRoboLab/simulation.html#display) · [三维模型库](https://agn4869.github.io/MarineRoboAssets/)
 
 近海试验区提供三维场景、航海图、交互和仿真状态展示。平台原名 AgnSim，Gazebo 是本机版的仿真后端。旧版安装包与脚本保留原文件名。
 
 | 项目 | 分工 |
 | --- | --- |
-| [MarineRoboSim](https://github.com/Agn4869/usv-fmu-simulator) | 船舶动力学模型接入与 FMU 独立验证 |
+| [MarineRoboSim](https://github.com/Agn4869/MarineRoboSim) | 船舶动力学模型接入与 FMU 独立验证 |
 | [MarineRoboLab](https://github.com/Agn4869/MarineRoboLab) | 算法实现、数值验证与二维调试 |
-| [MarineRoboAssets](https://github.com/Agn4869/Robotics-Digital-Assets) | 机器人模型与物理资产 |
+| [MarineRoboAssets](https://github.com/Agn4869/MarineRoboAssets) | 机器人模型与物理资产 |
 | MarineRoboStudio | 场景、仿真集成和三维显示 |
 
 上表描述项目分工。各版本当前使用的模型和后端见下表。
@@ -47,7 +49,7 @@ Gazebo 确认后自动保存，也可按「保存场景」。WSL 用户目录 ~/
 
 顶部选择无人艇、帆船、UUV 或 UVDMS。三维画面滚轮缩放、拖动旋转。后面三艇由简化运动学更新 Gazebo 位姿，未模拟风帆受力、水动力、碰撞或自动避障。两潜艇可独立定深、悬停和上浮。UVDMS 初始 6 米，右上角切换航行和双臂。关节预览仅在浏览器计算，Gazebo 中机械臂保持零位。该功能尚未包含在已发布的 Lite 0.1 安装包。
 
-UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Robotics-Digital-Assets/tree/11f677c6377fa16564eb9e5f8dcb5cd5db52510d/assets/uvdms)，[CC BY-NC 4.0](ASV_project/gazebo/web/uvdms/LICENSE)。修改包括主体顶点聚类、索引化、配色及网页关节装配。详见 [署名及免责声明](ASV_project/gazebo/web/uvdms/NOTICE.md)。重建时将原仓库检出到 dist/source，安装 Python mujoco 和 numpy 后运行 packaging/export_uvdms.py。
+UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/MarineRoboAssets/tree/11f677c6377fa16564eb9e5f8dcb5cd5db52510d/assets/uvdms)，[CC BY-NC 4.0](ASV_project/gazebo/web/uvdms/LICENSE)。修改包括主体顶点聚类、索引化、配色及网页关节装配。详见 [署名及免责声明](ASV_project/gazebo/web/uvdms/NOTICE.md)。重建时将原仓库检出到 dist/source，安装 Python mujoco 和 numpy 后运行 packaging/export_uvdms.py。
 
 ![UVDMS](docs/uvdms.png)
 
