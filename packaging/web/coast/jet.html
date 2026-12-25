@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>喷水推进器 · MarineRoboStudio</title>
+  <style>
+    * { box-sizing:border-box }
+    :root{color:#142d38; font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; --teal:#04746b; --line:#1833451f;}
+    body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 57% 29%,#fff 0%,#f3f6f7 46%,#d8e0e4 100%);height:100dvh}
+    canvas{inset:0;position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+    canvas:active{cursor:grabbing}
+    header,footer {position:absolute;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+    header{top:clamp(16px,3.1vw,52px);left:4%;right:4%;align-items:flex-start}
+    .brand {display:flex;gap:9px;align-items:center;font-size:14px;font-weight:650;letter-spacing:-.03em;color:#3d555f}
+    .brand svg{width:28px;height:22px;}
+    h1{margin:14px 0 0; font-size:clamp(24px,2.5vw,40px);font-weight:650;letter-spacing:.025em}
+    button,input{font:inherit;border:0;color:inherit;cursor:pointer;touch-action:manipulation}
+    button{background:transparent;white-space:nowrap;font-size:13px;padding:9px 17px;border-radius:9px;transition:background .15s}
+    button:hover{background:#092d3e0a}
+    button[aria-pressed=true]{background:#123e48;color:white}
+    button:focus-visible, input:focus-visible{outline:2px solid #138377;outline-offset:3px}
+    .panel{pointer-events:auto;background:#ffffffd9;border:1px solid #fff;backdrop-filter:blur(18px);box-shadow:0 6px 26px #122d3c0d,0 1px 4px #122d3c0a;}
+    nav,.switches{display:flex;align-items:center;gap:3px;padding:4px;border-radius:13px}
+    #reset{padding:8px;margin-left:4px;color:#43616d;display:flex;align-items:center}
+    footer{bottom:clamp(22px,5%,80px);justify-content:center;left:0;right:0;flex-direction:column;gap:16px}
+    .controls{display:flex;align-items:center;gap:26px;padding:19px 24px;border-radius:20px}
+    label{font-weight:550;display:flex;justify-content:space-between;gap:9px}
+    output{font:600 16px/1.4 ui-monospace,Consolas,monospace;color:var(--teal)}
+    .range{width:clamp(150px,16vw,286px)}
+    .range+.range{border-left:1px solid var(--line);padding-left:24px;width:calc(clamp(150px,16vw,286px) + 24px)}
+    input[type=range]{appearance:none;margin:9px 0 0;height:18px;display:block;width:100%;background:transparent}
+    input::-webkit-slider-runnable-track{height:4px;border-radius:5px;background:linear-gradient(to right,var(--teal) var(--fill),#dce3e5 var(--fill));}
+    input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;margin-top:-5px;background:white;border:3px solid var(--teal);box-shadow:0 1px 3px #20313833;border-radius:50%}
+    .switches{background:#e8edef}
+    .switches button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #00354020;color:var(--teal);font-weight:600}
+    .note{font-size:12px;color:#566b75;letter-spacing:.04em}
+    #error{position:absolute;top:42%;width:100%;text-align:center;color:#a33825}
+    @media(max-width:760px){
+      header{align-items:center}h1{margin-top:5px; font-size:21px}
+      .brand{font-size:11px;gap:4px}.brand svg{width:18px}
+      button{font-size:12px;padding:8px 10px}
+      #reset{display:none}
+      .controls{display:grid;grid-template-columns:1fr 1fr;gap:13px 18px;width:min(480px,92%);padding:14px 18px}
+      .range,.range+.range{width:auto;border:0;padding:0;min-width:0}
+      .switches{grid-column:1 / span 2;display:grid;grid-template-columns:repeat(3,1fr)}
+      footer{gap:8px;bottom:max(14px,env(safe-area-inset-bottom))}
+      .note{font-size:11px}
+    }
+    @media(max-height:565px){
+      header{top:10px}.brand,.note{display:none}h1{margin:0;font-size:21px}
+      .controls{display:flex;padding:7px 14px;gap:12px;width:auto}
+      .range,.range+.range{width:24vw;padding:0;border:none}button{padding:7px 10px}footer{bottom:10px}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="可旋转的喷水推进器三维模型"></canvas>
+  <header>
+    <div>
+      <div class="brand">
+        <svg viewBox="0 0 34 26" fill="none" stroke="#057a70" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m4 15 7-12 5 9 4-7 6 10M2 21q6-5 14-1t16-1" />
+        </svg>MarineRoboStudio
+      </div>
+      <h1>喷水推进器</h1>
+    </div>
+    <nav class="panel" aria-label="查看角度">
+      <button data-view="oblique" aria-pressed="true">斜视</button>
+      <button data-view="aft">艉视</button>
+      <button data-view="side">侧视</button>
+      <button id="reset" aria-label="复位视角" title="复位视角">
+        <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5M3 8a7.3 7.3 0 1 1 .5 5"/></svg>
+      </button>
+    </nav>
+  </header>
+  <div id="error" role="alert" hidden>泵喷模型载入失败，请刷新页面。</div>
+  <footer>
+    <div class="note">拖动旋转 · 滚轮缩放 · 双击复位</div>
+    <div class="controls panel">
+      <div class="range">
+        <label for="nozzle">喷嘴偏角 <output id="angle" for="nozzle"></output></label>
+        <input id="nozzle" type="range" min="-30" max="30" value="0">
+      </div>
+      <div class="range">
+        <label for="bucket">翻斗下压 <output id="gate" for="bucket"></output></label>
+        <input id="bucket" type="range" min="0" max="100" value="100">
+      </div>
+      <div class="switches" role="group" aria-label="翻斗档位">
+        <button data-gate="0">前进</button>
+        <button data-gate="50">中位</button>
+        <button data-gate="100">倒车</button>
+      </div>
+    </div>
+  </footer>
+  <script src="../three.min.js"></script>
+  <script src="../wave_dynamics.js"></script>
+  <script src="launch.js"></script>
+  <script src="jet-intake.js"></script>
+  <script src="waterjet.js"></script>
+  <script src="jet-viewer.js"></script>
+</body>
+</html>

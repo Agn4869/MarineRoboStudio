@@ -1,0 +1,94 @@
+"""Build the public wave lab alongside the original Lite / managed station."""
+from pathlib import Path
+import gzip
+import shutil
+
+HERE = Path(__file__).resolve().parent
+WEB = HERE.parent / 'web'
+GAZEBO = HERE.parents[1] / 'ASV_project' / 'gazebo'
+
+
+def text(file):
+    return file.read_text(encoding='utf8')
+
+
+def put(file, content):
+    file.write_text(content, encoding='utf8', newline='\n')
+
+
+def build_coastal_site(out):
+    # Keep the console on the same origin: existing scene storage, planner and
+    # the managed iframe bridge must remain available without copying accounts.
+    station = text(out / 'index.html')
+    if 'id="consoleLink"' not in station:
+        raise ValueError('Build the Lite control station before the coastal site')
+    station = station.replace(
+        '<a id="consoleLink"',
+        '<a href="/" id="waveLink" style="color:#1467c5;text-decoration:none">三维试航</a><a id="consoleLink"'
+    )
+    # Keep the original clients available only for the managed bridge and the
+    # dedicated scene editor. Plain station bookmarks should open the new viewer.
+    station = station.replace('<head>', """<head><script>
+      if (!new URLSearchParams(location.search).has('lab') && location.hash !== '#edit') {
+        location.replace('/' + location.search + location.hash);
+      }
+    </script>""")
+    put(out / 'station.html', station)
+    admin = out / 'admin' / 'app.js'
+    put(admin, text(admin).replace("'/?lab=1#'", "'/station.html?lab=1#'"))
+
+    for name in ('three.min.js', 'THREE-LICENSE.txt', 'wave_dynamics.js', 'sensor_suite.js'):
+        shutil.copy2(WEB / name, out / name)
+    shutil.copytree(WEB / 'coast', out / 'coast', dirs_exist_ok=True)
+    for name in ('chart.js', 'chart.css'):
+        shutil.copy2(HERE / name, out / 'coast' / name)
+    put(out / 'marine_env.js', text(WEB / 'marine_env.js').replace('../../ASV_project/gazebo/scans/', 'scans/'))
+
+    scans = out / 'scans'
+    scans.mkdir(exist_ok=True)
+    for model in ('coast_sand_01', 'coast_sand_rocks_02', 'sparse_grass'):
+        for suffix in ('Diffuse.jpg', 'nor_gl.jpg'):
+            shutil.copy2(GAZEBO / 'scans' / (model + '_' + suffix), scans)
+    shutil.copy2(GAZEBO / 'scans' / 'SOURCES.txt', scans)
+    fleet = out / 'fleet'
+    fleet.mkdir(exist_ok=True)
+    for model in ('175USV_Body', 'ship', 'survey', 'bluerov2', 'newton', 'jaw', 'x500', 'prop0', 'prop2'):
+        source = HERE / 'vehicles' if model in ('survey', 'bluerov2', 'newton', 'jaw', 'x500', 'prop0', 'prop2') else GAZEBO / 'fleet/assets'
+        for suffix in ('.obj', '.mtl'):
+            shutil.copy2(source / (model + suffix), fleet)
+    for file in [*fleet.glob('*.obj'), *(out / 'coast').glob('*.mesh')]:
+        file.with_name(file.name + '.gz').write_bytes(gzip.compress(file.read_bytes(), compresslevel=6, mtime=0))
+
+    page = text(WEB / 'wave_demo.html')
+    page = page.replace('../../ASV_project/gazebo/fleet/assets/', 'fleet/').replace('../../packaging/cloud/vehicles/', 'fleet/')
+    page = page.replace('../../ASV_project/gazebo/web/uvdms/', 'uvdms/')
+    page = page.replace('<head>', '''<head>
+    <script>
+      // Only explicit managed sessions need the legacy bridge.
+      const entry = new URL(location.href);
+      const shortcuts = {asv:'usv175',sub:'submarine',sail:'sailboat',blue:'bluerov2',work:'newton',drone:'x500',uvdms:'uvdms'};
+      const old = entry.hash.slice(1);
+      if (entry.searchParams.has('lab')) location.replace('/station.html'+entry.search+entry.hash);
+      else if (old === 'free' || old === 'nav') {
+        entry.searchParams.set('view',old === 'free' ? 'explore' : 'chart');
+        entry.hash='';
+        history.replaceState(null,'',entry);
+      }
+      else if (Object.hasOwn(shortcuts,old)) {
+        entry.searchParams.set('vessel',shortcuts[old]);
+        entry.hash='';
+        history.replaceState(null,'',entry);
+      }
+    </script>''')
+    page = page.replace('</head>', '  <link rel="stylesheet" href="coast/chart.css" />\n  </head>')
+    page = page.replace('<script src="three.min.js">', text(HERE / 'chart.html') + '''
+    <script src="operator_map.js"></script>
+    <script src="lite.js"></script>
+    <script src="coast/chart.js"></script>
+    <script src="three.min.js">''')
+    if '../' in page or 'id="chartShell"' not in page:
+        raise ValueError('Invalid wave entrypoint or missing chart')
+    put(out / 'index.html', page)
+    put(out / 'scene/wave_demo.html', """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>MarineRoboStudio</title><a href="/">进入三维试航</a>
+<script>location.replace('/' + location.search + location.hash)</script></html>""")

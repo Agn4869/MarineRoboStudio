@@ -1,0 +1,147 @@
+#exploreHint,
+#hazardNotice {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #071e2cef;
+  border: var(--border);
+  color: #e3f3f7;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#exploreHint {
+  bottom: 100px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+#exploreHint b {
+  color: var(--mint);
+  font-weight: 500;
+}
+#exploreHint button {
+  padding: 3px 7px;
+  font-size: 12px;
+  color: #c3dbe4;
+}
+#hazardNotice {
+  top: calc(var(--bar) + 20px);
+  pointer-events: none;
+  color: #ffd08c;
+  border-color: #ffc16859;
+}
+#hazardNotice.danger {
+  color: #ffbaaa;
+  border-color: #ff967b77;
+}
+#radarState {
+  font-size: 12px;
+  color: var(--mint);
+  text-align: center;
+  margin: 1px auto 7px;
+}
+#radarState.alert {
+  color: #ffbd77;
+}
+#surveyPanel .row label {
+  min-width: 78px;
+}
+#surveyPanel .row select {
+  min-width: 0;
+  flex: 1;
+}
+#surveyTelemetry {
+  color: #c4dfe7;
+  font-size: 12px;
+  line-height: 1.85;
+  font-variant-numeric: tabular-nums;
+  padding: 9px 11px;
+  margin: 7px 0;
+  background: #061925b0;
+  border-radius: 8px;
+}
+#surveyTelemetry b {
+  font-weight: 500;
+  color: var(--mint);
+}
+#surveyTelemetry span {
+  display: block;
+}
+#surveyTelemetry [data-warn] {
+  color: #ffc273;
+}
+body:is(.clean, .chart-open) :is(#exploreHint, #hazardNotice),
+body.exploring #hazardNotice {
+  display: none;
+}
+#exploreView {
+  color: var(--mint);
+}
+@media (max-width: 1099px) {
+  #exploreHint {
+    bottom: 167px;
+  }
+}
+@media (max-width: 750px) {
+  #exploreHint {
+    bottom: 190px;
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  #exploreHint span {
+    display: none;
+  }
+  #hazardNotice {
+    top: calc(var(--bar) + 60px);
+    width: max-content;
+    max-width: 95vw;
+  }
+}
+
+#chartExplore {
+  width: 100%;
+  color: var(--mint);
+  border-top: var(--border);
+  margin-top: 10px;
+  padding: 12px;
+}
+#driveSettings .vessel-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#driveSettings .vessel-tabs button {
+  padding: 9px 2px;
+  font-size: 12px;
+}
+#driveSettings .vessel-tabs span {
+  font-size: 10px;
+}
+#manipulator details {
+  background: #102f40;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 8px;
+  color: #dceef0;
+}
+#manipulator summary {
+  color: var(--mint);
+  cursor: pointer;
+  font-size: 13px;
+}
+#manipulator .row {
+  margin-top: 6px;
+  gap: 12px;
+}
+#manipulator button {
+  border: var(--border);
+  padding: 5px 12px;
+  font-size: 12px;
+}
+#flightPanel small {
+  color: var(--sub);
+}

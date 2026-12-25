@@ -1,3 +1,27 @@
+// Shared local ENU integrator. Yaw is counterclockwise from east, in radians.
+function advanceLite(c,id,dt){
+  const pi=Math.PI
+  const clamp=(x,m)=>Math.max(-m,Math.min(m,x))
+
+  let speed=0,turn=0
+  const max={asv:4,sail:3,sub:2,uvdms:1.2,blue:1.5,work:1.3,drone:6}[id]
+  if(c.mode==='manual'){speed=max*c.power;turn=-c.helm*Math.min(1,c.speed)}
+  if(c.mode==='auto'){
+   const p=c.route[c.route_index]
+   if(!p){c.mode='stop';c.complete=true}
+   else{
+    const dx=p[0]-c.east,dy=p[1]-c.north,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-c.yaw
+    if(r<.6){c.route_index++;if(c.route_index===c.route.length){c.complete=true;c.mode="stop"}}
+    else{turn=clamp(2*Math.atan2(Math.sin(a),Math.cos(a)),1);speed=Math.min(r,Math.sqrt(3*Math.max(0,r-.2)),max*.75)*Math.max(0,Math.cos(a))**2}
+   }
+  }
+  c.speed+=clamp(speed-c.speed,dt*(speed>c.speed?1.2:2))
+  c.yaw+=turn*dt;c.heading=(450-c.yaw*180/pi%360)%360
+  c.east+=Math.cos(c.yaw)*dt*c.speed;c.north+=Math.sin(c.yaw)*dt*c.speed
+  const dive=clamp(c.target-c.depth,1)
+  c.depth+=dive*dt;c.pose=[c.east,c.north,id==='drone'?c.depth:-c.depth,c.yaw,id==='drone'?c.speed*.025:dive*.12]
+ }
+
 function liteStation(cfg){
  const events={},prefix='marine/asv/',key='marine.lite.v1',pi=Math.PI
  const ids={asv:'asv',surfaced_submarine:'sub',sailboat:'sail',uvdms:'uvdms',bluerov2:'blue',workrov:'work',drone:'drone'}
@@ -28,26 +52,6 @@ function liteStation(cfg){
   try{localStorage.setItem(key,JSON.stringify({objects,starts,blueVersion:2}));saved=true}catch{saved=false}
   snapshot();emit('marine/scene/ack',{id:d.id,result:'ok',saved})
  }
- const clamp=(x,m)=>Math.max(-m,Math.min(m,x))
- function advance(c,id,dt){
-  let speed=0,turn=0
-  const max={asv:4,sail:3,sub:2,uvdms:1.2,blue:1.5,work:1.3,drone:6}[id]
-  if(c.mode==='manual'){speed=max*c.power;turn=-c.helm*Math.min(1,c.speed)}
-  if(c.mode==='auto'){
-   const p=c.route[c.route_index]
-   if(!p){c.mode='stop';c.complete=true}
-   else{
-    const dx=p[0]-c.east,dy=p[1]-c.north,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-c.yaw
-    if(r<.6){c.route_index++;if(c.route_index===c.route.length){c.complete=true;c.mode="stop"}}
-    else{turn=clamp(2*Math.atan2(Math.sin(a),Math.cos(a)),1);speed=Math.min(r,Math.sqrt(3*Math.max(0,r-.2)),max*.75)*Math.max(0,Math.cos(a))**2}
-   }
-  }
-  c.speed+=clamp(speed-c.speed,dt*(speed>c.speed?1.2:2))
-  c.yaw+=turn*dt;c.heading=(450-c.yaw*180/pi%360)%360
-  c.east+=Math.cos(c.yaw)*dt*c.speed;c.north+=Math.sin(c.yaw)*dt*c.speed
-  const dive=clamp(c.target-c.depth,1)
-  c.depth+=dive*dt;c.pose=[c.east,c.north,id==='drone'?c.depth:-c.depth,c.yaw,id==='drone'?c.speed*.025:dive*.12]
- }
  function scan(c){
   const xy=[]
   for(const [n,[x,y]] of Object.entries(objects)){
@@ -62,7 +66,7 @@ function liteStation(cfg){
  }
  setInterval(()=>{
   const now=performance.now(),dt=Math.min(.15,(now-last)/1000);last=now;sim+=dt
-  for(const [id,c] of Object.entries(craft))advance(c,id,dt)
+  for(const [id,c] of Object.entries(craft))advanceLite(c,id,dt)
   const {asv,...fleet}=craft
   emit(prefix+'state',{...asv,sim,fleet})
  },50)

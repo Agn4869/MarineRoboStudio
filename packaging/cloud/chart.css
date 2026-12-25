@@ -1,0 +1,831 @@
+/* Coastal station shares the wave viewer's instruments, palette and type. */
+#actions #suiteToggle {
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+#suiteMenu {
+  position: fixed;
+  z-index: 9;
+  right: 16px;
+  top: 60px;
+  border: var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #030f19aa;
+  background: #0a2533;
+  padding: 6px;
+  min-width: 204px;
+  max-height: calc(100dvh - 78px);
+  overflow-y: auto;
+}
+#suiteMenu a {
+  display: block;
+  padding: 13px 15px;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+  border-radius: 8px;
+}
+#suiteMenu a:hover {
+  background: #174254;
+}
+#suiteMenu span {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 5px;
+}
+#suiteMenu a + a {
+  border-top: var(--border);
+}
+#nav {
+  color: var(--mint);
+}
+#nav.active {
+  background: #1b4c53;
+}
+#routeStop {
+  color: #ffc3ae;
+  border: 1px solid #ff997b69;
+  background: #542f2b;
+  padding: 7px 13px;
+}
+#actions #routeStop {
+  width: auto;
+}
+body.chart-open :is(#views, aside, #openPanel, #hint, footer, #restore, #clean, #qualityBox, #routeStop) {
+  display: none !important;
+}
+body.chart-open #openPanel {
+  display: none;
+}
+body.chart-open header {
+  z-index: 7;
+}
+body.chart-open #actions #suiteToggle {
+  display: inline-flex;
+}
+#chartShell {
+  position: fixed;
+  inset: var(--bar) 0 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 24vw, 390px);
+  background: #082737;
+}
+#chartSea {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+#chartShell section {
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+#chartShell #navMap {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+  display: block;
+}
+#chartMapTools,
+#chartKey {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: var(--border);
+  border-radius: 9px;
+  background: #071e2bee;
+  padding: 5px;
+  left: 18px;
+}
+#chartMapTools {
+  top: 18px;
+}
+#chartMapTools button {
+  height: 31px;
+  padding: 0 11px;
+}
+#chartKey {
+  bottom: 20px;
+  gap: 16px;
+  font-size: 12px;
+  padding: 9px 14px;
+  pointer-events: none;
+  color: #c1d7e2;
+}
+#chartKey span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #56d8ff;
+}
+#chartKey span:nth-child(2)::before {
+  background: #ff8f5b;
+}
+#chartKey span:nth-child(3)::before {
+  background: #59eec7;
+}
+#chartKey span:nth-child(4)::before {
+  background: #ffdf79;
+}
+#chartShell #chartDesk {
+  background: #091f2d;
+  border-left: var(--border);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+.chartTitle,
+.chartVessel,
+#waypoint,
+#chartCommands,
+#chartRows button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chartTitle h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.chartTitle b {
+  font-size: 14px;
+}
+.chartTitle small {
+  color: var(--sub);
+  font: 12px var(--mono);
+  margin-right: auto;
+}
+#chartDesk button:not(#chartRows button) {
+  padding: 8px 11px;
+  border: var(--border);
+}
+#returnSea {
+  color: var(--mint);
+}
+.chartVessel {
+  padding-top: 15px;
+  border-top: var(--border);
+}
+#chartSpeed {
+  font: 14px var(--mono);
+  color: var(--mint);
+}
+#chartFix {
+  font: 13px var(--mono);
+  color: var(--sub);
+  padding-bottom: 18px;
+  border-bottom: var(--border);
+}
+#chartRows {
+  min-height: 94px;
+  overflow-y: auto;
+  flex: 1;
+  scrollbar-color: #296474 transparent;
+}
+#chartRows:empty::before {
+  display: block;
+  text-align: center;
+  padding: 32px 6px;
+  color: var(--sub);
+  content: '点图添加航点，拖动平移海图';
+}
+#chartRows button {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 3px;
+  font: 13px var(--mono);
+  background: #102d3e;
+  color: #cfe6ed;
+}
+#chartRows button.active {
+  border-color: #ff9f6888;
+  background: #293941;
+}
+#chartRows b {
+  color: #ff9e72;
+}
+#chartRows small {
+  font: 12px var(--mono);
+  color: var(--mint);
+}
+#waypoint label {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+#waypoint input {
+  display: block;
+  max-width: 100%;
+  width: 86px;
+  background: #102f41;
+  color: #ebf9fe;
+  border: var(--border);
+  border-radius: 5px;
+  padding: 6px 4px;
+  margin-top: 4px;
+}
+#waypoint button {
+  white-space: nowrap;
+  align-self: flex-end;
+}
+#chartDesk #planNote {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sub);
+  margin: 0;
+}
+#chartDesk #planNote[data-kind='bad'] {
+  color: #ffac8e;
+}
+#chartDesk #planNote[data-kind='ok'] {
+  color: var(--mint);
+}
+#chartCommands button {
+  height: 42px;
+  font-weight: bold;
+}
+#chartCommands #sendRoute {
+  flex: 1;
+  background: var(--mint);
+  color: #052831;
+}
+#chartCommands #chartStop {
+  background: #552e2b;
+  color: #ffc6ad;
+  min-width: 66px;
+}
+#chartDesk button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+#chartDesk a {
+  color: var(--sub);
+  text-decoration: none;
+  padding-top: 15px;
+  border-top: var(--border);
+  font-size: 12px;
+}
+#chartDesk a:hover {
+  color: var(--mint);
+}
+@media (max-width: 850px), (max-height: 630px) {
+  #chartShell {
+    top: 56px;
+  }
+  #chartShell #chartDesk {
+    padding: 14px;
+    gap: 8px;
+  }
+  #suiteMenu {
+    top: 52px;
+  }
+  #chartKey {
+    gap: 8px;
+    font-size: 10px;
+    left: 6px;
+    padding: 7px;
+  }
+  #chartDesk #chartFix,
+  .chartVessel,
+  #chartDesk a {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 750px) {
+  header .brand {
+    display: none;
+  }
+  header nav {
+    position: static;
+    transform: none;
+    gap: 2px;
+  }
+  header nav button {
+    padding: 0 6px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  header nav button svg {
+    display: none;
+  }
+  #chartShell {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #chartShell #chartDesk {
+    max-height: 43dvh;
+    padding: 10px 14px;
+    gap: 7px;
+  }
+  #chartDesk a,
+  .chartVessel,
+  .chartTitle h2,
+  #chartKey {
+    display: none;
+  }
+  #chartDesk .chartTitle:first-child {
+    position: absolute;
+    top: 13px;
+    right: 10px;
+  }
+  #returnSea {
+    background: #0b2835;
+  }
+  #chartRows {
+    min-height: 40px;
+    max-height: 76px;
+  }
+  #chartRows:empty {
+    display: none;
+  }
+  #chartDesk #planNote {
+    font-size: 12px;
+  }
+  #chartMapTools {
+    top: 12px;
+    left: 9px;
+    font-size: 12px;
+  }
+  #chartMapTools button {
+    padding: 0 7px;
+    height: 24px;
+  }
+  #chartDesk #chartFix {
+    border: 0;
+  }
+  #actions #routeStop {
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 480px) {
+  header {
+    padding-inline: 6px;
+  }
+  #actions button {
+    width: 29px;
+    height: 31px;
+  }
+  header nav button {
+    padding: 0 4px;
+  }
+  body:has(#routeStop:not([hidden])) #actions #togglePlay {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  header nav button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  #actions {
+    gap: 1px;
+  }
+}
+@media (max-height: 480px) and (min-width: 601px) {
+  #chartShell {
+    grid-template-columns: minmax(0, 1fr) 268px;
+    grid-template-rows: 1fr;
+  }
+  #chartShell #chartDesk {
+    max-height: 100%;
+  }
+  #chartDesk .chartTitle:first-child {
+    position: static;
+  }
+  #chartKey {
+    display: none;
+  }
+}
+
+#chartKey span:nth-child(5)::before {
+  background: #e49574;
+}
+#actions #routeStop {
+  height: 32px;
+  font-size: 13px;
+  padding-inline: 10px;
+}
+@media (max-width: 540px) {
+  #actions #routeStop {
+    width: auto;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  #chartMapTools button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 450px) {
+  header nav button {
+    padding-inline: 3px;
+  }
+}
+
+/* Formation chart shares the map viewport, not the single-hull commands. */
+#chartShell.chartTeam #chartDesk > :not(:first-child, #fleetDesk, a) {
+  display: none;
+}
+#chartShell.chartTeam #navMap {
+  cursor: grab;
+}
+#chartShell.chartTeam #navMap:active {
+  cursor: grabbing;
+}
+#fleetKey {
+  position: absolute;
+  left: 18px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px;
+  border: var(--border);
+  border-radius: 9px;
+  background: #071e2bee;
+  color: #c1d7e2;
+  font-size: 12px;
+  pointer-events: none;
+}
+#fleetKey span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#fleetKey span:before {
+  content: '';
+  width: 20px;
+  border-top: 2px dashed #87c1c5;
+}
+#fleetKey span:nth-child(2):before {
+  border-top: 3px solid var(--mint);
+}
+#fleetKey span:last-child:before {
+  width: 6px;
+  height: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffdf79;
+}
+#fleetDesk {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 0;
+  border-top: var(--border);
+  font-size: 13px;
+}
+.fleetSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fleetSummary strong {
+  font-size: 15px;
+}
+.fleetSummary span,
+#fleetDesk p {
+  color: var(--sub);
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.6;
+}
+#fleetState {
+  margin-left: auto;
+  font-weight: 500;
+  color: var(--mint);
+}
+#fleetState:before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  margin: 0 7px 2px 0;
+}
+#fleetDesk .adjusting {
+  color: #ffcb69;
+}
+#fleetModes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+#chartDesk #fleetModes button {
+  flex-direction: column;
+  padding: 12px 0;
+  color: #afc7d3;
+}
+#fleetModes svg {
+  height: 23px;
+  width: 36px;
+  fill: currentColor;
+  stroke: none;
+}
+#chartDesk #fleetModes button[aria-pressed='true'] {
+  background: #123c43;
+  color: var(--mint);
+  border-color: #64dbbd88;
+}
+.fleetCols,
+#chartDesk #fleetRows button {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  align-items: center;
+  gap: 3px;
+  text-align: right;
+  padding: 0 8px;
+}
+.fleetCols {
+  color: var(--sub);
+  font-size: 12px;
+  margin: 10px 0 -9px;
+}
+.fleetCols span:first-child,
+#fleetRows button span:first-child {
+  text-align: left;
+}
+#chartDesk #fleetRows button {
+  width: 100%;
+  border: 0;
+  border-top: var(--border);
+  border-radius: 0;
+  padding-block: 14px;
+}
+#chartDesk #fleetRows button[aria-pressed='true'] {
+  box-shadow: inset 2px 0 var(--boat);
+  background: #123345;
+}
+#fleetRows b {
+  color: var(--boat);
+  font-weight: 600;
+}
+#fleetRows small {
+  display: block;
+  color: var(--sub);
+  font-size: 11px;
+  margin-top: 3px;
+}
+#fleetRows button span:not(:first-child) {
+  font: 14px var(--mono);
+}
+#fleetReadout {
+  font: 13px var(--mono);
+  color: #c4dce3;
+  border-top: var(--border);
+  padding-top: 16px;
+}
+#chartShell.chartTeam #chartDesk a {
+  margin-top: auto;
+}
+@media (max-width: 750px), (max-height: 680px) {
+  #fleetDesk {
+    padding: 0;
+    border-top: 0;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .fleetSummary strong {
+    font-size: 13px;
+  }
+  #chartDesk #fleetModes button {
+    flex-direction: row;
+    padding: 9px 0;
+    gap: 5px;
+  }
+  #fleetModes svg {
+    width: 18px;
+    height: 15px;
+  }
+  .fleetCols {
+    margin: 1px 0 -3px;
+    font-size: 11px;
+  }
+  .fleetCols,
+  #chartDesk #fleetRows button {
+    grid-template-columns: 1.9fr 1fr 1fr;
+    padding-inline: 4px;
+  }
+  #chartDesk #fleetRows button {
+    padding-block: 8px;
+  }
+  #fleetRows small {
+    display: inline;
+    margin-left: 6px;
+  }
+  #fleetReadout {
+    font-size: 12px;
+    padding-top: 8px;
+  }
+  #fleetDesk p {
+    display: none;
+  }
+  #fleetKey {
+    left: 9px;
+    bottom: 10px;
+    font-size: 10px;
+    gap: 9px;
+    padding: 7px 9px;
+  }
+}
+@media (max-width: 385px) {
+  #chartShell.chartTeam #chartMapTools {
+    gap: 0;
+    padding: 2px;
+    top: 17px;
+  }
+  #chartShell.chartTeam #chartMapTools button {
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 470px) {
+  #fleetKey {
+    display: none;
+  }
+}
+
+.chartTrial #fleetDesk {
+  padding-block: 12px;
+  gap: 10px;
+  flex: 1;
+  min-height: 240px;
+}
+.chartTrial #fleetRows {
+  flex: 1;
+  min-height: 94px;
+  overflow-y: auto;
+  scrollbar-color: #316477 transparent;
+  scrollbar-width: thin;
+}
+.chartTrial #fleetKey span:last-child:before {
+  width: 8px;
+  height: 8px;
+  background: none;
+  border: 1.5px solid #ffc658;
+}
+#encounterGap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--sub);
+}
+#minSeparation {
+  font: 17px var(--mono);
+  color: var(--text);
+}
+.chartTrial .fleetCols,
+.chartTrial #chartDesk #fleetRows button {
+  grid-template-columns: 1.5fr 1fr 1fr;
+  padding-inline: 5px;
+}
+.chartTrial #chartDesk #fleetRows button {
+  padding-block: 8px;
+}
+.chartTrial #fleetRows small {
+  display: inline;
+  margin-left: 7px;
+}
+.chartTrial #fleetRows .arrived {
+  color: var(--mint);
+}
+.chartTrial #fleetReadout {
+  font-size: 12px;
+  padding-top: 9px;
+}
+.chartTrial .fleetSummary {
+  gap: 6px;
+}
+@media (max-width: 750px), (max-height: 680px) {
+  .chartTrial #fleetDesk {
+    gap: 6px;
+    padding-block: 0;
+    min-height: 0;
+  }
+  .chartTrial #fleetRows {
+    min-height: 64px;
+    max-height: 18dvh;
+    flex: auto;
+  }
+  .chartTrial #minSeparation {
+    font-size: 14px;
+  }
+  .chartTrial #chartMapTools button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 355px) {
+  #chartShell.chartTrial #chartMapTools button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+}
+
+/* The same chart is projected on vellum while the simulation stays visible. */
+body.reading-chart :is(header,#captainPrompt,#seaReadout,#keyHint,#qualityBox,#sensorHud) {display:none!important}
+#chartShell.treasure {
+  inset:0;
+  z-index:20;
+  display:grid;
+  place-items:center;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  background:radial-gradient(ellipse at 50% 40%, #051c2624 32%,#010e1d5e 78%,#010d19a8);
+  backdrop-filter:blur(5px) saturate(.89);
+}
+#chartShell.treasure[hidden] {display:none}
+#chartShell.treasure #chartSea {
+  width:min(97vw,153vh);
+  height:min(90vh,64vw);
+  position:static;
+}
+#chartShell.treasure :is(#navMap,#paperRelief) {
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:min(97vw,153vh);
+  height:min(90vh,64vw);
+}
+#chartShell.treasure #navMap {opacity:0;cursor:crosshair;z-index:1}
+#chartShell.treasure #navMap:active {cursor:grabbing}
+#chartShell.treasure #paperRelief {
+  pointer-events:none;
+  filter:drop-shadow(2px 6px 4px #23140585) drop-shadow(4px 28px 22px #100f0dc2);
+}
+#chartShell.treasure :is(#chartKey,#fleetKey) {display:none!important}
+#chartShell.treasure:not(.folio-desk) #chartDesk {display:none!important}
+#chartShell.treasure #chartDesk {
+  z-index:4;position:absolute;inset:68px 18px 78px auto;
+  width:min(350px,calc(100vw - 36px));height:auto;
+  border:1px solid #e8d5aa70;border-radius:14px;box-shadow:0 14px 60px #12090477;
+  color:#edf3ed;background:#0c2732fa;overflow:auto;
+}
+#chartShell.treasure :is(#chartMapTools,#paperGuide,#stowChart) {
+  position:absolute;z-index:3;
+  display:flex;align-items:center;gap:3px;
+  color:#fcf1d6;
+  background:linear-gradient(140deg,#19242aee,#101f24ed);
+  border:1px solid #fbe3a64f;
+  box-shadow:0 3px 12px #07131f3d,inset 0 0 0 2px #111d2066;
+  border-radius:9px;
+  padding:4px;white-space:nowrap;letter-spacing:.015em;
+}
+#chartShell.treasure #chartMapTools {left:20px;right:auto;top:15px;bottom:auto}
+#chartShell.treasure #stowChart {
+  top:15px;right:20px;left:auto;bottom:auto;
+  gap:10px;font-size:14px;height:43px;padding:0 15px;
+}
+#chartShell.treasure #stowChart span {font:21px/1 Georgia,serif}
+#chartShell.treasure #paperGuide {
+  left:50%;transform:translateX(-50%);bottom:15px;
+  max-width:calc(100vw - 28px);padding-left:15px;
+  font-size:13px;
+}
+#chartShell.treasure #paperHint {white-space:normal;line-height:1.45;margin-right:12px}
+#chartShell.treasure :is(#paperGuide,#chartMapTools) button {
+  border:0;box-shadow:none;padding:0 12px;
+  font-size:13px;font-weight:500;min-height:33px;
+  border-radius:6px;background:transparent;color:inherit;
+}
+#chartShell.treasure #chartMapTools :is(#closer,#farther) {width:33px;padding:0;font-size:18px}
+#chartShell.treasure :is(#paperGuide button,#chartMapTools #locate) {
+  background:linear-gradient(#f3ddae,#e2be85);
+  color:#372714;font-weight:650;
+}
+#chartShell.treasure #paperGuide kbd {
+  border:1px solid #61412177;border-radius:4px;padding:1px 4px;font:600 12px Georgia,serif;margin-left:5px;
+}
+#chartShell.treasure :is(#paperGuide,#chartMapTools) button:hover {background:#f4e5c2;color:#231805}
+#chartShell.treasure #stowChart:hover {border-color:#f3ddae}
+#chartShell.treasure :is(#chartMapTools,#paperGuide) button[hidden] {display:none!important}
+#chartShell.treasure #paperGuide button:disabled {opacity:.5}
+@media (max-aspect-ratio: 7/6){
+  #chartShell.treasure :is(#chartSea,#navMap,#paperRelief){width:100vw;height:min(83vh,135vw)}
+}
+@media (max-width:650px),(max-height:520px){
+  #chartShell.treasure #chartMapTools {top:8px;left:8px;gap:1px;padding:3px}
+  #chartShell.treasure #chartMapTools button {padding:0 7px;font-size:12px;min-height:29px}
+  #chartShell.treasure #chartMapTools :is(#closer,#farther) {width:24px}
+  #chartShell.treasure #stowChart {top:8px;right:8px;height:39px;padding:0 9px;font-size:12px;gap:4px}
+  #chartShell.treasure #paperGuide {bottom:8px;min-width:min(340px,95vw);justify-content:space-between;font-size:12px}
+  #chartShell.treasure #paperGuide button {font-size:12px;padding:0 8px;flex-shrink:0}
+  #chartShell.treasure #chartDesk {inset:52px 12px 60px auto}
+  #chartShell.treasure #fitFleet {display:none}
+}
+@media(max-width:369px){
+  #chartShell.treasure #stowChart span{display:none}
+  #chartShell.treasure #chartMapTools button{padding:0 5px}
+}

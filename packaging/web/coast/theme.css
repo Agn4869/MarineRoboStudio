@@ -1,0 +1,235 @@
+/* Theme layer: one font stack, one radius/border scale, consistent states.
+   Pure overrides (prefixed with `body` for specificity); no markup or logic. */
+:root {
+  --font: 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', 'SF Mono', Consolas, 'Microsoft YaHei UI', monospace;
+  --panel: #071d2bed;
+  --line: 1px solid #cdeeff2b;
+  --border: 1px solid #cdeeff2b;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --mint-soft: #65f9da1c;
+  --ring: 0 0 0 3px #68efcf33;
+}
+
+/* ---- one font everywhere ---- */
+body,
+body :is(button, input, select, textarea, h1, h2) {
+  font-family: var(--font);
+}
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-size: 14px;
+}
+body .brand,
+body .teamTag,
+body #hud select,
+body #chartDesk,
+body #dockMap,
+body #vesselDock,
+body #dockMission {
+  font-family: var(--font);
+}
+/* Numbers keep the mono face but always align in columns. */
+body :is(.val, #simClock, .reading span, #telemetry b, .usbl-grid b, .teamRoster, #fleetRows, #fleetReadout, #chartFix, #chartSpeed, #teamState) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- header ---- */
+body header {
+  background: linear-gradient(180deg, #081f2ffa, #0a2433f2);
+  border-bottom: var(--line);
+  box-shadow: 0 1px 0 #68efcf12, 0 10px 28px #02101a4d;
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+body .brand {
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+body header nav button {
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  transition: color 0.16s, background 0.16s;
+}
+body header nav button:hover:not(.active) {
+  color: #e6f6fa;
+  background: #a5eff812;
+}
+body header nav button:is(.active, [aria-expanded='true']) {
+  font-weight: 600;
+}
+body #actions button {
+  border-radius: var(--r-sm);
+}
+body #openPanel {
+  border: var(--line);
+  background: #c5ebff10;
+}
+body #openPanel:hover {
+  background: #c5ebff1c;
+}
+
+/* ---- shared glass panels: same radius, border, blur ---- */
+body :is(#hud, .s-card, #telemetry, .floatbar, #views, #teamCard, #dockMap, #vesselDock, #dockMission, #loadingBadge, #preparing, #restore) {
+  border: var(--line);
+  box-shadow: 0 8px 28px #02101a47, 0 0 0 1px #02121c66;
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+body :is(#hud, .s-card, #telemetry, #views, #dockMap) {
+  border-radius: var(--r-lg);
+}
+body :is(.floatbar, #teamCard, #vesselDock, #dockMission, #restore) {
+  border-radius: var(--r-md);
+}
+body .floatbar button,
+body :is(#vesselDock, #dockMission) button {
+  border-radius: var(--r-sm);
+  font-weight: 500;
+}
+body .floatbar button:hover,
+body :is(#vesselDock, #dockMission) button:hover {
+  background: #a5eff81f;
+}
+body :is(#vesselDock, #dockMission) button {
+  font-size: 13px;
+}
+body #dockMission button {
+  font-size: 12px;
+}
+body #dockMap header b {
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+
+/* ---- settings drawer ---- */
+body #hud h1 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.4px;
+}
+body #hud h2 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #dff3f6;
+}
+body #hud h2::before {
+  content: '';
+  width: 3px;
+  height: 12px;
+  margin-right: 3px;
+  border-radius: 2px;
+  background: var(--mint);
+  flex: none;
+}
+body .settingsTabs {
+  border: var(--line);
+  border-radius: var(--r-md);
+}
+body .settingsTabs button {
+  border-radius: var(--r-sm);
+  font-weight: 500;
+}
+body .vessel-tabs button {
+  border-radius: var(--r-md);
+  transition: background 0.16s, border-color 0.16s;
+}
+body .vessel-tabs button:hover:not(.active) {
+  background: #a5eff814;
+}
+body .vessel-tabs button.active {
+  background: var(--mint-soft);
+}
+body #formationMode button {
+  border-radius: var(--r-md);
+}
+body .row {
+  color: #d2e4ea;
+}
+body .row label {
+  color: #d2e4ea;
+}
+body .val {
+  color: var(--mint);
+  font-weight: 500;
+}
+
+/* ---- controls: sliders, switches, selects ---- */
+body input[type='range'] {
+  height: 4px;
+}
+body input[type='range']::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #0b3a3a;
+  box-shadow: 0 1px 5px #03282e99;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+body input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+body input[type='range']:focus-visible {
+  outline: none;
+}
+body input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--ring);
+}
+body #hud select {
+  border-radius: var(--r-sm);
+  background: #0f2e3f;
+}
+body :is(button, input, select):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* ---- boat tags and readouts ---- */
+body .teamTag {
+  font-weight: 600;
+  border-radius: var(--r-sm);
+  text-shadow: 0 1px 2px #001a24;
+}
+body #vesselReadout .reading > b {
+  font-weight: 600;
+  color: #dcecf1;
+}
+body .s-card h1 {
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+/* ---- chart desk (uses the same tokens) ---- */
+body #chartShell #chartDesk {
+  background: linear-gradient(180deg, #0a2230, #081c29);
+}
+body #chartDesk .chartTitle h2 {
+  font-weight: 650;
+  letter-spacing: 0.4px;
+}
+body #chartMapTools,
+body #chartKey,
+body #fleetKey {
+  border-radius: var(--r-md);
+  backdrop-filter: blur(14px);
+}
+body #chartDesk button:not(#chartRows button, #fleetRows button) {
+  border-radius: var(--r-sm);
+}
+
+/* ---- scrollbars ---- */
+body * {
+  scrollbar-width: thin;
+  scrollbar-color: #2b5565 transparent;
+}
+body ::selection {
+  background: #68efcf40;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body * {
+    transition: none !important;
+  }
+}

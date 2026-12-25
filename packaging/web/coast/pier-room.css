@@ -1,0 +1,53 @@
+/* The desk uses the same live vessel strip, cameras and instruments as
+   the primary viewer. Suppress only the map and floating world labels. */
+body.room-view :is(#dockMap,#dockMission,#teamOverlay,#hazardNotice),
+body.room-view:is(.instruments,.exploring,:has(#hud:not([hidden]))) #roomBar,
+body:is(.chart-open,.clean) #pierRoom, #pierRoom[hidden], #pierRoom [hidden] {display:none!important}
+/* CAM-01 is drawn in the WebGL canvas behind the transparent panel. */
+body #sensorHud .s-card.fpv {backdrop-filter:none;-webkit-backdrop-filter:none}
+body.room-view canvas.room-target {cursor:pointer}
+#pierRoom {
+  position:fixed;inset:0;z-index:4;pointer-events:none;
+  font:600 13px/1.3 "Microsoft YaHei",sans-serif;
+}
+#pierRoom button {
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;height:43px;padding:0 14px;
+  border:1px solid #96c8d24d;border-radius:10px;box-shadow:0 5px 20px #020c1573,inset 0 1px #fff1;
+  background:#081e29ee;color:#eaf4f7;pointer-events:auto;cursor:pointer;
+  white-space:nowrap;backdrop-filter:blur(12px);
+}
+#pierRoom svg {width:17px;height:17px;stroke-width:1.8;fill:none;stroke:currentColor}
+#pierRoom kbd {
+  border:1px solid #accdd652;border-radius:4px;padding:2px 5px;
+  font:600 12px/1.16 Consolas,monospace;background:#ffffff0a;
+}
+#roomBar {
+  position:absolute;display:flex;justify-content:space-between;
+  top:calc(var(--bar) + 16px);left:var(--edge);right:var(--edge);
+}
+#pierRoom #roomExpand {background:#74efd1;color:#082328;border-color:#aff9ed}
+#pierRoom #roomExpand kbd {border-color:#08484563}
+#pierRoom button:hover {background:#164659}
+#pierRoom #roomExpand:hover {background:#a2ffdf}
+#pierRoom #roomRestore {position:absolute;left:var(--edge);top:calc(var(--bar) + 16px)}
+body:has(#routeStop:not([hidden])) #pierRoom #roomRestore {top:calc(var(--bar) + 70px)}
+body.teamMode:not(.instruments) #pierRoom #roomRestore {top:calc(var(--bar) + 117px)}
+body.trialMode:not(.instruments) #pierRoom #roomRestore {top:calc(var(--bar) + 71px)}
+body:is(.instruments,.exploring,:has(#hud:not([hidden]))) #pierRoom #roomRestore{display:none}
+@media (max-width:650px),(max-height:480px){
+  #pierRoom button{font-size:12px;height:38px;gap:6px;padding:0 10px}
+  #pierRoom kbd {display:none}
+  #roomBar {top:calc(var(--bar) + 8px)}
+}
+@media(min-width:1100px) and (max-width:1210px){
+  body.room-view #vesselDock button{padding-inline:8px}
+}
+@media(min-width:751px) and (max-width:1099px) and (max-height:680px){
+  body.room-view #cameraBar,body.room-view #views {left:auto;right:calc(var(--edge) + 132px);transform:none}
+  body.room-view #vesselDock {left:calc(var(--edge) + 218px);bottom:20px;max-width:calc(100vw - 610px)}
+  body.room-view #vesselDock button {padding-inline:8px}
+}
+@media (max-width:750px) and (max-height:570px){
+  body.room-view #vesselDock {bottom:77px;left:calc(var(--edge) + 168px);max-width:calc(100vw - 192px)}
+  body.room-view #vesselDock button {height:30px;padding-inline:7px;font-size:12px}
+}

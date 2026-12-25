@@ -1,0 +1,24 @@
+body.trip-mode :is(#deckUI,#dockMap,#vesselDock,#sceneTasks,#dockMission,#hazardNotice,#views,#keyHint,#sensorHud,#telemetry),
+body:is(.clean,.chart-open) #pierTrip,#pierTrip[hidden]{display:none!important}
+#pierTrip{position:fixed;inset:0;pointer-events:none;z-index:4;color:#f1f9fa;font-size:13px}
+#pierTrip :is(.trip-data,.trip-bar){
+  display:flex;align-items:center;position:absolute;gap:6px;
+  background:linear-gradient(120deg,#082431f0,#061c29dc);
+  border:1px solid #acd6dc40;border-radius:14px;box-shadow:0 6px 24px #00172630;
+  backdrop-filter:blur(12px);padding:6px;
+}
+#pierTrip .trip-data{top:calc(var(--top-h,64px) + 16px);left:18px;padding:12px 17px;gap:13px}
+#pierTrip .trip-data b{color:#82f1da;font-size:14px;white-space:nowrap}
+#pierTrip .trip-data span{font-variant-numeric:tabular-nums;white-space:pre-wrap;color:#d5eaf1;border-left:1px solid #91b3bf52;padding-left:13px}
+#pierTrip .trip-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:50%;transform:translateX(-50%);width:max-content;max-width:95%;justify-content:center;flex-wrap:wrap;pointer-events:auto}
+#pierTrip button{display:flex;align-items:center;gap:5px;border:0;min-height:36px;padding:5px 9px;border-radius:8px;color:inherit;background:transparent;cursor:pointer;touch-action:none;font:inherit;user-select:none}
+#pierTrip button:is(:hover,:focus-visible,.held){background:#347b8080;color:#8fffe4}
+#pierTrip kbd{display:inline-block;min-width:19px;padding:2px;border:1px solid #96c4d04a;border-radius:5px;font:600 12px/1.1 ui-monospace,monospace;color:#a3e8e5;background:#8bb3c618}
+@media(max-width:760px){
+  #pierTrip .trip-data{left:10px;top:100px;max-width:calc(100% - 20px);padding:8px 10px;gap:8px}
+  #pierTrip .trip-bar{gap:2px;bottom:9px}
+  #pierTrip{font-size:12px}
+  #pierTrip button{padding:4px 7px}
+}
+@media(max-height:500px){#pierTrip .trip-data{top:62px}}
+@media(pointer:coarse){#pierTrip kbd{display:none}#pierTrip button{background:#6896ad22;min-height:38px}}

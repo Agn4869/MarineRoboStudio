@@ -14,7 +14,8 @@ from vehicle_assets import extend
 out = root / "dist/cloud"
 shutil.copytree(gaz / "web", out, dirs_exist_ok=True)
 shutil.copytree(root / "dist/MarineSIM/scene", out / "scene", dirs_exist_ok=True)
-shutil.copytree(root / "packaging/web", out / "scene", dirs_exist_ok=True)
+for name in ('index.html','viewer.js','wave_dynamics.js','three.min.js','THREE-LICENSE.txt'):
+    shutil.copy2(root / "packaging/web" / name, out / "scene" / name)
 shutil.copy2(here / "lite.js", out)
 shutil.copy2(here / "lab.js", out)
 shutil.copytree(here / "admin", out / "admin", dirs_exist_ok=True)
@@ -44,3 +45,6 @@ patch("index.html", [('src="mqtt.min.js"', 'src="lab.js"></script><script src="l
 patch("editor.js", [("Gazebo", "本机"), ("下次启动", "本浏览器下次启动")])
 patch("scene/viewer.js", [('location.protocol==="http:"', 'location.protocol!=="file:"')])
 
+
+from coastal_site import build_coastal_site
+build_coastal_site(out)

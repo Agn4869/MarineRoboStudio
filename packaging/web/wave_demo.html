@@ -1,0 +1,3439 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>MarineRoboStudio · 近海试验区</title>
+    <link rel="stylesheet" href="coast/hud.css" />
+    <link rel="stylesheet" href="coast/dock.css" />
+    <link rel="stylesheet" href="coast/voyage.css" />
+    <link rel="stylesheet" href="coast/theme.css" />
+    <link rel="stylesheet" href="coast/scene-actions.css" />
+    <link rel="stylesheet" href="coast/pier-crane.css" />
+    <link rel="stylesheet" href="coast/pier-room.css" />
+    <link rel="stylesheet" href="coast/pier-fishing.css" />
+    <link rel="stylesheet" href="coast/expedition.css" />
+    <link rel="stylesheet" href="coast/fish-deck.css" />
+  </head>
+  <body>
+    <div id="preparing" role="status">
+      <svg><use href="#waves" /></svg><span>正在载入海洋场景…</span>
+    </div>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+      <symbol id="waves" viewBox="0 0 24 24">
+        <path d="M2 8q2 2 5 0t5 0 5 0 5 0M2 13q2 2 5 0t5 0 5 0 5 0M2 18q2 2 5 0t5 0 5 0 5 0" />
+      </symbol>
+      <symbol id="pipe" viewBox="0 0 24 24">
+        <path d="M2 9h6m8 0h6M2 15h6m8 0h6M8 6h3v12H8zm5 0h3v12h-3zM3 20h18" />
+      </symbol>
+      <symbol id="sliders" viewBox="0 0 24 24">
+        <path d="M3 7h4m4 0h10M3 17h10m4 0h4" />
+        <circle cx="9" cy="7" r="2.3" />
+        <circle cx="15" cy="17" r="2.3" />
+      </symbol>
+      <symbol id="radar" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <path d="M12 12l8-8" />
+      </symbol>
+      <symbol id="focus" viewBox="0 0 24 24">
+        <path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.5" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8z" fill="currentColor" /></symbol>
+      <symbol id="cam" viewBox="0 0 24 24">
+        <rect x="2" y="6" width="13" height="12" rx="2" />
+        <path d="M15 10l7-4v12l-7-4" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 32" fill="none">
+          <path d="M3 21 14 4l5 8 4-6 10 15-10-8-5 7-4-7Z" fill="currentColor" />
+          <path d="M2 25q8-5 16-1t16-1q-6 9-16 5T2 25" fill="currentColor" /></svg
+        >MarineRobo<span>Studio</span>
+      </div>
+      <nav>
+        <button id="harbor">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 5v14M5 9h14M9 4a3 3 0 1 0 6 0 3 3 0 1 0-6 0M2 13c2 10 18 10 20 0M1 16l1-3 3 1m14 0 3-1 1 3"
+            /></svg
+          >海上场站
+        </button>
+        <button id="surface" class="active">
+          <svg><use href="#waves" /></svg>海面巡航</button
+        ><button id="subsea">
+          <svg><use href="#pipe" /></svg>海底巡检
+        </button>
+        <button id="teamNav" aria-label="多艇协同">
+          <svg viewBox="0 0 24 24">
+            <path d="m12 2 4 10-4-2-4 2zM5 12l3.5 9L5 19l-3.5 2zM19 12l3.5 9-3.5-2-3.5 2z" />
+          </svg>
+          <span>多艇协同</span>
+        </button>
+      </nav>
+
+      <div id="actions">
+        <button id="togglePlay" title="暂停或继续（空格）" aria-label="暂停">
+          <svg><use href="#pause" /></svg><span id="simClock">00:00:00</span>
+        </button>
+        <button id="openPanel" aria-expanded="false" aria-controls="hud" title="仿真设置" aria-label="设置">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M9.4 4.3 10 2h4l.6 2.3 2.2 1.3 2.3-.6 2 3.5-1.7 1.8v3.4l1.7 1.8-2 3.5-2.3-.6-2.2 1.3L14 22h-4l-.6-2.3-2.2-1.3-2.3.6-2-3.5 1.7-1.8v-3.4L2.9 8.5l2-3.5 2.3.6Z"
+            />
+            <circle cx="12" cy="12" r="3.5" /></svg
+          ><span>设置</span>
+        </button>
+      </div>
+    </header>
+    <button id="restore" title="恢复界面（H）">
+      <svg><use href="#focus" /></svg>显示界面
+    </button>
+    <div id="loadingBadge" role="status">正在载入模型…</div>
+    <aside id="hud" aria-label="仿真设置" hidden>
+      <h1>
+        仿真设置<button id="fold" aria-label="关闭设置">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18" /></svg>
+        </button>
+      </h1>
+      <div class="settingsTabs">
+        <button data-panel="driveSettings" class="active">航行</button>
+        <button data-panel="seaSettings">海况</button>
+        <button data-panel="displaySettings">显示</button>
+      </div>
+      <div id="driveSettings" class="settingsBody">
+        <section id="teamSettings" hidden>
+          <div id="teamPicker" role="group" aria-label="协同场景">
+            <button id="escortChoice">母船编队</button>
+            <button id="trialChoice">20 艇避碰</button>
+          </div>
+          <section id="trialSettings" hidden>
+            <h2>Otter · 100 m × 100 m <button id="trialReset">重新出航</button></h2>
+            <div class="trialData">
+              <span>已到达<b id="trialCount"></b></span>
+              <span>避让中<b id="trialAvoid"></b></span>
+              <span>最近中心距<b id="trialMin"></b></span>
+            </div>
+            <div class="helpKeys">20 艘艇各驶向对侧目标。根据预计会遇距离向右避让，近距离时减速。打开航海图可选艇查看航迹。</div>
+          </section>
+          <h2>编队任务<button id="teamReset">重新出航</button></h2>
+          <div class="row">
+            <label for="leaderType">母船动力</label>
+            <select id="leaderType"><option value="launch">双泵喷</option><option value="tender">舷外机 · 5.0 m</option></select>
+          </div>
+          <div id="formationMode">
+            <button data-mode="wedge" aria-pressed="true">
+              <svg viewBox="0 0 42 27"><path d="M21 2l4 10-4-2-4 2ZM9 14l4 10-4-2-4 2zm24 0 4 10-4-2-4 2Z" /></svg
+              >两翼伴航
+            </button>
+            <button data-mode="beam" aria-pressed="false">
+              <svg viewBox="0 0 42 27"><path d="M21 8l4 10-4-2-4 2ZM7 8l4 10-4-2-4 2zm28 0 4 10-4-2-4 2Z" /></svg
+              >并列扫测
+            </button>
+            <button data-mode="column" aria-pressed="false">
+              <svg viewBox="0 0 42 27"><path d="M21 1l3 7-3-1-3 1ZM21 10l3 7-3-1-3 1ZM21 19l3 7-3-1-3 1Z" /></svg
+              >纵列跟随
+            </button>
+          </div>
+          <div class="row">
+            <label for="leadLength">母船长度 (m)</label
+            ><input id="leadLength" type="range" min="4" max="10.8" step=".1" value="5" /><span
+              id="leadLengthV"
+              class="val"
+              >5.0</span
+            >
+          </div>
+          <div class="row">
+            <label for="teamSpeed">母船航速 (m/s)</label
+            ><input id="teamSpeed" type="range" min="1.6" max="3" step=".1" value="2.4" /><span
+              id="teamSpeedV"
+              class="val"
+              >2.4</span
+            >
+          </div>
+          <div class="row">
+            <label id="teamSpacingLabel" for="teamSpacing">横向间距 (m)</label
+            ><input id="teamSpacing" type="range" min="3.8" max="6" step=".1" value="4.8" /><span
+              id="teamSpacingV"
+              class="val"
+              >4.8</span
+            >
+          </div>
+          <div class="teamRoster">
+            <div><span>艇号</span><span>任务</span><span>航速</span><span>位置偏差</span></div>
+            <div id="teamRow0"><b>母船</b><span>领航</span><span></span><span></span></div>
+            <div id="teamRow1"><b>175-A</b><span>左翼伴航</span><span></span><span></span></div>
+            <div id="teamRow2"><b>175-B</b><span>右翼伴航</span><span></span><span></span></div>
+          </div>
+          <div class="switches">
+            <label><input type="checkbox" id="teamLabels" checked />艇号标识</label
+            ><label><input type="checkbox" id="teamFollow" checked />跟随视角</label>
+          </div>
+          <div class="helpKeys">沿北侧环线巡航，打开航海图可查看三艇的计划航线和实际航迹。</div>
+        </section>
+        <h2>选择载具</h2>
+        <div class="vessel-tabs">
+          <button data-vessel="usv175" class="active">无人艇<span>175USV</span></button>
+          <button data-vessel="catamaran">双体艇<span>Otter</span></button>
+          <button data-vessel="tender">舷外艇<span>5.0 M</span></button>
+          <button data-vessel="ship">母船<span>9.0 M</span></button>
+          <button data-vessel="launch">高速艇<span>10.8 M</span></button
+          ><button data-vessel="sailboat">帆船<span>5.0 M</span></button>
+          <button data-vessel="x500">四旋翼<span>X500</span></button>
+          <button data-vessel="uvdms" hidden>水下双臂<span>UVDMS</span></button>
+          <button data-vessel="newton" hidden>机械爪<span>Newton</span></button>
+          <button data-vessel="submarine" hidden>ARMs AUV<span>2.8 M</span></button>
+          <button data-vessel="bluerov2" hidden>水下机器人<span>BlueROV2</span></button>
+        </div>
+        <button id="openTrial" hidden>进入 20 艇避碰试验 <span>↗</span></button>
+        <div id="berthTools" hidden>
+          <select id="berthSelect" aria-label="选择测试泊位及净尺寸"></select>
+          <button id="bowDir" title="切换船艏朝向，回到所选起点">← 艏朝海</button>
+          <button id="practiceIn" title="放到泊位外侧，推力和舵角归零">入泊起点</button
+          ><button id="practiceOut">泊内起点</button>
+          <div id="berthHint" title="按船长、船宽和航向估算，含船尾推进器外伸。侧余量取两侧较小值，未计模型显示缩放。">
+            选择泊位后，手动控制推力和舵角
+          </div>
+        </div>
+
+        <section class="switches">
+          <label><input id="autoPilot" type="checkbox" checked />自主导航</label>
+          <label><input id="followCam" type="checkbox" checked />跟随视角</label>
+        </section>
+        <section>
+          <h2>航行参数<button id="btnReset">重置位姿</button></h2>
+          <div class="row" id="terrainRow" title="实际离底为载具中心到正下方海床的垂直距离" hidden>
+            <label for="terrainFollow"><input type="checkbox" id="terrainFollow" checked /> 定高跟随</label>
+            <span id="altText">实际离底 <b id="altitude">—</b> m</span>
+          </div>
+          <div class="row" id="clearanceRow" hidden>
+            <label for="clearance">目标离底 (m)</label>
+            <input type="range" id="clearance" min="1.6" max="3.5" step="0.1" value="2" />
+            <span class="val" id="clearanceV">2.0 m</span>
+          </div>
+          <div class="row" id="depthRow" style="display: none">
+            <label for="depth">目标潜深 (m)</label
+            ><input id="depth" type="range" min="0" max="12.0" step="0.1" value="2.2" /><span
+              class="val"
+              id="depthV"
+              >2.2 m</span
+            >
+          </div>
+          <div id="manipulator" hidden></div>
+          <div id="clawPanel" hidden>
+          <div class="row"><label for="claw">夹爪开度</label>
+            <input type="range" id="claw" min="0" max="100" step="1" value="65" />
+            <span class="val" id="clawV"></span></div>
+          </div>
+          <div id="flightPanel" hidden>
+          <div class="row"><label for="flightAltitude">目标高度 (m)</label>
+            <input type="range" id="flightAltitude" min="3" max="65" step="0.5" value="9" />
+            <span class="val" id="flightAltitudeV"></span></div>
+          <small>自动绕灯塔岛巡航，关闭自主导航后可手动调速和转向。</small>
+          </div>
+          <div id="surveyPanel" hidden>
+          <div class="row"><label for="surveyMode">航向控制</label>
+            <select id="surveyMode"><option value="route">沿管巡检</option><option value="heading">保持航向</option></select></div>
+          <div class="row"><label for="surveyHeading">目标航向 (°)</label>
+            <input type="range" id="surveyHeading" min="0" max="359" step="1" value="55" />
+            <span class="val" id="surveyHeadingV"></span></div>
+          <div class="row"><label for="surveySpeed">对水航速 (m/s)</label>
+            <input type="range" id="surveySpeed" min="0" max="2" step="0.1" value="1.2" />
+            <span class="val" id="surveySpeedV"></span></div>
+          <div class="row"><label for="shaftRPM">桨速 (rpm)</label>
+            <input type="range" id="shaftRPM" min="-1200" max="1200" step="10" value="700" />
+            <span class="val" id="shaftRPMV"></span></div>
+          <div id="surveyTelemetry">
+            <b id="shaftReadout"></b><span id="finReadout"></span>
+            <span id="speedReadout"></span><span id="surveyState"></span>
+          </div>
+          </div>
+          <div class="row" id="windSpeedRow" style="display: none">
+            <label for="windSpeed">风速 (m/s)</label
+            ><input id="windSpeed" type="range" min="0" max="16.0" step="0.5" value="8.0" /><span
+              class="val"
+              id="windSpeedV"
+              >8.0</span
+            >
+          </div>
+          <div class="row" id="windDirRow" style="display: none">
+            <label for="windDir">风向 (°)</label
+            ><input id="windDir" type="range" min="-180" max="180" step="5" value="75" /><span
+              class="val"
+              id="windDirV"
+              >75°</span
+            >
+          </div>
+          <div id="motorHeading" hidden>
+            <h2>3 × 40 马力<span class="jetLinks"><button id="seeMotor">舷外机特写</button><button id="tiltMotor">抬机看桨</button></span></h2>
+          </div>
+          <div id="jetsHeading" hidden>
+            <h2>双泵喷<span class="jetLinks"><a href="coast/jet.html" target="_blank" rel="noopener">查看结构 ↗</a><button id="seeJets">泵喷特写</button></span></h2>
+          </div>
+          <div class="row">
+            <label for="thrust">推进推力 (N)</label
+            ><input id="thrust" type="range" min="-20" max="45" step="1" value="16" /><span class="val" id="thrustV"
+              >16</span
+            >
+          </div>
+          <div class="row">
+            <label for="rudder">舵角 (°)</label
+            ><input id="rudder" type="range" min="-30" max="30" step="1" value="6" /><span class="val" id="rudderV"
+              >6°</span
+            >
+          </div>
+          <div id="motorStatus" class="helpKeys" hidden></div>
+          <div id="jetControls" hidden>
+            <div class="row">
+              <label for="reverseBucket">翻斗下压</label>
+              <input type="range" id="reverseBucket" min="0" max="100" step="1" value="0" />
+              <span class="val" id="reverseBucketV">0%</span>
+            </div>
+            <div id="jetPresets" role="group" aria-label="翻斗位置">
+              <button data-gate="0">前进</button><button data-gate="50">中位</button><button data-gate="100">倒车</button>
+            </div>
+            <div class="helpKeys" id="jetStatus"></div>
+          </div>
+          <div class="row">
+            <label for="vscale">模型缩放</label
+            ><input id="vscale" type="range" min="0.5" max="3.0" step="0.1" value="1.0" /><span
+              class="val"
+              id="vscaleV"
+              >1.0x</span
+            >
+          </div>
+        </section>
+        <div id="autoStatus">正在初始化</div>
+      </div>
+      <div id="seaSettings" class="settingsBody" hidden>
+        <section>
+          <h2>
+            海况<button id="btnCalm">静水</button
+            ><button id="btnRough" title="切换到大风浪并继续仿真">大风浪</button>
+          </h2>
+          <div id="currentPanel" hidden>
+          <div class="row"><label for="currentSpeed">海流 (m/s)</label>
+            <input type="range" id="currentSpeed" min="0" max="0.8" step="0.05" value="0" />
+            <span class="val" id="currentSpeedV"></span></div>
+          <div class="row"><label for="currentBearing">流向 (°)</label>
+            <input type="range" id="currentBearing" min="0" max="359" step="1" value="90" />
+            <span class="val" id="currentBearingV"></span></div>
+          </div>
+          <div class="switches" id="forecastRow" hidden>
+            <label title="晴、阴、小雨和海雾自动过渡，有效波高 0.10–0.40 m。手动调整会暂停自动变化。"><input type="checkbox" id="rollingWeather" checked />随机天气与小浪</label>
+          </div>
+          <div id="weatherRow" class="row">
+            <select id="weather" aria-label="天气" title="选择天气，不改变波高与周期">
+              <option value="clear">晴天</option>
+              <option value="sunset">夕照</option>
+              <option value="overcast">阴天</option>
+              <option value="drizzle">小雨</option>
+              <option value="rain">大雨</option>
+              <option value="fog">海雾</option>
+            </select>
+            <label for="visibility">能见度</label
+            ><input id="visibility" type="range" min="20" max="1000" step="5" value="400" />
+            <span class="val" id="visibilityV">400 m</span>
+          </div>
+          <div class="row">
+            <label for="hs">有效波高 (m)</label
+            ><input id="hs" type="range" min="0" max="2.0" step="0.05" value="0.55" /><span class="val" id="hsV"
+              >0.55</span
+            >
+          </div>
+          <div class="row">
+            <label for="tp">谱峰周期 (s)</label
+            ><input id="tp" type="range" min="2.0" max="10.0" step="0.1" value="4.5" /><span class="val" id="tpV"
+              >4.5</span
+            >
+          </div>
+          <div class="row">
+            <label for="dir">主波向 (°)</label
+            ><input id="dir" type="range" min="-180" max="180" step="5" value="30" /><span class="val" id="dirV"
+              >30°</span
+            >
+          </div>
+          <div class="row">
+            <label for="clarity">海水通透度</label
+            ><input id="clarity" type="range" min="0" max="95" step="1" value="68" /><span class="val" id="clarityV"
+              >68%</span
+            >
+          </div>
+        </section>
+      </div>
+      <div id="displaySettings" class="settingsBody" hidden>
+        <h2 id="qualityBox">渲染设备<small><b id="fps">—</b> FPS</small></h2>
+        <div class="gpuReadout">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+            <path d="M8 9a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zM9 2v2m6-2v2M9 20v2m6-2v2M2 9h2m-2 6h2m16-6h2m-2 6h2" />
+          </svg>
+          <div><b id="gpuModel">检测中</b><small id="renderSize"></small></div>
+        </div>
+        <div class="displayRow">
+          <label for="quality">渲染画质</label>
+          <select id="quality" aria-label="渲染画质">
+            <option value="fast">性能</option>
+            <option value="balanced" selected>均衡</option>
+            <option value="fine">高清</option>
+            <option value="ultra">极致</option>
+          </select>
+        </div>
+        <div class="displayRow">
+          <label for="frameLimit">帧率限制</label>
+          <select id="frameLimit">
+            <option value="30">30 FPS</option>
+            <option value="60">60 FPS</option>
+            <option value="120">120 FPS</option>
+            <option value="0" selected>不限帧</option>
+          </select>
+        </div>
+        <label class="displayRow" for="dynamicResolution">
+          <span>动态分辨率<small>根据帧率自动调整三维画面清晰度</small></span>
+          <input type="checkbox" id="dynamicResolution" checked />
+        </label>
+
+        <h2>传感与辅助</h2>
+        <section class="switches">
+          <label><input id="showSensors" type="checkbox" checked />传感器显示</label>
+          <label><input id="showProbes" type="checkbox" />波浪探针</label>
+          <label><input id="scan3d" type="checkbox" />三维点云</label>
+          <label><input id="track" type="checkbox" />航迹线</label>
+          <label id="fishRow" hidden><input id="showFish" type="checkbox" checked />近海鱼群</label>
+          <label><input id="showWildlife" type="checkbox" checked />深海生物</label>
+        </section>
+
+        <div class="helpKeys">拖动旋转视角 · 滚轮缩放<br />空格暂停或继续 · H 隐藏界面</div>
+      </div>
+    </aside>
+    <div id="teamOverlay" hidden>
+      <button id="teamCard" title="调整队形、航速与间距">
+        <i></i><b id="teamMode">两翼伴航</b><span id="teamState">编队中</span
+        ><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6" /></svg>
+      </button>
+      <div class="teamTag" id="leaderTag" hidden>母船</div>
+      <div class="teamTag" id="portTag" hidden>175-A</div>
+      <div class="teamTag" id="starboardTag" hidden>175-B</div>
+    </div>
+    <div id="deckUI">
+      <button id="vesselReadout" class="floatbar" title="切换载具" aria-label="打开航行设置">
+        <svg id="compass" viewBox="0 0 44 44">
+          <circle cx="22" cy="22" r="20" stroke-opacity=".3" stroke-dasharray="1.2 3" />
+          <path d="M22 1v4m0 34v4M1 22h4m34 0h4" />
+          <g id="needle"><path d="M22 8 30 32 22 28 14 32Z" stroke="none" fill="currentColor" /></g>
+        </svg>
+        <span class="reading"
+          ><b id="boatLabel">高速艇</b
+          ><span><strong id="readSpeed">0.0</strong> m/s <i></i> <strong id="readBearing">0</strong>°</span></span
+        >
+      </button>
+      <div id="cameraBar" class="floatbar">
+        <button id="prevCamera" title="上个视角" aria-label="上个视角">
+          <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
+        </button>
+        <button id="chooseView" aria-expanded="false" aria-controls="views">
+          <svg><use href="#cam" /></svg><span id="viewName">载具跟随</span
+          ><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>
+        </button>
+        <button id="nextCamera" title="下个视角" aria-label="下个视角">
+          <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+      </div>
+      <div id="toolsBar" class="floatbar">
+        <button id="monitorToggle" title="雷达、相机与遥测" aria-expanded="false" aria-label="仪表">
+          <svg><use href="#radar" /></svg><span>仪表</span>
+        </button>
+        <button id="clean" title="隐藏界面（H）" aria-label="隐藏界面">
+          <svg><use href="#focus" /></svg>
+        </button>
+      </div>
+    </div>
+    <div id="hazardNotice" role="status" hidden></div>
+    <div id="exploreHint" hidden>
+      <b id="exploreZ">自由探索</b><span>WASD 移动　↑ ↓ 升降　拖动环顾　Shift 加速</span>
+      <button id="leaveExplore">返回跟随　Esc</button>
+    </div>
+    <div id="views" hidden>
+      <button id="homeView" class="active">载具跟随</button><button id="exploreView" title="WASD 移动，方向键上下升降">自由探索 · F</button><button id="trialWide" hidden>会遇全景</button><button id="trialLow" hidden>水面会遇</button><button id="topTeamView" hidden>编队俯视</button
+      ><button id="portView" hidden>175-A 跟随</button><button id="starboardView" hidden>175-B 跟随</button
+      ><button id="motorView" hidden>舷外机特写</button><button id="wakeView" hidden>艉甲板回望</button><button id="jetView" hidden>泵喷特写</button><button id="hullView" hidden>艇体近景</button><button id="chaseView" hidden>艇尾跟随</button
+      ><button id="profileView" hidden>艇体侧视</button><button id="sideView" hidden>地形侧视</button
+      ><button id="detailView">灯塔近景</button><button id="cottageView">守塔屋</button
+      ><button id="reefView">礁石近景</button><button id="buoyView">浮标近景</button
+      ><button id="bedView">俯瞰海底</button><button id="shoalView">浅滩</button>
+      <button id="berthView" data-site="berth" hidden>泊位俯视</button
+      ><button id="overviewView" data-site="overview" hidden>全景</button>
+      <button id="dockView" data-site="dock" hidden>码头</button>
+      <button id="apronView" data-site="apron" hidden>作业区</button
+      ><button id="fenderView" data-site="fender" hidden>护舷</button
+      ><button id="windView" data-site="wind" hidden>风机</button>
+      <button id="solarView" data-site="solar" hidden>光伏</button>
+      <button id="pilesView" data-site="piles" hidden>桩基</button>
+    </div>
+    <aside id="sensorHud">
+      <div class="s-card">
+        <h1>
+          <svg><use href="#radar" /></svg><span id="scanLabel">激光雷达</span><small>PPI &nbsp; 48 m</small>
+        </h1>
+        <canvas id="radarCanvas" width="396" height="396"></canvas>
+        <div id="radarState">扫描中</div>
+        <div class="usbl-grid">
+          <div>USBL 斜距<b id="uRange">0.0m</b></div>
+          <div>方位角<b id="uBearing">0°</b></div>
+          <div>俯仰角<b id="uElev">0°</b></div>
+        </div>
+      </div>
+      <div class="s-card fpv">
+        <h1>
+          <svg><use href="#cam" /></svg>前视相机<small>CAM-01</small>
+        </h1>
+        <div id="fpvFrame"><div id="fpvCrosshair"></div></div>
+      </div>
+      <div class="s-card" id="profile" hidden title="金色曲线为海床，绿色虚线为目标高度，白点为载具中心">
+        <h1>海床剖面<small>前方 15 m</small></h1>
+        <canvas id="profileCanvas" width="420" height="168"></canvas>
+        <div class="profileData">离底 <b id="profileAlt">—</b>潜深 <b id="profileDepth">—</b></div>
+      </div>
+    </aside>
+    <footer id="telemetry">
+      <div>
+        纵速<span><b id="tU">0</b> m/s</span>
+      </div>
+      <div>
+        横速<span><b id="tV">0</b> m/s</span>
+      </div>
+      <div>
+        航向<span><b id="tYaw">0</b> °</span>
+      </div>
+      <div>
+        高程<span><b id="tZ">0</b> m</span>
+      </div>
+      <div>
+        横摇<span><b id="tRoll">0</b> °</span>
+      </div>
+      <div>
+        纵摇<span><b id="tPitch">0</b> °</span>
+      </div>
+      <div>
+        波浪力<span><b id="tFx">0</b> N</span>
+      </div>
+      <div>
+        波浪衰减<span><b id="tAtten">0</b> %</span>
+      </div>
+    </footer>
+    <script src="three.min.js"></script>
+    <script src="coast/gltf.min.js"></script>
+    <script src="wave_dynamics.js"></script>
+    <script src="coast/pier-crane.js"></script>
+    <script src="coast/offshore.js"></script>
+    <script src="coast/wildlife.js"></script>
+    <script src="marine_env.js"></script>
+    <script src="sensor_suite.js"></script>
+    <script src="coast/survey-dynamics.js"></script>
+    <script src="coast/survey-panel.js"></script>
+    <script src="coast/navigation-guard.js"></script>
+    <script src="coast/explore.js"></script>
+    <script src="coast/equipment.js"></script>
+    <script src="coast/launch.js"></script>
+    <script src="coast/outboard.js"></script>
+    <script src="coast/outboard-drive.js"></script>
+    <script src="coast/tender.js"></script>
+    <script src="coast/waterjet.js"></script>
+    <script src="coast/jet-wash.js"></script>
+    <script src="coast/wake-track.js"></script>
+    <script src="coast/subsea.js"></script>
+    <script src="coast/formation.js"></script>
+    <script src="coast/encounter.js"></script>
+    <script src="coast/otter-group.js"></script>
+    <script src="coast/instruments.js"></script>
+    <script src="coast/dock.js"></script>
+    <script src="coast/harbor-fleet.js"></script>
+    <script src="coast/captain-model.js"></script>
+    <script src="coast/light-station.js"></script>
+    <script src="coast/shore-walk.js"></script>
+    <script src="coast/pier-room.js"></script>
+    <script src="coast/pier-fishing.js"></script>
+    <script src="coast/bubble-sub.js"></script>
+    <script src="coast/expedition.js"></script>
+    <script src="coast/card-art.js"></script>
+    <script src="coast/card-rules.js"></script>
+    <script src="coast/voyage-log.js"></script>
+    <script src="coast/fish-deck.js"></script>
+    <script src="coast/sea-sparks.js"></script>
+    <script src="coast/captain.js"></script>
+    <script src="coast/display.js"></script>
+    <script src="coast/ambience.js"></script>
+    <script src="coast/scene-actions.js"></script>
+    <script>
+      'use strict';
+      (() => {
+        const T = window.THREE;
+        const { WaveField, VesselWaveCoupler, UUVWaveCoupler, SailboatWaveCoupler } = window.WaveDynamics;
+
+        const scene = new T.Scene();
+        const env = new window.MarineEnvironment(scene, T);
+        const site = (env.station = new window.OffshoreStation(env));
+        const shore = window.createShoreWalk({T,env,site});
+        env.shoreHeight = shore.ground;
+        const sensors = new window.SensorSuite(scene, T, env);
+        const guard = new window.NavigationGuard(env, sensors);
+        const camera = new T.PerspectiveCamera(58, innerWidth / innerHeight, 0.15, 3000);
+        camera.up.set(0, 0, 1);
+
+        // Direct HD preview links retain startup MSAA. Live quality changes use
+        // render scale so the GL context and current simulation remain intact.
+        const startQuality = new URLSearchParams(location.search).get('quality');
+        const renderer = new T.WebGLRenderer({
+          antialias: startQuality === 'fine' || startQuality === 'ultra',
+          powerPreference: 'high-performance'
+        });
+        renderer.outputEncoding = T.sRGBEncoding;
+        renderer.setSize(innerWidth, innerHeight);
+        const display = window.connectMarineDisplay(renderer);
+        document.body.appendChild(renderer.domElement);
+
+        const skyLight = new T.HemisphereLight(0xd9efff, 0x405063, 0.95);
+        skyLight.position.set(0, 0, 1);
+        const sun = new T.DirectionalLight(0xfff0d6, 1.15);
+        sun.position.set(0.78, 0.12, 0.62).normalize().multiplyScalar(132);
+        // Terrain and infrastructure are static. Reuse the shadow atlas for both cameras.
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = T.PCFSoftShadowMap;
+        renderer.shadowMap.autoUpdate = false;
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        Object.assign(sun.shadow.camera, { left: -88, right: 88, top: 88, bottom: -88, near: 4, far: 260 });
+        sun.shadow.camera.updateProjectionMatrix();
+        sun.shadow.bias = -0.00012;
+        sun.shadow.normalBias = 0.035;
+        scene.add(skyLight, sun);
+        scene.fog = new T.FogExp2(0xc3dbe4, 0.0018);
+
+        const clock = { value: 0 };
+        const waveField = new WaveField({ hs: 0.55, tp: 4.5, dirDeg: 30 });
+        const waveUniforms = WaveField.createUniforms();
+        env.waveUniforms = waveUniforms;
+        // Bake a top-down height map once. Foam then follows the actual scanned shoreline.
+        const shoal = new T.WebGLRenderTarget(1536, 1536, {
+          minFilter: T.LinearMipmapLinearFilter,
+          generateMipmaps: true
+        });
+        function bakeShore() {
+          const mapScene = new T.Scene();
+          const ortho = new T.OrthographicCamera(-80, 80, 80, -80, 0.1, 38);
+          ortho.position.z = 18;
+          const depth = new T.ShaderMaterial({
+            side: T.DoubleSide,
+            vertexShader: `varying float elevation;
+              void main(){vec4 p=modelMatrix*vec4(position,1.);elevation=p.z;
+                gl_Position=projectionMatrix*viewMatrix*p;}`,
+            fragmentShader: `varying float elevation; void main(){gl_FragColor=vec4(vec3(clamp(.5+.4*elevation,0.,1.)),1.);}`
+          });
+          mapScene.overrideMaterial = depth;
+          mapScene.add(env.shoreScans.clone());
+          renderer.setRenderTarget(shoal);
+          renderer.render(mapScene, ortho);
+          renderer.setRenderTarget(null);
+          depth.dispose();
+          env.root.traverse((obj) => {
+            if (!obj.isMesh || obj.material.transparent || obj.material.isMeshBasicMaterial) return;
+            obj.receiveShadow = true;
+            obj.castShadow =
+              !obj.userData.moving && obj.parent !== env.benthic && obj.parent?.parent !== env.benthic;
+          });
+          renderer.shadowMap.needsUpdate = true;
+          env.bakeShore = false;
+        }
+        waveField.fillUniforms(waveUniforms);
+
+        // Mipmapped capillary slopes. The six large waves still come from WaveField.
+        const noise = new Uint8Array(256 * 256 * 4);
+        let seed = 76384;
+        const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+        const slopes = new Float32Array(256 * 256 * 2);
+        for (let k = 0; k < 38; k++) {
+          const a = rand() * Math.PI,
+            f = 2 + rand() ** 2 * 31;
+          const x = Math.round(Math.cos(a) * f),
+            y = Math.round(Math.sin(a) * f * 1.65);
+          const phase = rand() * 6.28;
+          for (let i = 0; i < 65536; i++) {
+            const s = Math.cos(((x * (i % 256) + y * (i >> 8)) * Math.PI) / 128 + phase);
+            slopes[2 * i] += s * Math.cos(a);
+            slopes[2 * i + 1] += s * Math.sin(a);
+          }
+        }
+        for (let i = 0; i < 65536; i++) {
+          noise[4 * i] = Math.min(255, Math.max(0, 128 + slopes[i * 2] * 14));
+          noise[4 * i + 1] = Math.min(255, Math.max(0, 128 + slopes[i * 2 + 1] * 14));
+          noise[4 * i + 2] = rand() * 255;
+          noise[4 * i + 3] = rand() * 255;
+        }
+        const tile = new T.DataTexture(noise, 256, 256, T.RGBAFormat);
+        tile.wrapS = tile.wrapT = T.RepeatWrapping;
+        tile.magFilter = T.LinearFilter;
+        tile.minFilter = T.LinearMipmapLinearFilter;
+        tile.generateMipmaps = tile.needsUpdate = true;
+        const panorama = new T.TextureLoader().load('coast/kloofendal_48d.jpg');
+        panorama.encoding = T.sRGBEncoding;
+        panorama.wrapS = T.RepeatWrapping;
+        site.panorama = { value: panorama };
+        const common = {
+          seconds: clock,
+          sunlight: { value: sun.position.clone().normalize() },
+          dusk: { value: 0 },
+          nightMode: { value: 0 },
+          air: site.air,
+          haze: { value: new T.Color() },
+          noiseTile: { value: tile },
+          panorama: { value: panorama },
+          clarity: { value: 0.68 },
+          seaState: env.seaState,
+          shoreMap: { value: shoal.texture },
+          pierBounds: {
+            value: site.fingers.map(
+              ({ tip, land, y, width }) => new T.Vector4((tip + land) / 2, y, (land - tip) / 2, width / 2)
+            )
+          },
+          navMarks: { value: env.buoyCoords.map((p) => new T.Vector2(p.x, p.y)) },
+          vessel: { value: new T.Vector4() },
+          escorts: { value: [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)] },
+          speedFoam: { value: 0 },
+          trackedWake: { value: 0 },
+          hullSize: { value: 1.75 },
+          demiHull: { value: new T.Vector2() },
+          bathymetry: env.bathymetry,
+          waterFog: { value: new T.Color() },
+          waterExtinction: { value: 0.05 },
+          bedUV: env.bedUV,
+          ...waveUniforms
+        };
+        const atmosphere = `
+      uniform float seconds;
+      uniform vec3 sunlight,haze,waterFog;
+      uniform float dusk,nightMode;
+      uniform vec4 air;
+      uniform sampler2D panorama;
+      varying vec3 location;
+      vec3 skyColor(vec3 d) {
+        float z=clamp(d.z,0.,1.);
+        vec2 uv=vec2(atan(d.y,d.x)*.159155+.22, .5+asin(z)*.31831);
+        // Avoid a false mip seam where longitude wraps at the negative X axis.
+        vec3 sky=texture2D(panorama,uv,(d.x<0. && abs(d.y)<.015)?-10.:0.).rgb;
+        sky=pow(sky,vec3(1.25,1.12,1.03))*vec3(1.,1.05,1.08);
+        float lum=dot(sky,vec3(.2126,.7152,.0722));
+        vec3 cloud=haze*(.56+.62*lum);
+        sky=mix(sky,cloud,air.x);
+        if(nightMode>.5){
+          vec3 blue=mix(vec3(.017,.049,.099),vec3(.002,.008,.026),smoothstep(.0,.87,z));
+          sky=blue*(.63+.75*lum);
+        }
+        else if(dusk>.5){
+          float mu=clamp(dot(sunlight,d),0.,1.);
+          float cloudDetail=clamp(lum*1.55,.42,1.15);
+          vec3 sunset=mix(vec3(.79,.30,.138),vec3(.19,.175,.32),smoothstep(.04,.42,z));
+          sunset=mix(sunset,vec3(.033,.087,.19),smoothstep(.28,.9,z));
+          vec3 tint=vec3(1.0,.47,.15);
+          sky=sunset*cloudDetail+tint*(.35*pow(mu,6.)+.78*pow(mu,95.)+1.12*pow(mu,780.));
+          sky+=vec3(2.,1.7,1.15)*smoothstep(.99988,.99996,mu);
+        }
+        return mix(haze,sky,smoothstep(0.,.19+.26*air.w,z)*(1.-.91*air.w));
+      }
+    `;
+
+        const sky = new T.Mesh(
+          new T.SphereGeometry(520, 30, 16),
+          new T.ShaderMaterial({
+            uniforms: common,
+            side: T.BackSide,
+            depthWrite: false,
+            vertexShader: `
+          varying vec3 location;
+          void main() {
+            location = (modelMatrix * vec4(position, 1.)).xyz;
+            gl_Position = projectionMatrix * viewMatrix * vec4(location, 1.);
+          }
+        `,
+            fragmentShader:
+              atmosphere +
+              `
+          void main() {
+            vec3 d = normalize(location - cameraPosition);
+            vec3 sky=cameraPosition.z < 0. ? waterFog : skyColor(d);
+            // Stars only run in the sky pass. Do not reflect subpixel points
+            // in the wave normals, which would flicker as the camera moves.
+            if(nightMode>.5 && cameraPosition.z>=0.){
+              vec2 p=d.xy*106./(1.+max(0.,d.z));
+              vec2 cell=floor(p);
+              float seed=fract(sin(dot(cell,vec2(17.13,53.71)))*13457.1);
+              float radius=clamp(fwidth(p.x)*.84,.045,.18);
+              float point=1.-smoothstep(0.,radius,length(fract(p)-.5));
+              sky+=vec3(.55,.72,.94)*point*smoothstep(.976,1.,seed)*smoothstep(.05,.32,d.z)*(1.-air.x)*(1.-air.w);
+            }
+            gl_FragColor=vec4(sky,1.);
+            #include <encodings_fragment>
+          }
+        `
+          })
+        );
+        sky.renderOrder = 50;
+        scene.add(sky);
+
+        const ocean = new T.Mesh(
+          env.waterGrid(160),
+          new T.ShaderMaterial({
+            uniforms: common,
+            transparent: true,
+            depthWrite: false,
+            side: T.DoubleSide,
+            vertexShader: MarineEnvironment.seaVertex,
+            fragmentShader:
+              atmosphere +
+              `
+          ${MarineEnvironment.seaOptics}
+          uniform sampler2D noiseTile;
+          uniform float clarity,seaState;
+          uniform sampler2D shoreMap;
+          uniform vec4 vessel, escorts[2];
+          uniform vec2 navMarks[4];
+          uniform vec4 pierBounds[7];
+          uniform float hullSize, speedFoam, trackedWake;
+          uniform vec2 demiHull;
+          varying vec2 waveSlope;
+          varying float ridge;
+          void main() {
+            vec3 v=normalize(cameraPosition-location);
+            float dist=distance(location,cameraPosition);
+            vec2 p=location.xy;
+            float t=seconds;
+            vec2 a=texture2D(noiseTile,p*.087+vec2(.025,-.017)*t).rg-.5;
+            vec2 b=texture2D(noiseTile,p.yx*.183+vec2(-.036,.032)*t+.043*a).gr-.5;
+            vec2 c=texture2D(noiseTile,p*.434+vec2(.063,.045)*t+.058*b).rg-.5;
+            float chop=smoothstep(0.,.56,seaState);
+            vec3 n=capillaryNormal(waveSlope,a,b,c,chop,dist);
+            if(cameraPosition.z<0.){
+              gl_FragColor=vec4(waterCeiling(v,n,dist,chop),1.);
+            }else{
+              vec2 scale=vec2(1.,-1.)*bedUV;
+              vec2 at=.5+p*scale;
+              vec4 bed=texture2D(bathymetry,at);
+              float extent=1.-smoothstep(84.,95.,max(abs(p.x),abs(p.y)));
+              float level=mix(-9.,bedHeight(bed),extent);
+              float depth=max(0.,location.z-level);
+              vec3 front=vec3(0.);
+              float shallow=1.-smoothstep(.14,1.8,depth);
+              if(depth<1.8 && dist<73. && chop>0.){
+                front=beachFront(at,level,depth,t,a,dist);
+                // Turn short waves toward higher ground without disturbing
+                // the six physical elevations beneath the vessel.
+                n=normalize(vec3(n.xy*(1.-.26*shallow)+front.xy*.122*chop,n.z));
+              }
+              float facing=clamp(abs(dot(v,n)),0.,1.);
+              vec3 r=reflect(-v,n);
+              float opticalDepth=depth;
+              if(depth<2.6 && dist<90.){
+                // Project the bent sightline onto the bathymetric atlas. Fade
+                // parallax at grazing angles and at the edge of the shelf.
+                vec3 ray=refract(-v,n,.7502);
+                vec2 offset=ray.xy/max(.28,-ray.z)+v.xy/max(.27,v.z);
+                float fade=(1.-smoothstep(1.8,2.6,depth))*smoothstep(.055,.42,v.z)*(1.-smoothstep(54.,90.,dist));
+                vec2 shift=clamp(offset*min(depth,1.65),vec2(-.63),vec2(.63))+(.19*a+.08*b)*chop;
+                bed=texture2D(bathymetry,at+fade*scale*shift);
+                opticalDepth=max(0.,location.z-bedHeight(bed));
+              }
+              float reef=bed.g*extent;
+              float sand=bed.b*extent;
+              float shoal=1.-smoothstep(.45,6.95,opticalDepth);
+              float wade=1.-smoothstep(.0,1.8,opticalDepth);
+              float shoalView=smoothstep(.014,.30,v.z);
+              vec2 atlasUV=(p+a*.29+b*.18)/160.+.5;
+              float coastHeight=depth<3.65 ? texture2D(shoreMap,atlasUV,1.4).r*extent : 0.;
+              float contact=smoothstep(.04,.45,coastHeight-.17*location.z);
+              float rim2=(1.-facing)*(1.-facing);
+              float fresnel=.035+.48*rim2*rim2*(1.-.44*smoothstep(50.,145.,dist));
+              vec3 reflected=mix(vec3(.46,.64,.72),skyColor(r),.68+.26*chop);
+              float bands=texture2D(noiseTile,p*.0096+a*.011).b;
+              float mottling=.84+.18*bands+.084*a.y+.098*b.x;
+              vec3 offshore=mix(vec3(.002,.039,.098),vec3(.006,.136,.222),clamp(.44+.52*a.y+.29*b.x+location.z*.49,0.,1.));
+              vec3 lagoon=mix(vec3(.008,.373,.367),vec3(.027,.51,.457),sand);
+              vec3 edgeTint=mix(vec3(.071,.55,.481),vec3(.326,.682,.519),sand);
+              vec3 deep=mix(offshore,mix(lagoon,edgeTint,wade),shoal*shoalView);
+              deep*=mottling*mix(vec3(1.),vec3(.39,.54,.45),reef);
+              vec3 water=mix(deep,reflected,fresnel);
+              // The same directional sun lights land and water. Short wavelets
+              // break highlights into streaks even in a calm sea.
+              float nearRipple=1.-smoothstep(4.,32.,dist);
+              vec3 micro=normalize(n+vec3((.074*b.yx-.115*c)*nearRipple,0.));
+              float incidence=max(0.,dot(micro,sunlight));
+              float sparkle=pow(max(0.,dot(reflect(-v,micro),sunlight)),380.);
+              float glint=(1.-.97*air.x)*incidence*sparkle*(.08+.39*chop)*smoothstep(-.3,.32,a.y+b.x+c.x);
+              water*=.86+.22*incidence;
+              water+=vec3(1.,.95,.81)*glint;
+              water+=scatterCrest(v,n,waveSlope,ridge,dist)*(1.-.76*wade);
+              if(dusk>.5){
+                float strip=pow(max(0.,dot(reflect(-v,micro),sunlight)),150.);
+                float rim=rim2;
+                water=mix(water*vec3(.66,.49,.55),reflected,.13+.47*rim);
+                water+=vec3(1.,.53,.20)*strip*(.5+.68*chop);
+              }
+              float grains=texture2D(noiseTile,p*.061+vec2(t*.017)+a*.029).b;
+              float bubbles=texture2D(noiseTile,p*.173+vec2(-t*.04,t*.067)+.055*b).b;
+              // Shore jets and cap foam share wind-driven noise with the
+              // existing wakes. Keep actual depth for wetting, never parallax.
+              float froth=0.;
+              if((contact>0. || depth<1.8) && chop>0.){
+                float heave=clamp(.69+location.z*.85+.17*sin(3.9*level-2.1*t),.26,1.14);
+                float lace=smoothstep(.29,.82,grains*.73+.32*bubbles+.45*a.x+.39*b.y+.19*c.x);
+                float swash=1.-smoothstep(.028,.55,depth);
+                float ribbon=smoothstep(.14,.81,front.z+.25*a.x+.18*b.y);
+                float aeration=swash*(.14+.81*lace)+ribbon*(.19+.73*lace)*heave;
+                froth=chop*(aeration+heave*.98*contact*lace);
+              }
+              float slope2=dot(waveSlope,waveSlope);
+              float crest=ridge*smoothstep(.002,.038,slope2+.011*ridge);
+              float torn=smoothstep(.46,.91,grains*.54+bubbles*.46+.35*a.y+.41*b.x+.21*c.y);
+              froth+=crest*torn*smoothstep(.28,1.24,seaState)*.94*(1.-smoothstep(38.,105.,dist));
+
+              vec2 offset=(p-vessel.xy)/hullSize;
+              vec2 axis=vec2(cos(vessel.z),sin(vessel.z));
+              vec2 local=vec2(dot(offset,axis),dot(offset,vec2(-axis.y,axis.x)));
+              float aft=-local.x*sign(vessel.w);
+              float wake=(1.-smoothstep(.42,3.4,aft))*smoothstep(.18,.5,aft);
+              float edge=abs(abs(local.y)-(.06+aft*.195+.055*a.x));
+              float streak=exp(-18.*edge)+.4*exp(-5.*abs(local.y));
+              if(abs(p.x-10.)<24. && abs(p.y-11.)<25.){
+                float buoyDist=100.;
+                for(int i=0;i<4;i++)buoyDist=min(buoyDist,length(p-navMarks[i]));
+                float waterline=abs(buoyDist-.755+.065*a.y);
+                froth+=chop*.62*exp(-10.*waterline)*smoothstep(.22,.92,bubbles+a.x);
+                water*=1.-.54*(1.-smoothstep(.64,1.1,buoyDist));
+              }
+              // Skip all local port shading outside the footprint and its penumbra.
+              if(abs(p.x)<60. && p.y< -12. && p.y> -85.){
+                vec2 qSite=p+a*.12;
+                vec2 apron=abs(qSite-vec2(25.35,-38.)) - vec2(4.3,9.4);
+                vec2 trestle=abs(qSite-vec2(36.,-38.)) - vec2(7.2,1.62);
+                float underPier=min(max(apron.x,apron.y),max(trestle.x,trestle.y));
+                vec2 pv=abs(qSite-vec2(-44.,-56.))-vec2(10.45,7.3);
+                float base=length(qSite-vec2(11.,-78.));
+                vec2 landing=abs(qSite-vec2(19.4,-38.))-vec2(2.51,14.92);
+                float pierEdge=100.,deckShadow=100.;
+                vec2 projectedPier=qSite+sunlight.xy/sunlight.z*max(.12,.94-location.z);
+                for(int i=0;i<7;i++){
+                  vec2 d=abs(qSite-pierBounds[i].xy)-pierBounds[i].zw;
+                  pierEdge=min(pierEdge,max(d.x,d.y));
+                  vec2 sd=abs(projectedPier-pierBounds[i].xy)-pierBounds[i].zw;
+                  deckShadow=min(deckShadow,max(sd.x,sd.y));
+                }
+                water*=1.-.31*(1.-air.x*.91)*(1.-smoothstep(-.26,.44,deckShadow));
+                water*=.48+.52*smoothstep(-.35,.51,min(pierEdge,min(underPier,max(landing.x,landing.y))));
+                water*=.6+.4*smoothstep(-.35,.38,max(pv.x,pv.y));
+                water*=.54+.46*smoothstep(.95,1.79,base);
+                froth+=chop*.9*exp(-6.*abs(base-1.21))*smoothstep(.22,.87,bubbles+a.x);
+              }
+              if(demiHull.x==0. && (trackedWake==0. || vessel.w<0.))
+                froth+=wake*streak*smoothstep(.15,.94,grains+b.x)*max(0.,abs(vessel.w)-.011)*(escorts[0].w>0.?.47:1.);
+              // The two escorts leave independent wakes, even while changing stations.
+              if(escorts[0].w>0.){
+                for(int i=0;i<2;i++){
+                  vec4 boat=escorts[i];
+                  vec2 aftVec=(boat.xy-p)/1.75;
+                  if(dot(aftVec,aftVec)<18.){
+                    vec2 dir=vec2(cos(boat.z),sin(boat.z));
+                    float behind=dot(aftVec,dir);
+                    float transverse=abs(dot(aftVec,vec2(-dir.y,dir.x)));
+                    float band=abs(transverse-.108-max(0.,behind)*.146-.031*a.x);
+                    float wash=(1.-smoothstep(.42,4.,behind))*smoothstep(-.4,.32,behind);
+                    float trail=exp(-16.*band)+.67*exp(-6.*transverse);
+                    froth+=boat.w*wash*trail*(.37+.81*smoothstep(.06,.88,grains+b.x));
+                    vec2 keel=vec2(behind*2.3,transverse*6.8);
+                    water*=1.-.86*exp(-dot(keel,keel));
+                  }
+                }
+              }
+              if(demiHull.x>0.){
+                // Fold across the centreline; leave the tunnel between the two keels open.
+                if(abs(vessel.w)>.005 && abs(local.y)<1.2 && aft>-.65 && aft<4.){
+                  float side=abs(local.y)-demiHull.x;
+                  float halfBeam=demiHull.y*(1.-.94*smoothstep(.24,.51,local.x));
+                  float chine=max(abs(local.x)-.487,abs(side)-halfBeam);
+                  float keel=1.-smoothstep(-.036,.056,chine);
+                  vec2 light=sunlight.xy/sunlight.z*.059;
+                  vec2 shade=local+vec2(dot(light,axis),dot(light,vec2(-axis.y,axis.x)));
+                  float deck=max(abs(shade.x+.022)-.292,abs(shade.y)-demiHull.x);
+                  float bridge=(1.-smoothstep(-.019,.055,deck))*(1.-.78*air.x);
+                  water*=(1.-.78*keel)*(1.-.35*bridge);
+
+                  float speed=max(0.,abs(vessel.w)-.011);
+                  float specks=smoothstep(.1,.95,.42*grains+.69*bubbles+.43*c.x+.41*b.y);
+                  float run=max(0.,aft-.445);
+                  float trail=side+(.011+.027*run)*c.y+.028*a.x;
+                  float width=.044+.038*run;
+                  float jet=exp(-trail*trail/(width*width))*smoothstep(.38,.54,aft)*(1.-smoothstep(.53,3.9,aft));
+                  float rim=abs(abs(trail)-demiHull.y-.158*run);
+                  float spread=exp(-30.*rim)*smoothstep(.24,.57,aft)*(1.-smoothstep(.48,2.96,aft));
+                  float bowRun=.49+aft;
+                  float bow=exp(-61.*abs(abs(side+.018*b.x)-.018-.228*bowRun));
+                  bow*=smoothstep(-.024,.09,bowRun)*(1.-smoothstep(.18,.62,bowRun));
+                  froth+=speed*(.83*jet+.41*spread+.72*bow)*(.18+.84*specks);
+                  froth+=chop*(.1+.31*crest)*specks*exp(-69.*abs(chine+.014*c.y));
+                }
+              }else if(abs(vessel.w)>.005 && abs(local.y)<1.26 && local.x<1.15 && local.x> -3.65){
+                vec2 hullMask=local*vec2(2.3,6.8);
+                water*=1.-step(.01,abs(vessel.w))*.81*exp(-dot(hullMask,hullMask));
+                // Shadow of the gunwale on the water and light scattering at the chine.
+                vec2 shift=sunlight.xy/sunlight.z*.102;
+                vec2 shadowLocal=local+vec2(dot(shift,axis),dot(shift,vec2(-axis.y,axis.x)));
+                float taper=1.-.89*smoothstep(.27,.543,shadowLocal.x);
+                float hullDist=max(abs(shadowLocal.x)-.483,abs(shadowLocal.y)-.144*taper);
+                water*=1.-.55*(1.-.78*air.x)*(1.-smoothstep(-.029,.06,hullDist+a.x*.018));
+                float chine=max(abs(local.x)-.49,abs(local.y)-.144*(1.-.88*smoothstep(.27,.54,local.x)));
+                if(speedFoam>0. && local.x<.46 && local.x> -3.6){
+                  float run=.43-local.x;
+                  float outward=abs(local.y+.022*b.y+.041*a.y);
+                  float curl=outward-(.066+.365*run);
+                  float rim=exp(-abs(curl)*13.)*(1.-smoothstep(.49,2.75,run));
+                  float spray=exp(-abs(outward-.149)*12.)*(1.-smoothstep(.46,1.21,run));
+                  float wash=exp(-abs(outward-.063)*9.)*smoothstep(.78,1.,run)*(1.-smoothstep(1.,4.,run));
+                  float textureFoam=smoothstep(.07,.88,grains+.63*bubbles+a.x*.67);
+                  froth+=speedFoam*(1.-smoothstep(.34,.68,aft))*(rim*.73+spray*.9+wash*1.16)*smoothstep(0.,.16,run)*(.07+.87*textureFoam)*(.71+.45*b.x);
+                }
+                float slap=step(.01,abs(vessel.w))*(.12+.63*abs(vessel.w)+.34*crest);
+                froth+=slap*smoothstep(.21,.97,bubbles+.34*grains+.49*c.x)*exp(-46.*abs(chine+.033*a.y))*chop;
+              }
+              water=mix(water,vec3(.76,.95,.95),clamp(froth,0.,.94));
+              water=mix(water,water*vec3(.46,.59,.67)+haze*.062,air.x);
+              if(air.y>0.){
+                // Short-lived expanding impact rings break up the wave normals.
+                vec2 uvRain=5.63*mat2(.8,.6,-.6,.8)*p+.095*(a+c);
+                vec2 cell=floor(uvRain);
+                float seed=fract(sin(dot(cell,vec2(18.7,47.3)))*4519.1);
+                float age=fract(t*(2.8+.6*seed)+fract(seed*37.));
+                vec2 center=.5+.24*sin(vec2(37.8,79.3)*seed);
+                float delta=abs(length(fract(uvRain)-center)-age*(.32+.12*seed));
+                float spray=(1.-smoothstep(.008,.07,delta))*(1.-age)*step(1.-air.y*.66,seed);
+                water+=vec3(.09,.106,.12)*spray*(1.-smoothstep(5.,24.,dist))*(.77+.54*b.x);
+              }
+              // Drift in the sea mist is strongest in the first few metres above water.
+              float airPath=air.z*dist;
+              if(air.w>0.){
+                float veil=texture2D(noiseTile,p*.006-vec2(.004,.001)*t).b-.5;
+                airPath*=1.+air.w*(.37*veil+.079*sin(.25*p.x+.11*p.y-t*.23));
+              }
+              float mist=1.-exp(-airPath*airPath);
+              // Merge the horizon skirt into the same haze as the sky.
+              mist=max(mist,smoothstep(440.,1550.,dist));
+              if(nightMode>.5) water*=vec3(.065,.105,.165);
+              water=mix(water,haze,mist);
+              // Near-vertical viewing rays reveal the bottom. Fade to open sea at grazing angles.
+              float down=smoothstep(.145,.91,v.z);
+              float absorption=mix(.392,.92,shoal);
+              float trans=clarity*down*absorption*(1.-mist)*(1.-smoothstep(22.+14.*shoal,64.+19.*shoal,dist));
+              float opacity=1.-trans*(1.-.92*min(1.,froth+glint));
+              gl_FragColor=vec4(water,opacity);
+            }
+            #include <encodings_fragment>
+          }
+        `
+          })
+        );
+        ocean.material.forceSinglePass = true;
+        ocean.renderOrder = 10;
+        const surfaceGrid = ocean.geometry;
+        const underwaterGrid = env.waterGrid(104);
+        const monitorGrid = env.waterGrid(72);
+        scene.add(ocean);
+        const wildlife = window.MarineWildlife.create(T, env, scene, common, waveField, document.getElementById('showWildlife'));
+
+        // Lightweight OBJ + MTL parser with underwater caustics shader hook (matches viewer.js)
+        function parseMTL(text) {
+          const mats = {};
+          let cur = null;
+          for (const raw of text.split(/\r?\n/)) {
+            const line = raw.trim();
+            if (!line || line[0] === '#') continue;
+            const parts = line.split(/\s+/);
+            if (parts[0] === 'newmtl') {
+              cur = new T.MeshPhongMaterial({ color: 0xcccccc, shininess: 28, side: T.DoubleSide });
+              env.submerged(cur);
+              mats[parts[1]] = cur;
+            } else if (cur && parts[0] === 'Kd') {
+              cur.color.setRGB(+parts[1], +parts[2], +parts[3]).convertSRGBToLinear();
+            } else if (cur && parts[0] === 'Ks') {
+              cur.specular.setRGB(+parts[1], +parts[2], +parts[3]).multiplyScalar(0.41);
+            } else if (cur && parts[0] === 'Ns') {
+              cur.shininess = Math.max(4, Math.min(120, +parts[1]));
+            } else if (cur && parts[0] === 'd') {
+              const alpha = +parts[1];
+              if (alpha < 0.999) {
+                cur.transparent = true;
+                cur.opacity = alpha;
+              }
+            }
+          }
+          return mats;
+        }
+
+        function parseOBJ(text, mats) {
+          const verts = [];
+          const norms = [];
+          const buckets = {};
+          let active = 'default';
+          const getBucket = (name) => buckets[name] || (buckets[name] = { pos: [], norm: [] });
+
+          for (const raw of text.split(/\r?\n/)) {
+            const line = raw.trim();
+            if (!line || line[0] === '#') continue;
+            const parts = line.split(/\s+/);
+            const tag = parts[0];
+            if (tag === 'v') {
+              verts.push(+parts[1], +parts[2], +parts[3]);
+            } else if (tag === 'vn') {
+              norms.push(+parts[1], +parts[2], +parts[3]);
+            } else if (tag === 'usemtl') {
+              active = parts[1] || 'default';
+            } else if (tag === 'f' && parts.length >= 4) {
+              const b = getBucket(active);
+              const idx = [];
+              for (let i = 1; i < parts.length; i++) {
+                const seg = parts[i].split('/');
+                const vi = parseInt(seg[0], 10) - 1;
+                const ni = seg[2] ? parseInt(seg[2], 10) - 1 : -1;
+                idx.push([vi, ni]);
+              }
+              for (let i = 1; i + 1 < idx.length; i++) {
+                const tri = [idx[0], idx[i], idx[i + 1]];
+                for (const [vi, ni] of tri) {
+                  const vo = vi * 3;
+                  b.pos.push(verts[vo], verts[vo + 1], verts[vo + 2]);
+                  if (ni >= 0) {
+                    const no = ni * 3;
+                    b.norm.push(norms[no], norms[no + 1], norms[no + 2]);
+                  }
+                }
+              }
+            }
+          }
+
+          const group = new T.Group();
+          const defaultMat = new T.MeshPhongMaterial({ color: 0xd9e3ea, shininess: 30, side: T.DoubleSide });
+          for (const [name, b] of Object.entries(buckets)) {
+            if (!b.pos.length) continue;
+            const geo = new T.BufferGeometry();
+            geo.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3));
+            if (b.norm.length === b.pos.length) {
+              geo.setAttribute('normal', new T.Float32BufferAttribute(b.norm, 3));
+            } else {
+              geo.computeVertexNormals();
+            }
+            const material = mats[name] || defaultMat;
+            material.name = name;
+            group.add(new T.Mesh(geo, material));
+          }
+          return group;
+        }
+
+        async function loadOBJWithMTL(objPath, mtlPath) {
+          const [mtlText, objText] = await Promise.all([
+            fetch(mtlPath).then((r) => {
+              if (!r.ok) throw new Error('MTL ' + r.status);
+              return r.text();
+            }),
+            fetch(objPath).then((r) => {
+              if (!r.ok) throw new Error('OBJ ' + r.status);
+              return r.text();
+            })
+          ]);
+          const materials = parseMTL(mtlText);
+          if (objPath.endsWith('/bluerov2.obj')) {
+            // This export uses linear Kd values, including the dark polymer frame.
+            for (const material of Object.values(materials)) {
+              material.color.convertLinearToSRGB().multiplyScalar(.74);
+              material.specular.setHex(0x394953);
+            }
+          }
+          return parseOBJ(objText, materials);
+        }
+
+        let shoals;
+        const spray = window.createLaunchSpray(T, scene);
+        const shipPivot = new T.Group();
+        const shipVisual = new T.Group();
+        shipPivot.add(shipVisual);
+        scene.add(shipPivot);
+
+        const FLEET_ASSETS = '../../ASV_project/gazebo/fleet/assets/';
+        const CLOUD_VEHICLES = '../../packaging/cloud/vehicles/';
+
+        const equipment = window.createEquipment(T,
+          name => loadOBJWithMTL(CLOUD_VEHICLES+name+'.obj',CLOUD_VEHICLES+name+'.mtl'),
+          '../../ASV_project/gazebo/web/uvdms/');
+        function buildSailboatMesh() {
+          // Ported from ASV_project/gazebo/sailboat.py (15m sloop scaled to 5.0m)
+          const colors = {
+            topsides: [0.023, 0.1, 0.18],
+            bottom: [0.32, 0.07, 0.038],
+            ivory: [0.88, 0.88, 0.79],
+            oak: [0.47, 0.28, 0.135],
+            windows: [0.018, 0.073, 0.103],
+            aluminium: [0.48, 0.54, 0.56],
+            rig: [0.065, 0.085, 0.1],
+            canvas: [0.9, 0.86, 0.74],
+            jib: [0.74, 0.81, 0.83],
+            reef: [0.016, 0.265, 0.34],
+            seam: [0.565, 0.585, 0.54],
+            amber: [0.91, 0.27, 0.042]
+          };
+          const buckets = {};
+          const pushTri = (key, a, b, c) => {
+            const arr = buckets[key] || (buckets[key] = []);
+            arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+          };
+          const pushQuad = (key, q) => {
+            pushTri(key, q[0], q[1], q[2]);
+            pushTri(key, q[0], q[2], q[3]);
+          };
+          const join = (a, b, key, closed = true) => {
+            for (let i = closed ? 0 : 1; i < a.length; i++) {
+              const prev = (i - 1 + a.length) % a.length;
+              pushQuad(key, [a[prev], a[i], b[i], b[prev]]);
+            }
+          };
+          const spar = (a, b, r, key = 'aluminium', tip = null, n = 8) => {
+            const dx = b[0] - a[0],
+              dy = b[1] - a[1],
+              dz = b[2] - a[2];
+            const h = Math.hypot(dx, dy),
+              len = Math.hypot(dx, dy, dz);
+            if (len < 1e-6) return;
+            const u = h ? [-dy / h, dx / h, 0] : [1, 0, 0];
+            const v = [(-dz * u[1]) / len, (dz * u[0]) / len, (dx * u[1] - dy * u[0]) / len];
+            const ring = (p, w) =>
+              Array.from({ length: n }, (_, i) => {
+                const ang = (i * Math.PI * 2) / n,
+                  ca = Math.cos(ang),
+                  sa = Math.sin(ang);
+                return [
+                  p[0] + w * (u[0] * ca + v[0] * sa),
+                  p[1] + w * (u[1] * ca + v[1] * sa),
+                  p[2] + w * (u[2] * ca + v[2] * sa)
+                ];
+              });
+            join(ring(a, r), ring(b, tip ?? r), key, true);
+          };
+          const cabin = (x1, x2, hw, z1, z2, key, taper = 1) => {
+            const pl = (z, r) => [
+              [x1, -r, z],
+              [x2, -r, z],
+              [x2, r, z],
+              [x1, r, z]
+            ];
+            const base = pl(z1, hw),
+              top = pl(z2, hw * taper);
+            join(base, top, key, true);
+            pushQuad(key, top);
+          };
+
+          const stations = [
+            [-7.3, 1.52, 1.35],
+            [-6, 1.95, 1.28],
+            [-4, 2.24, 1.23],
+            [-1.5, 2.36, 1.2],
+            [1, 2.24, 1.22],
+            [3, 1.88, 1.29],
+            [5, 1.32, 1.39],
+            [6.4, 0.68, 1.49],
+            [7.55, 0.025, 1.62]
+          ];
+          const levels = [
+            [-1.06, 0.12],
+            [-0.73, 0.58],
+            [-0.23, 0.82],
+            [0.05, 0.9],
+            [0.16, 0.925],
+            [0.76, 0.98],
+            [0.82, 0.982],
+            [0.95, 1.0],
+            [1.0, 1.0]
+          ];
+          const strips = ['bottom', 'bottom', 'bottom', 'ivory', 'topsides', 'reef', 'topsides', 'ivory'];
+          const rows = stations.map(([x, w, z]) => {
+            const side = levels.map(([t, s]) => [x + Math.min(t, 0) * x * 0.095, w * s, t > 0 ? t * z : t]);
+            return side
+              .slice()
+              .reverse()
+              .map(([sx, sy, sz]) => [sx, -sy, sz])
+              .concat(side);
+          });
+          const stripKeys = strips.slice().reverse().concat(['bottom'], strips);
+          for (let k = 0; k < rows.length - 1; k++) {
+            const a = rows[k],
+              b = rows[k + 1];
+            for (let i = 0; i < stripKeys.length; i++) pushQuad(stripKeys[i], [a[i + 1], b[i + 1], b[i], a[i]]);
+            pushQuad('oak', [a[0], b[0], b[b.length - 1], a[a.length - 1]]);
+          }
+          cabin(-1.6, 0.35, 0.14, -3.15, -0.81, 'bottom');
+          spar([-1.9, 0, -3.12], [0.5, 0, -3.12], 0.24, 'bottom', 0.12);
+          cabin(-2.7, 3.7, 1.45, 1.2, 1.64, 'ivory', 0.91);
+          cabin(-2.58, 3.38, 1.315, 1.64, 2.02, 'windows', 0.83);
+          cabin(-2.7, 3.47, 1.19, 2.02, 2.12, 'ivory', 0.94);
+          cabin(-5.9, -3.0, 1.16, 1.27, 1.33, 'windows');
+          cabin(-5.7, -3.2, 0.95, 1.33, 1.37, 'oak');
+          for (const x of [-1.75, 2.5]) cabin(x - 0.44, x + 0.44, 0.46, 2.12, 2.19, 'windows');
+
+          spar([0.9, 0, 1.9], [0.9, 0, 19.25], 0.112, 'aluminium', 0.072);
+          spar([0.9, 0, 2.65], [-5.86, -0.54, 2.87], 0.092);
+          spar([0.9, 0, 18.95], [-7.16, 0, 1.45], 0.018, 'rig');
+          spar([0.9, 0, 18.55], [7.38, 0, 1.65], 0.022, 'rig');
+          for (const side of [-1, 1]) {
+            let last = [0.9, 0, 18.8];
+            for (const [z, w] of [
+              [13.75, 1.16],
+              [8.15, 1.73],
+              [1.25, 2.19]
+            ]) {
+              const p = [0.9, w * side, z];
+              if (z > 2) spar([0.9, 0, z], p, 0.045);
+              spar(last, p, 0.017, 'rig');
+              last = p;
+            }
+          }
+          for (const jib of [false, true]) {
+            let prev = null;
+            for (let i = 0; i < 33; i++) {
+              const t = i / 32,
+                row = [];
+              for (let j = 0; j < 13; j++) {
+                const s = j / 12;
+                const x = jib
+                  ? 0.97 + (1 - t) * (6.28 - 5.55 * s)
+                  : 0.76 - (6.28 * (1 - t) + 0.32 + 0.45 * Math.sin((t * Math.PI * 2) / 2)) * s;
+                const z = jib ? 1.78 + 16.38 * t + 1.25 * s * (1 - t) : 2.81 + 15.98 * t + 0.27 * s * (1 - t);
+                const y = jib
+                  ? -(0.62 * s + 1.13 * Math.sin(s * Math.PI)) * (1 - t)
+                  : -(0.54 * s + 1.03 * Math.sin(s * Math.PI)) * (1 - t);
+                row.push([x, y, z]);
+              }
+              if (prev) {
+                let key = jib ? 'jib' : 'canvas';
+                if (i === 1 || i === 24 || i === 25 || i === 26) key = 'reef';
+                if (i === 22) key = 'amber';
+                join(prev, row, key, false);
+              }
+              prev = row;
+            }
+          }
+          pushTri('amber', [0.9, 0, 19.18], [-0.97, -0.32, 18.99], [0.9, 0, 18.6]);
+
+          const group = new T.Group();
+          for (const [key, pos] of Object.entries(buckets)) {
+            const geo = new T.BufferGeometry();
+            geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+            geo.computeVertexNormals();
+            const [r, g, b] = colors[key];
+            const mat = new T.MeshPhongMaterial({
+              color: new T.Color(r, g, b),
+              shininess: key === 'windows' || key === 'aluminium' ? 60 : 18,
+              side: T.DoubleSide
+            });
+            group.add(new T.Mesh(geo, mat));
+          }
+          group.scale.setScalar(5.0 / 14.908);
+          return group;
+        }
+
+        async function loadOtterBody(model) {
+          const { scene: group } = await new window.CoastalGLTFLoader().loadAsync('coast/' + model + '.glb');
+          group.rotation.x = Math.PI / 2;
+          group.traverse((node) => {
+            if (!node.isMesh) return;
+            node.material = env.submerged(new T.MeshPhongMaterial({
+              side: T.DoubleSide, vertexColors: true, shininess: 42, specular: 0x202328
+            }));
+          });
+          return { group };
+        }
+        const VESSEL_SPECS = {
+          usv175: {
+            mode: 'surface',
+            camDist: 3.75,
+            probeRadius: 0.055,
+            couplerOpts: { length: 1.75, beam: 0.47, draft: 0.224, mass: 30.51 },
+            async load() {
+              const hull = await loadOBJWithMTL(FLEET_ASSETS + '175USV_Body.obj', FLEET_ASSETS + '175USV_Body.mtl');
+              hull.traverse((m) => {
+                if (m.material?.color.r > 0.85 && m.material.color.g > 0.71 && m.material.color.b < 0.02)
+                  m.material.color.setHex(0xf5a71b);
+              });
+              const visible = (2 * 0.875) / 185.997734;
+              const sz = (0.51579 - -0.22409) / 78.7484283;
+              hull.scale.setScalar(visible);
+              hull.position.set(-5.8077736 * visible, 0, -0.22409 + 23.85 * sz);
+              return { group: hull };
+            }
+          },
+          catamaran: {
+            mode: 'surface',
+            camDist: 3.44,
+            probeRadius: 0.055,
+            couplerOpts: { length: 2, beam: 1.08, draft: 0.206, mass: 55 },
+            load: () => loadOtterBody('otter')
+          },
+          tender: {
+            mode: 'surface',
+            camDist: 8.62,
+            probeRadius: 0.082,
+            couplerOpts: { length: 5, beam: 2.2, draft: .32, mass: 1280, u: 2.65 },
+            async load() { return window.createTender(T, panorama); }
+          },
+          launch: {
+            mode: 'surface',
+            camDist: 16.85,
+            probeRadius: 0.13,
+            couplerOpts: {
+              length: 10.8,
+              beam: 3.24,
+              mass: 6500,
+              draft: 0.96,
+              omegaZ: 3.8,
+              zetaZ: 0.64,
+              omegaRoll: 2.25,
+              zetaRoll: 0.42,
+              omegaPitch: 2.25,
+              zetaPitch: 0.53,
+              u: 7.8,
+              east: -73.2,
+              north: 8.3,
+              heading: 3.44
+            },
+            async load() {
+              const launch = window.createLaunch(T, panorama, common.air, tile);
+              // Move the model's datum relative to the sampled free surface.
+              launch.group.position.z = -0.25;
+              return launch;
+            }
+          },
+          ship: {
+            mode: 'surface',
+            camDist: 14.7,
+            probeRadius: 0.14,
+            couplerOpts: {
+              length: 9.0,
+              beam: 2.6,
+              draft: 0.6,
+              mass: 420.0,
+              omegaZ: 3.6,
+              zetaZ: 0.65,
+              omegaRoll: 1.45,
+              zetaRoll: 0.38,
+              omegaPitch: 1.85,
+              zetaPitch: 0.48
+            },
+            async load() {
+              const hull = await loadOBJWithMTL(FLEET_ASSETS + 'ship.obj', FLEET_ASSETS + 'ship.mtl');
+              const yacht = 9.0 / 85.6;
+              // Match the displayed hull envelope to the dimensions used by MMG
+              // and berth clearance estimates. The source hull is unusually narrow.
+              const span = new T.Box3().setFromObject(hull).getSize(new T.Vector3());
+              hull.scale.set(yacht, this.couplerOpts.beam / span.y, yacht);
+              hull.traverse((part) => {
+                if (!part.isMesh) return;
+                part.receiveShadow = true;
+                const m = part.material;
+                m.color.multiplyScalar(0.78);
+                m.specular.multiplyScalar(0.54);
+              });
+              hull.position.set(-42.8 * yacht, 0, 2.2 * yacht);
+              return { group: site.outfitBoat(hull) };
+            }
+          },
+          sailboat: {
+            mode: 'sailboat',
+            camDist: 12.5,
+            probeRadius: 0.1,
+            couplerOpts: { length: 5.0, beam: 1.6, mass: 280.0, sailArea: 11.5 },
+            async load() {
+              return { group: buildSailboatMesh() };
+            }
+          },
+          x500: {
+            mode: 'air',camDist:1.7,probeRadius:.035,
+            couplerOpts:{length:.64,beam:.64},load:()=>equipment('x500')
+          },
+          uvdms: {
+            mode: 'uuv',camDist:3.45,probeRadius:.05,
+            couplerOpts:{length:1.55,beam:1.08,mass:95,depth:3},load:()=>equipment('uvdms')
+          },
+          newton: {
+            mode: 'uuv',camDist:1.42,probeRadius:.03,
+            couplerOpts:{length:.68,beam:.36,mass:12.5,depth:3},load:()=>equipment('newton')
+          },
+          submarine: {
+            mode: 'uuv',
+            camDist: 3.48,
+            probeRadius: 0.067,
+            couplerOpts: { length: 2.8, beam: 0.73, mass: 52.0, depth: 2.2 },
+            async load() {
+              const body = await loadOBJWithMTL(CLOUD_VEHICLES + 'survey.obj', CLOUD_VEHICLES + 'survey.mtl');
+              return window.prepareSurveyAUV(T, body, this.couplerOpts.length);
+            }
+          },
+          bluerov2: {
+            mode: 'uuv',
+            camDist: 1.38,
+            probeRadius: 0.04,
+            couplerOpts: { length: 0.45, beam: 0.34, mass: 11.5, depth: 2.2 },
+            async load() {
+              const rov = await loadOBJWithMTL(CLOUD_VEHICLES + 'bluerov2.obj', CLOUD_VEHICLES + 'bluerov2.mtl');
+              rov.scale.setScalar(0.45);
+              return { group: rov };
+            }
+          }
+        };
+
+        const modelCache = new Map();
+        const marina = window.createHarborFleet(T,scene,site,VESSEL_SPECS,modelCache,waveField);
+        let activeKey = 'usv175';
+        let activeSpec = VESSEL_SPECS.usv175;
+        let coupler = new VesselWaveCoupler(activeSpec.couplerOpts);
+        let activeProp = null;
+        const el = (id) => document.getElementById(id);
+        el('claw').oninput=()=>{
+          el('clawV').textContent=el('claw').value+'%';
+          modelCache.get('newton')?.adjust(+el('claw').value/100);
+        };
+        el('flightAltitude').oninput=()=>el('flightAltitudeV').textContent=el('flightAltitude').value;
+        el('claw').oninput();
+        el('flightAltitude').oninput();
+
+        // 5 buoyancy probe visualizers
+        const probeGroup = new T.Group();
+        scene.add(probeGroup);
+        const probeMat = new T.MeshBasicMaterial({ color: 0xff8c2b });
+        const probeGeo = new T.SphereGeometry(1, 12, 10);
+        const probeMeshes = Array.from({ length: 5 }, () => {
+          const m = new T.Mesh(probeGeo, probeMat);
+          probeGroup.add(m);
+          return m;
+        });
+
+        // Wake trail line
+        const trailMax = 240;
+        const trailPos = new Float32Array(trailMax * 3);
+        const trailGeo = new T.BufferGeometry();
+        trailGeo.setAttribute('position', new T.BufferAttribute(trailPos, 3));
+        const trailLine = new T.Line(
+          trailGeo,
+          new T.LineBasicMaterial({ color: 0x9be9ff, transparent: true, opacity: 0.55 })
+        );
+        scene.add(trailLine);
+        let trailCount = 0;
+
+        renderer.domElement.addEventListener('pointercancel', () => (dragging = false));
+        let camYaw = -2.35,
+          camPitch = 0.32,
+          camDist = 5.2;
+        let dragging = false,
+          lastX = 0,
+          lastY = 0;
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+          if(explorer.active||explorer.onFoot)return;
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+        });
+        window.addEventListener('pointerup', () => (dragging = false));
+        window.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          camYaw -= (e.clientX - lastX) * 0.006;
+          camPitch = Math.max(-1.25, Math.min(1.35, camPitch + (e.clientY - lastY) * 0.005));
+          lastX = e.clientX;
+          lastY = e.clientY;
+        });
+        renderer.domElement.addEventListener(
+          'wheel',
+          (e) => {
+            if(explorer.active||explorer.onFoot)return;
+            camDist = Math.max(1.5, Math.min(145, camDist * (1 + e.deltaY * 0.0008)));
+          },
+          { passive: true }
+        );
+
+
+        let detail = false,
+          paused = false,
+          lastSurface = 'usv175',
+          lastSub = 'submarine';
+        const rangeInputs = [...document.querySelectorAll('input[type=range]')];
+        function paintRange(slider) {
+          const percent = (100 * (+slider.value - slider.min)) / (slider.max - slider.min);
+          slider.style.setProperty('--fill', percent + '%');
+        }
+        rangeInputs.forEach((input) => {
+          paintRange(input);
+          input.addEventListener('input', () => paintRange(input));
+        });
+        el('clarity').oninput = () => {
+          common.clarity.value = el('clarity').value / 100;
+          el('clarityV').textContent = el('clarity').value + '%';
+        };
+        let lastProfile = -Infinity;
+        function syncTerrainControls() {
+          const sub = activeSpec.mode === 'uuv',
+            following = el('terrainFollow').checked;
+          el('terrainRow').hidden = el('profile').hidden = !sub;
+          el('clearanceRow').hidden = !sub || !following;
+          el('depthRow').style.display = sub && !following ? 'flex' : 'none';
+          lastProfile = -Infinity;
+        }
+        el('terrainFollow').onchange = () => {
+          if (!el('terrainFollow').checked) {
+            el('depth').value = (-coupler.z).toFixed(1);
+            el('depth').dispatchEvent(new Event('input'));
+          }
+          syncTerrainControls();
+        };
+        el('clearance').oninput = () => {
+          el('clearanceV').textContent = Number(el('clearance').value).toFixed(1) + ' m';
+          lastProfile = -Infinity;
+        };
+        const plot = el('profileCanvas').getContext('2d');
+        function updateProfile(pose, now) {
+          if (now - lastProfile < 90) return;
+          lastProfile = now;
+          const { east, north, z, yaw } = pose;
+          const alt = z - env.seabedZ(east, north);
+          el('altitude').textContent = alt.toFixed(2);
+          el('altText').classList.toggle('low', alt < 1.35);
+          if (!el('showSensors').checked || !instruments.visible()) return;
+          el('profileAlt').textContent = alt.toFixed(2) + ' m';
+          el('profileDepth').textContent = (-z).toFixed(2) + ' m';
+          const dx = Math.cos(yaw),
+            dy = Math.sin(yaw);
+          const bottom = [];
+          // Fixed scale, 2.5 m aft and 15 m ahead of the vehicle reference point.
+          for (let i = -10; i <= 60; i++) bottom.push(env.seabedZ(east + 0.25 * i * dx, north + 0.25 * i * dy));
+          const ctx = plot,
+            py = (h) => Math.min(83, Math.max(0, 4 - h * 6.65));
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
+          ctx.clearRect(0, 0, 210, 84);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#a4dded29';
+          ctx.beginPath();
+          for (let i = 0; i <= 4; i++) {
+            ctx.moveTo(0, 4 + 20 * i);
+            ctx.lineTo(210, 4 + 20 * i);
+          }
+          for (let i = 30; i < 210; i += 60) {
+            ctx.moveTo(i, 4);
+            ctx.lineTo(i, 84);
+          }
+          ctx.stroke();
+          const trace = (h) => bottom.forEach((v, i) => ctx.lineTo(3 * i, py(v + h)));
+          ctx.beginPath();
+          trace(0);
+          ctx.strokeStyle = '#e9bf89';
+          ctx.stroke();
+          ctx.lineTo(210, 84);
+          ctx.lineTo(0, 84);
+          const sand = ctx.createLinearGradient(0, 28, 0, 87);
+          sand.addColorStop(0, '#e7b57695');
+          sand.addColorStop(1, '#db965717');
+          ctx.fillStyle = sand;
+          ctx.fill();
+          const mint = '#61ebd2';
+          ctx.strokeStyle = mint;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          if (el('terrainFollow').checked) trace(Number(el('clearance').value));
+          else {
+            const level = py(-Number(el('depth').value));
+            ctx.moveTo(0, level);
+            ctx.lineTo(210, level);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(30, py(z));
+          ctx.lineTo(30, py(bottom[10]));
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(30, py(z), 3.4, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+          ctx.font = '10px monospace';
+          ctx.fillStyle = '#bdd5da';
+          ctx.fillText('0', 26, 14);
+          ctx.fillText('5', 87, 14);
+          ctx.fillText('10', 144, 14);
+        }
+
+        const motor = window.createOutboardDrive();
+        let tilt = 0, liftRequested = false;
+        function lowerMotor() {
+          liftRequested = false;
+          el('tiltMotor').textContent = '抬机看桨';
+          el('tiltMotor').setAttribute('aria-pressed', 'false');
+        }
+        el('seeMotor').onclick = () => el('motorView').click();
+        el('tiltMotor').onclick = () => {
+          if (activeKey !== 'tender' || teamMode) return;
+          if (liftRequested) lowerMotor();
+          else {
+            chart?.release();
+            liftRequested = true;
+            el('autoPilot').checked = false;
+            el('thrust').value = el('rudder').value = 0;
+            el('tiltMotor').textContent = '放下舷外机';
+            el('tiltMotor').setAttribute('aria-pressed', 'true');
+            el('motorView').click();
+          }
+          syncControls();
+        };
+        el('leaderType').onchange = () => selectScene('team');
+        const jet = window.createWaterjetControl();
+        const wash = window.createJetWash(T, scene, waveField);
+        const wakeTrack = window.createWakeTrack(T, scene, waveField, tile, common);
+        const gates = [...document.querySelectorAll('#jetPresets button')];
+        const bucket = el('reverseBucket');
+        let jetReadAt = -Infinity;
+        function showGate(percent) {
+          el('reverseBucketV').textContent = percent + '%';
+          for (const b of gates) b.setAttribute('aria-pressed', String(+b.dataset.gate === percent));
+        }
+        bucket.oninput = () => {
+          chart?.release();
+          showGate(+bucket.value);
+        };
+        for (const b of gates) b.onclick = () => {
+          bucket.value = b.dataset.gate;
+          bucket.dispatchEvent(new Event('input'));
+        };
+        el('seeJets').onclick = () => el('jetView').click();
+        function showThrust(raw = Number(el('thrust').value)) {
+          el('thrustV').textContent = activeKey === 'launch' || activeKey === 'tender'
+            ? Math.round(100 * raw / (raw < 0 ? 20 : 45)) + '%' : raw;
+        }
+        function syncControls() {
+          const auto = el('autoPilot').checked;
+          for (const id of ['thrust', 'rudder', 'reverseBucket']) {
+            el(id).disabled = auto;
+            el(id).title = auto ? '关闭自主导航后可手动调整' : '';
+          }
+          if (activeKey === 'tender' && liftRequested) el('thrust').disabled = true;
+          for (const button of gates) button.disabled = auto;
+          if (activeKey === 'launch') {
+            showGate(auto ? 0 : +bucket.value);
+            el('jetStatus').textContent = auto ? '关闭自主导航可手动调节喷嘴和翻斗。' : '左右喷嘴联动 · 中位抵消纵向推力';
+          }
+          if (!auto) {
+            showThrust();
+            el('rudderV').textContent = el('rudder').value + '°';
+            rangeInputs.forEach(paintRange);
+          }
+        }
+        el('autoPilot').onchange = () => {
+          chart?.release();
+          if (activeKey === 'tender' && el('autoPilot').checked) lowerMotor();
+          if (activeKey === 'launch') {
+            bucket.value = 0;
+            if (!el('autoPilot').checked) el('rudder').value = Math.round(jet.angle * 180 / Math.PI);
+          }
+          syncControls();
+        };
+        for (const input of ['thrust', 'rudder']) el(input).addEventListener('input', () => chart?.release());
+        syncControls();
+        const instruments = window.setupInstruments(el);
+        const explorer = window.createExplorer(T,camera,renderer.domElement,env,el);
+        const surveyPanel = window.createSurveyPanel(el);
+        let nextAdvice=0;
+        const escort = window.createEscortScene({
+          T,
+          scene,
+          el,
+          wakes: common.escorts.value,
+          Boat: VesselWaveCoupler,
+          spec: VESSEL_SPECS.usv175.couplerOpts
+        });
+        let trialMode = false, trial = null, otterFleet, lastTrialUpdate = -Infinity;
+        el('escortChoice').onclick = () => { if (!teamMode) selectScene('team'); };
+        el('trialChoice').onclick = () => { if (!trialMode) selectScene('encounter'); };
+        el('openTrial').onclick = el('trialReset').onclick = () => selectScene('encounter');
+        let teamMode = false,
+          loadVersion = 0;
+        const teamViews = ['topTeamView', 'portView', 'starboardView'].map(el);
+        el('teamCard').onclick = () => el('vesselReadout').click();
+        el('teamFollow').onchange = () => {
+          el('followCam').checked = el('teamFollow').checked;
+          el('followCam').onchange();
+        };
+        function sizeLeader() {
+          if (!teamMode) return;
+          el('leadLength').closest('.row').hidden = activeKey === 'tender';
+          if (activeKey === 'tender') {
+            el('leadLengthV').textContent = '5.0';
+            instruments.syncView();
+            return;
+          }
+          const spec = VESSEL_SPECS.launch.couplerOpts;
+          const length = Number(el('leadLength').value),
+            scale = length / spec.length;
+          el('leadLengthV').textContent = length.toFixed(1);
+          shipVisual.scale.setScalar(scale);
+          // Geometrically similar variants: hydrostatic sampling points scale
+          // with hull dimensions. Nominal displacement scales with volume.
+          coupler.length = length;
+          coupler.beam = spec.beam * scale;
+          coupler.draft = spec.draft * scale;
+          coupler.mass = spec.mass * scale ** 3;
+          instruments.syncView();
+        }
+        el('leadLength').addEventListener('input', sizeLeader);
+        el('teamReset').onclick = () => selectScene('team');
+        el('teamNav').onclick = () => (teamMode || trialMode) ? el('teamCard').click() : selectScene('team');
+        el('clean').onclick = el('restore').onclick = () => document.body.classList.toggle('clean');
+        el('togglePlay').onclick = () => {
+          paused = !paused;
+          document.body.classList.toggle('paused', paused);
+          el('togglePlay').setAttribute('aria-label', paused ? '继续' : '暂停');
+          el('togglePlay')
+            .querySelector('use')
+            .setAttribute('href', paused ? '#play' : '#pause');
+        };
+        window.addEventListener('keydown', (e) => {
+          if (chart?.open || e.target.matches('input[type=number],select,#dynamicResolution')) return;
+          if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+          if (e.code === 'KeyH') el('clean').click();
+          if (e.code === 'Space' && !e.target.matches('input,button')) {
+            e.preventDefault();
+            el('togglePlay').click();
+          }
+        });
+        const siteButtons = [...document.querySelectorAll('[data-site]')];
+        let siteView = '',
+          berthClose = false;
+        const berthSelect = el('berthSelect');
+        for (const b of site.berths) {
+          const opt = new Option(b.id + '  ' + b.length.toFixed(1) + ' × ' + b.beam.toFixed(1) + ' m', b.id);
+          berthSelect.add(opt);
+        }
+        // The leg or reversing duct protrudes behind the hydrodynamic hull.
+        const overhang = () => activeKey === 'launch' ? 1.14 : activeKey === 'tender' ? .72 + .44 * tilt : 0;
+        const fits = (b) => b.length > activeSpec.couplerOpts.length + overhang() && b.beam > activeSpec.couplerOpts.beam;
+        function configureBerth(key) {
+          const small = key === 'usv175' || key === 'catamaran';
+          for (const [i, b] of site.berths.entries()) berthSelect.options[i].disabled = !fits(b);
+          const selected = site.berths.find((b) => b.id === berthSelect.value);
+          const preferred = small ? 'S2' : 'L3';
+          site.berth =
+            selected && fits(selected) && berthSelect.dataset.vesselKey === key
+              ? selected
+              : site.berths.find((b) => b.id === preferred);
+          berthSelect.dataset.vesselKey = key;
+          berthSelect.value = site.berth.id;
+          berthSelect.dataset.size = site.berth.code;
+        }
+        let startOutside = false,
+          bowIn = false;
+        function stageBerth(approach, faceQuay = approach) {
+          wakeTrack.hide();
+          if (activeKey === 'launch') {
+            jet.reset();
+            wash.hide();
+            bucket.value = 0;
+            syncControls();
+          }
+          if (activeKey === 'tender') {
+            lowerMotor();
+            tilt = 0;
+            motor.reset();
+            syncControls();
+          }
+          startOutside = approach;
+          bowIn = faceQuay;
+          el('bowDir').textContent = bowIn ? '船艏朝岸 →' : '← 船艏朝海';
+          el('bowDir').setAttribute('aria-label', bowIn ? '船艏朝岸，点击改为朝海' : '船艏朝海，点击改为朝岸');
+          el('practiceIn').classList.toggle('active', approach);
+          el('practiceOut').classList.toggle('active', !approach);
+          const b = site.berth;
+          coupler.east = approach
+            ? b.tip - activeSpec.couplerOpts.length / 2 - (bowIn ? 0 : overhang()) - (b.code === 'S' ? 3 : 5)
+            : b.quay - b.length / 2 + (bowIn ? .5 : -.5) * overhang();
+          coupler.north = b.y;
+          coupler.heading = bowIn ? Math.PI / 2 : -Math.PI / 2;
+          coupler.u = coupler.v = coupler.r = 0;
+          env.patrolIdx = 0;
+        }
+        let previousControls = null;
+        function practice(approach, faceQuay = approach) {
+          chart?.reset();
+          previousControls ??= {
+            auto: el('autoPilot').checked,
+            thrust: el('thrust').value,
+            rudder: el('rudder').value
+          };
+          // Place the hull in the chosen lane at rest, ready for manual thrust.
+          el('autoPilot').checked = false;
+          el('thrust').value = el('rudder').value = 0;
+          syncControls();
+          configureBerth(activeKey);
+          // Begin every approach at the physical vessel dimensions.
+          el('vscale').value = 1;
+          el('vscale').dispatchEvent(new Event('input'));
+          coupler = activeKey === 'tender' ? motor.createBoat(VesselWaveCoupler, activeSpec.couplerOpts)
+            : activeKey === 'launch' ? jet.createBoat(VesselWaveCoupler, activeSpec.couplerOpts)
+            : new VesselWaveCoupler(activeSpec.couplerOpts);
+          trailCount = 0;
+          trailGeo.setDrawRange(0, 0);
+          stageBerth(approach, faceQuay);
+          marina.stage(site.berth,coupler,approach);
+          instruments.syncView();
+          showSite('berth');
+          const b = site.berth;
+          camTarget.set(b.tip + (approach ? 0 : b.length * 0.38), b.y, 0);
+          camDist = b.code === 'S' ? 12.2 : 26.4;
+          if (approach) camDist *= 1.12;
+          berthClose = true;
+        }
+        el('practiceIn').onclick = () => practice(true);
+        el('practiceOut').onclick = () => practice(false);
+        berthSelect.onchange = () => practice(true);
+        el('bowDir').onclick = () => practice(startOutside, !bowIn);
+
+        function selectScene(mode,returnDoor) {
+          if (previousControls && mode !== 'harbor') {
+            el('autoPilot').checked = previousControls.auto;
+            el('thrust').value = previousControls.thrust;
+            el('rudder').value = previousControls.rudder;
+            if (previousControls.scale) el('vscale').value = previousControls.scale;
+            syncControls();
+            previousControls = null;
+          }
+          teamMode = mode === 'team';
+          trialMode = mode === 'encounter';
+          env.harborMode = mode === 'harbor';
+          enterForecast(env.harborMode);
+          el('exploreView').textContent = env.harborMode ? '自由镜头 · V' : '自由探索 · F';
+          if (env.harborMode) previousControls ??= {
+            auto: el('autoPilot').checked, thrust: el('thrust').value, rudder: el('rudder').value,
+            scale: el('vscale').value
+          };
+          marina.enter(env.harborMode);
+          if(env.harborMode && lastSurface==='x500')lastSurface='usv175';
+          env.patrolIdx = 0;
+          const firstEntry = loadVersion === 0;
+          // Keep explicit inspection links and the expanded case camera intact.
+          const focused=firstEntry ? !!initialView || url.has('manual') : room.sameCase(mode) && !room.visible;
+          room.select(mode,focused);
+          const selection = selectVessel(trialMode ? 'catamaran' : teamMode ? el('leaderType').value : mode === 'subsea' ? lastSub : lastSurface);
+          // Preserve explicit camera / docking drill links, including ?view=dock.
+          if (env.harborMode && !(firstEntry && ((initialView && initialView !== 'chart') || url.has('slip'))))
+            explorer.startOnIsland(returnDoor ? 'door' : firstEntry && (['crane','apron','door','fish','angler','ladder','wind','subdock','dive','cockpit'].includes(url.get('walk')) ? url.get('walk') : url.get('walk') === 'lighthouse'));
+          return selection;
+        }
+        el('harbor').onclick = () => selectScene('harbor');
+        el('surface').onclick = () => selectScene('surface');
+        el('subsea').onclick = () => selectScene('subsea');
+        el('scan3d').onchange = () => (sensors.group.visible = el('scan3d').checked && sensors.enabled);
+        el('track').onchange = () => (trailLine.visible = el('track').checked);
+        trailLine.visible = probeGroup.visible = sensors.group.visible = false;
+        function meetingView(low) {
+          view(false);
+          el('homeView').classList.remove('active');
+          el(low ? 'trialLow' : 'trialWide').classList.add('active');
+          el('followCam').checked = false;
+          camTarget.set(-145, 0, low ? .24 : 0);
+          camPitch = low ? .094 : 1.35;
+          camYaw = low ? -2.68 : -Math.PI / 2;
+          camDist = 104;
+        }
+        el('trialWide').onclick = () => meetingView(false);
+        el('trialLow').onclick = () => meetingView(true);
+        function underwaterFocus() {
+          if (activeKey === 'uvdms') return -.11;
+          if (activeKey === 'newton' || activeKey === 'bluerov2') return -.045;
+          return camera.aspect < .78 ? -.23 : -.51;
+        }
+        function view(closeup) {
+          explorer.exit();
+          el('trialWide').classList.remove('active');
+          el('trialLow').classList.remove('active');
+          el('motorView').classList.remove('active');
+          el('wakeView').classList.remove('active');
+          el('jetView').classList.remove('active');
+          const sub = activeSpec.mode === 'uuv';
+          siteView = '';
+          for (const b of teamViews) b.classList.remove('active');
+          el('chaseView').classList.remove('active');
+          el('hullView').classList.remove('active');
+          berthClose = false;
+          for (const button of siteButtons) button.classList.remove('active');
+          detail = closeup;
+          el('cottageView').classList.remove('active');
+          el('buoyView').classList.remove('active');
+          el('reefView').classList.remove('active');
+          el('bedView').classList.remove('active');
+          el('shoalView').classList.remove('active');
+          el('profileView').classList.remove('active');
+          el('sideView').classList.remove('active');
+          el('homeView').classList.toggle('active', !detail);
+          el('detailView').classList.toggle('active', detail);
+          el('followCam').checked = !detail;
+          if (detail) {
+            const site = env.inspectionSites.reduce((a, b) =>
+              a.position.distanceToSquared(camTarget) < b.position.distanceToSquared(camTarget) ? a : b
+            );
+            camTarget.copy(sub ? site.position : env.towerTarget);
+            camYaw = sub ? -0.59 : -1.34;
+            camDist = sub ? 2.73 : 45;
+            camPitch = sub ? 0.56 : 0.225;
+          } else {
+            camTarget.set(
+              coupler.east,
+              coupler.north,
+              coupler.z +
+                (sub
+                  ? underwaterFocus()
+                  : activeKey === 'tender' ? .85 : activeKey === 'catamaran' ? 0.27 : activeKey === 'sailboat'
+                    ? 2.36
+                    : activeKey === 'launch'
+                      ? 1.786
+                      : activeKey === 'ship'
+                        ? 1.6
+                        : activeKey==='x500'?0:0.81)
+            );
+            camYaw = sub ? -coupler.heading - 0.36 : activeKey === 'sailboat' ? -0.59 : -0.82;
+            camDist = activeSpec.camDist;
+            camPitch = sub ? 0.24 : 0.005;
+            if(activeKey==='x500'){camYaw=-1.05;camPitch=.31;}
+            if (['newton','uvdms','bluerov2'].includes(activeKey)) {
+              camYaw = Math.PI / 2 - coupler.heading - (activeKey === 'uvdms' ? .57 : .94);
+              camPitch = activeKey === 'uvdms' ? .20 : .32;
+            }
+            if (activeKey === 'tender') {
+              camYaw = Math.PI / 2 - coupler.heading + 2.43;
+              camPitch = .297;
+            }
+            if (activeKey === 'catamaran') {
+              camYaw = Math.PI / 2 - coupler.heading - 0.77;
+              camPitch = 0.205;
+            }
+            if (activeKey === 'launch') {
+              camYaw = Math.PI / 2 - coupler.heading + 0.396;
+              camPitch = 0.009;
+            }
+            if (teamMode) {
+              camYaw = Math.PI / 2 - coupler.heading + 2.74;
+              camPitch = 0.49;
+              camDist = 22.7;
+              el('teamFollow').checked = true;
+            }
+            if (env.harborMode) {
+              camYaw = 2.87;
+              camPitch = 0.32;
+            }
+          }
+        }
+        function showSite(key) {
+          view(false);
+          siteView = key;
+          detail = true;
+          el('followCam').checked = false;
+          el('homeView').classList.remove('active');
+          el(key + 'View').classList.add('active');
+          const [x, y, z, yaw, pitch, distance] = site.views[key];
+          camTarget.set(x, y, z);
+          camYaw = yaw;
+          camPitch = pitch;
+          camDist = distance;
+        }
+        for (const b of siteButtons) b.onclick = () => showSite(b.dataset.site);
+        el('cottageView').onclick = () => {
+          view(true);
+          const site = env.islands.find((isl) => isl.lighthouse);
+          camTarget.set(site.x + 0.2, site.y - 0.5, 7.3);
+          camDist = 13.8;
+          camYaw = -0.745;
+          camPitch = 0.057;
+          el('detailView').classList.remove('active');
+          el('cottageView').classList.add('active');
+        };
+        el('buoyView').onclick = () => {
+          view(true);
+          const b = env.buoys[1];
+          camTarget.set(b.x, b.y, b.group.position.z + 0.88);
+          camYaw = -0.19;
+          camPitch = 0.095;
+          camDist = 4.21;
+          el('detailView').classList.remove('active');
+          el('buoyView').classList.add('active');
+        };
+        el('reefView').onclick = () => {
+          view(true);
+          const r = env.reefs[2];
+          camTarget.set(r.x, r.y, 0.62);
+          camYaw = 0.39;
+          camPitch = 0.19;
+          camDist = 7.45;
+          el('detailView').classList.remove('active');
+          el('reefView').classList.add('active');
+        };
+        el('shoalView').onclick = () => {
+          view(true);
+          camTarget.set(-36, 34, 4.4);
+          camYaw = -1.18;
+          camPitch = 0.858;
+          camDist = 65;
+          el('detailView').classList.remove('active');
+          el('shoalView').classList.add('active');
+        };
+        el('bedView').onclick = () => {
+          view(false);
+          camPitch = 0.89;
+          camYaw = 1.46;
+          camDist = 12;
+          el('homeView').classList.remove('active');
+          el('bedView').classList.add('active');
+        };
+        el('profileView').onclick = () => {
+          view(false);
+          el('homeView').classList.remove('active');
+          el('profileView').classList.add('active');
+          camYaw = -coupler.heading;
+          camDist = activeKey === 'tender' ? 10.4 : activeKey === 'launch' ? 23.2 : activeKey === 'catamaran' ? 3.13 : activeKey === 'submarine' ? 2.36 : 2.18;
+          if (activeSpec.mode === 'uuv') camTarget.z = coupler.z + 0.016;
+          camPitch = activeKey === 'launch' ? 0.06 : 0.042;
+        };
+        el('sideView').onclick = () => {
+          view(false);
+          el('homeView').classList.remove('active');
+          el('sideView').classList.add('active');
+          camYaw = -coupler.heading;
+          camDist = 8.8;
+          camPitch = 0.243;
+        };
+        el('hullView').onclick = () => {
+          view(false);
+          camYaw = Math.PI / 2 - coupler.heading + 0.89;
+          camPitch = 0.214;
+          camDist = 12.2;
+          el('homeView').classList.remove('active');
+          el('hullView').classList.add('active');
+        };
+        el('motorView').onclick = () => {
+          view(false);
+          camYaw = Math.PI * 1.5 - coupler.heading + .48;
+          camPitch = .305;
+          camDist = 3.99;
+          el('homeView').classList.remove('active');
+          el('motorView').classList.add('active');
+        };
+        el('wakeView').onclick = () => {
+          view(false);
+          el('homeView').classList.remove('active');
+          el('wakeView').classList.add('active');
+        };
+        el('jetView').onclick = () => {
+          view(false);
+          camYaw = Math.PI * 1.5 - coupler.heading + 0.34;
+          camPitch = 0.26;
+          camDist = 4.95;
+          el('homeView').classList.remove('active');
+          el('jetView').classList.add('active');
+        };
+        el('chaseView').onclick = () => {
+          view(false);
+          camYaw = Math.PI * 1.5 - coupler.heading;
+          camPitch = 0.203;
+          camDist = activeKey === 'tender' ? 10.5 : 18;
+          el('homeView').classList.remove('active');
+          el('chaseView').classList.add('active');
+        };
+        teamViews.forEach(
+          (button, index) =>
+            (button.onclick = () => {
+              view(false);
+              el('homeView').classList.remove('active');
+              button.classList.add('active');
+              camYaw = Math.PI / 2 - coupler.heading + (index === 2 ? -2.61 : index === 1 ? 2.61 : Math.PI);
+              camPitch = index ? 0.22 : 1.47;
+              camDist = index ? 7.9 : 32;
+            })
+        );
+        el('homeView').onclick = () => view(false);
+        el('detailView').onclick = () => view(true);
+        el('followCam').onchange = () => {
+          el('motorView').classList.remove('active');
+          el('wakeView').classList.remove('active');
+          el('jetView').classList.remove('active');
+          el('trialWide').classList.remove('active');
+          el('trialLow').classList.remove('active');
+          if (['tender','launch'].includes(activeKey) && !env.harborMode) {
+            el('hullView').classList.remove('active');
+            el('chaseView').classList.remove('active');
+            if (el('followCam').checked) view(false);
+          }
+          if (el('followCam').checked && detail) view(false);
+          if (el('bedView').classList.contains('active')) return;
+          el('sideView').classList.remove('active');
+          el('homeView').classList.toggle('active', el('followCam').checked);
+        };
+        // The visibility control is the approximate range at which an object
+        // retains 5% contrast in the exponential squared fog model.
+        const presets = {
+          sunset: { range: 380, cloud: .1, rain: 0, sky: .53, sun: 1.24, fog: [.92,.63,.49] },
+          clear: { range: 400, cloud: 0, rain: 0, sky: 0.71, sun: 1.16, fog: [0.77, 0.868, 0.92] },
+          overcast: { range: 300, cloud: 0.88, rain: 0, sky: 0.84, sun: 0.48, fog: [0.71, 0.77, 0.81] },
+          drizzle: { range: 210, cloud: 0.91, rain: 0.4, sky: 0.76, sun: 0.32, fog: [0.64, 0.715, 0.76] },
+          rain: { range: 110, cloud: 1, rain: 1, sky: 0.56, sun: 0.18, fog: [0.5, 0.59, 0.65] },
+          fog: { range: 75, cloud: 0.7, rain: 0, sky: 0.82, sun: 0.34, fog: [0.818, 0.862, 0.875] }
+        };
+        const nightFog = [.121, .213, .298];
+        let conditions = presets.clear;
+        function syncWeather(reset,blend) {
+          conditions = blend || presets[el('weather').value];
+          const night = document.body.classList.contains('night-nav');
+          common.nightMode.value = night ? 1 : 0;
+          const sunset=!night && conditions===presets.sunset;
+          common.dusk.value=sunset?1:0;
+          sun.position.set(...(sunset?[.76,.63,.183]:[.78,.12,.62])).normalize().multiplyScalar(132);
+          common.sunlight.value.copy(sun.position).normalize();
+          sun.color.setHex(night ? 0x93bbff : sunset?0xffae69:0xfff0d6);
+          skyLight.color.setHex(night ? 0x91bfff : sunset?0xceceff:0xd9efff);
+          renderer.shadowMap.needsUpdate=true;
+          const slider = el('visibility');
+          if (reset) slider.value = conditions.range;
+          paintRange(slider);
+          const range = Number(slider.value);
+          el('visibilityV').textContent = range + ' m';
+          common.air.value.set(
+            conditions.cloud,
+            conditions.rain,
+            Math.sqrt(-Math.log(0.05)) / range,
+            1 - T.MathUtils.smoothstep(range, 45, 260)
+          );
+          common.haze.value.setRGB(...(night ? nightFog : conditions.fog)).convertSRGBToLinear();
+          const coastOpacity = T.MathUtils.smoothstep(range, 170, 390);
+          env.horizon.visible = coastOpacity > 0;
+          for (const band of env.horizon.children) {
+            band.material.userData.dayTint ??= band.material.color.clone();
+            band.material.color.copy(band.material.userData.dayTint);
+            if(night)band.material.color.multiply(new T.Color(.063,.106,.181));
+            else if(sunset)band.material.color.multiply(new T.Color(.77,.42,.41));
+            band.material.transparent = true;
+            band.material.opacity = coastOpacity;
+          }
+        }
+        el('weather').onchange = () => syncWeather(true);
+        el('visibility').oninput = () => syncWeather(false);
+        // Camera-relative rain volume, advected in world coordinates. No screen overlay.
+        const rainGeo = new T.BufferGeometry();
+        const seeds = [],
+          ends = [];
+        for (let i = 0; i < 3900; i++) {
+          const x = Math.random(),
+            y = Math.random(),
+            z = Math.random();
+          seeds.push(x, y, z, x, y, z);
+          ends.push(0, 1);
+        }
+        rainGeo.setAttribute('position', new T.Float32BufferAttribute(seeds, 3));
+        rainGeo.setAttribute('endPoint', new T.Float32BufferAttribute(ends, 1));
+        const showers = new T.LineSegments(
+          rainGeo,
+          new T.ShaderMaterial({
+            uniforms: { seconds: clock, air: common.air },
+            transparent: true,
+            depthWrite: false,
+            vertexShader: `
+            attribute float endPoint;
+            uniform vec4 air;
+            uniform float seconds;
+            varying float alpha;
+            void main(){
+              vec3 s=position.xyz;
+              vec3 velocity=vec3(2.8,-1.6,-9.-4.*s.x);
+              vec3 span=vec3(30.,30.,24.);
+              vec3 offset=mod(s*span+seconds*velocity-cameraPosition,span)-.5*span;
+              vec3 p=cameraPosition+offset+velocity*.022*endPoint;
+              float range=length(offset);
+              alpha=(.12+.19*s.z)*air.y*smoothstep(.6,2.,range)*(1.-smoothstep(8.,15.,range))*smoothstep(0.,.5,p.z);
+              gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+            }`,
+            fragmentShader: `varying float alpha;void main(){gl_FragColor=vec4(.83,.9,.96,alpha);}`
+          })
+        );
+        showers.frustumCulled = false;
+        showers.renderOrder = 30;
+        scene.add(showers);
+        const configureWater = (below,eye=camera) => {
+          const depth=below?Math.min(1,-eye.position.z/12):0;
+          const night = common.nightMode.value;
+          const transmission=Math.exp(-depth*.52)*(1-.23*common.dusk.value);
+          scene.fog.color.setRGB(...(below ? [0.039*transmission, 0.274*transmission, 0.342*transmission] : night ? nightFog : conditions.fog));
+          scene.fog.density = below ? 0.05+.018*depth : common.air.value.z;
+          if (below) {
+            // r149 applies mesh fog after output encoding. The sky and the
+            // refracting surface mix in linear space, so decode just once.
+            common.waterFog.value.copy(scene.fog.color);
+            if (T.ColorManagement.legacyMode) common.waterFog.value.convertSRGBToLinear();
+            common.waterExtinction.value = scene.fog.density;
+          }
+          env.plankton.visible = below;
+          env.coast.visible = !below;
+          showers.visible = !below && conditions.rain > 0;
+          skyLight.intensity = below ? .95*transmission : conditions.sky * (night ? .37 : 1);
+          sun.intensity = below ? 1.39*transmission : conditions.sun * (night ? .2 : 1);
+        };
+
+        function syncVesselURL(key) {
+          const dest = new URL(location.href);
+          if (!['http:', 'https:'].includes(dest.protocol)) return;
+          const params = dest.searchParams;
+          for (const k of ['scene','view','vessel','leader','slip','manual','walk']) params.delete(k);
+          if (teamMode || trialMode) {
+            params.set('scene', teamMode ? 'team' : 'encounter');
+            if (teamMode) params.set('leader', key);
+          } else {
+            params.set('vessel', key);
+            if (env.harborMode) params.set('scene','harbor');
+          }
+          history.replaceState(history.state, '', dest);
+        }
+        async function selectVessel(key) {
+          const version = ++loadVersion;
+          if (version > 1) syncVesselURL(key);
+          chart?.reset();
+          escort.stop();
+          otterFleet?.hide();
+          trial = null;
+          env.escortMembers = null;
+          const collective = teamMode || trialMode;
+          document.body.classList.toggle('teamMode', collective);
+          document.body.classList.toggle('trialMode', trialMode);
+          el('teamNav').classList.toggle('active', collective);
+          el('teamOverlay').hidden = el('teamSettings').hidden = !collective;
+          el('trialWide').hidden = el('trialLow').hidden = el('trialSettings').hidden = !trialMode;
+          el('openTrial').hidden = collective || env.harborMode || key !== 'catamaran';
+          el('escortChoice').setAttribute('aria-pressed', String(teamMode));
+          el('trialChoice').setAttribute('aria-pressed', String(trialMode));
+          el('teamCard').title = trialMode ? '查看会遇进度或选择任务' : '调整队形、航速与间距';
+          for (const b of teamViews) b.hidden = !teamMode;
+          el('homeView').textContent = trialMode ? 'OT-01 跟随' : teamMode ? '编队跟随' : '载具跟随';
+          shipVisual.scale.setScalar(collective ? 1 : Number(el('vscale').value));
+          lastScan = lastCam = -Infinity;
+          scanDt = 0;
+          activeKey = key;
+          explorer.exit();
+          surveyPanel.select(key === 'submarine',env);
+          el('manipulator').hidden=key!=='uvdms';
+          el('clawPanel').hidden=key!=='newton';
+          el('flightPanel').hidden=key!=='x500';
+          nextAdvice=0;
+          spray.reset();
+          wash.hide();
+          wakeTrack.hide();
+          jet.reset();
+          jetReadAt = -Infinity;
+          lowerMotor();
+          tilt = 0;
+          motor.reset();
+          if (env.harborMode) {
+            el('autoPilot').checked = false;
+            el('thrust').value = el('rudder').value = 0;
+            el('vscale').value = 1;
+            el('vscale').dispatchEvent(new Event('input'));
+          }
+          const hasJet = key === 'launch', hasMotor = key === 'tender';
+          el('motorView').hidden = el('motorStatus').hidden = el('motorHeading').hidden = !hasMotor;
+          el('wakeView').hidden = !hasJet && !hasMotor;
+          el('jetView').hidden = el('jetControls').hidden = el('jetsHeading').hidden = !hasJet;
+          document.querySelector('label[for="rudder"]').textContent = hasJet ? '喷嘴偏角 (°)' : hasMotor ? '转机角 (°)' : key==='x500'?'转向指令 (°)': '舵角 (°)';
+          document.querySelector('label[for="thrust"]').textContent = hasJet ? '泵喷推力' : hasMotor ? '油门' : key==='x500'?'前进指令': '推进推力 (N)';
+          el('thrust').min = hasJet ? 0 : -20;
+          bucket.value = 0;
+          syncControls();
+          el('chaseView').hidden = (!hasJet && !hasMotor) || env.harborMode;
+          el('hullView').hidden = !hasJet || env.harborMode;
+          activeSpec = VESSEL_SPECS[key];
+          document
+            .querySelectorAll('.vessel-tabs button')
+            .forEach((b) => b.classList.toggle('active', b.dataset.vessel === key));
+          syncTerrainControls();
+          el('windSpeedRow').style.display = activeSpec.mode === 'sailboat' ? 'flex' : 'none';
+          el('windDirRow').style.display = activeSpec.mode === 'sailboat' ? 'flex' : 'none';
+          const sub = activeSpec.mode === 'uuv';
+          el('fishRow').hidden = !sub;
+          el('weatherRow').hidden = sub;
+          if (sub) lastSub = key;
+          else if (!collective) lastSurface = key;
+          el('surface').classList.toggle('active', !collective && !sub && !env.harborMode);
+          el('harbor').classList.toggle('active', env.harborMode);
+          for (const b of siteButtons) b.hidden = !env.harborMode;
+          el('profileView').hidden = !sub && !hasJet && !hasMotor && key !== 'catamaran';
+          el('sideView').hidden = !sub;
+          el('detailView').hidden = env.harborMode;
+          el('subsea').classList.toggle('active', sub);
+          el('scanLabel').textContent = sub ? '成像声呐' : '激光雷达';
+          el('detailView').textContent = sub ? '管道近景' : '灯塔近景';
+          document
+            .querySelectorAll('.vessel-tabs [data-vessel]')
+            .forEach((b) => (b.hidden = (VESSEL_SPECS[b.dataset.vessel].mode === 'uuv') !== sub ||
+              (env.harborMode && b.dataset.vessel==='x500')));
+          el('bedView').hidden = sub || env.harborMode;
+          el('shoalView').hidden = sub || env.harborMode;
+          el('cottageView').hidden = sub || env.harborMode;
+          el('buoyView').hidden = sub || env.harborMode;
+          el('reefView').hidden = sub || env.harborMode;
+          if (collective)
+            for (const name of ['detail', 'cottage', 'buoy', 'reef', 'bed', 'shoal'])
+              el(name + 'View').hidden = true;
+          instruments.syncView();
+          if (activeSpec.mode === 'uuv') {
+            env.pipeIdx = 1;
+            env.pipeDirection = 1;
+            if (!env.harborMode && el('thrust').value === '0') {
+              el('thrust').value = 16;
+              el('thrustV').textContent = '16';
+            }
+            const start = env.route.getPointAt(0.023);
+            const tangent = env.route.getTangentAt(0.023);
+            const Underwater = key === 'submarine' ? window.SurveyDynamics : UUVWaveCoupler;
+            coupler = new Underwater({
+              ...activeSpec.couplerOpts,
+              u: key === 'submarine' ? (el('autoPilot').checked ? .95 : 0) : .8,
+              east: start.x,
+              north: start.y,
+              heading: Math.atan2(tangent.x, tangent.y),
+              depth: el('terrainFollow').checked
+                ? -env.seabedZ(start.x+(key==='submarine'?1.6*tangent.x:0), start.y+(key==='submarine'?1.6*tangent.y:0)) - Number(el('clearance').value)
+                : Number(el('depth').value)
+            });
+          } else if (key==='x500'){
+            coupler=new window.X500Flight();
+          } else if (activeSpec.mode === 'sailboat') {
+            el('thrust').value = 0;
+            el('thrustV').textContent = '0';
+            coupler = new SailboatWaveCoupler(activeSpec.couplerOpts);
+          } else {
+            if (!env.harborMode && el('thrust').value === '0') {
+              el('thrust').value = 16;
+              el('thrustV').textContent = '16';
+            }
+            coupler =
+              key === 'tender' ? motor.createBoat(VesselWaveCoupler, activeSpec.couplerOpts) :
+              key === 'launch'
+                ? jet.createBoat(env.harborMode ? VesselWaveCoupler : window.LaunchDrive, activeSpec.couplerOpts)
+                : new VesselWaveCoupler(activeSpec.couplerOpts);
+          }
+          if (teamMode) {
+            sizeLeader();
+            env.escortMembers = escort.begin(coupler).members;
+          } else if (trialMode) {
+            const rest = Array.from({ length: 19 }, () => new VesselWaveCoupler(activeSpec.couplerOpts));
+            trial = new window.OtterEncounter([coupler, ...rest]);
+            env.escortMembers = trial.members;
+            lastTrialUpdate = -Infinity;
+            el('teamMode').textContent = '20 艇避碰';
+          }
+          el('berthTools').hidden = !env.harborMode || key === 'sailboat';
+          if (env.harborMode) {
+            env.patrolIdx = 0;
+            marina.select(key,coupler);
+            berthSelect.dataset.vesselKey = key;
+            berthSelect.value = site.berth.id;
+            configureBerth(key);
+            startOutside = false;
+            bowIn = Math.sin(coupler.heading)>0;
+            el('bowDir').textContent = bowIn ? '船艏朝岸 →' : '← 船艏朝海';
+            el('practiceIn').classList.remove('active');
+            el('practiceOut').classList.add('active');
+          }
+          rangeInputs.forEach(paintRange);
+          if (env.harborMode) showSite('dock');
+          else if (trialMode) el('trialWide').click();
+          else view(false);
+          trailCount = 0;
+          trailGeo.setDrawRange(0, 0);
+          for (const m of probeMeshes) m.scale.setScalar(activeSpec.probeRadius);
+
+          shipVisual.clear();
+          activeProp = null;
+          el('loadingBadge').textContent = '正在载入模型…';
+          el('loadingBadge').style.display = 'none';
+          try {
+            const requested = env.harborMode ? marina.keys : teamMode ? [key,'usv175'] : [key];
+            if (requested.some(k=>!modelCache.has(k))) {
+              el('loadingBadge').style.display = 'block';
+              await Promise.all(requested.map(marina.load));
+              if (version !== loadVersion) return;
+            }
+            marina.sync();
+            if (teamMode) escort.attach(modelCache.get('usv175').group);
+            const entry = modelCache.get(key);
+            if (trial) {
+              // Only OT-01 is inspected up close. The rest use one lighter instanced mesh.
+              if (!modelCache.has('otter-fleet')) {
+                try {
+                  const fleetMesh = await loadOtterBody('otter-fleet');
+                  if (version !== loadVersion) return;
+                  modelCache.set('otter-fleet', fleetMesh);
+                } catch (error) {
+                  if (version !== loadVersion) return;
+                  console.warn('Otter fleet mesh unavailable, using the individual mesh', error);
+                }
+              }
+              otterFleet ??= window.createOtterGroup(T, scene, waveField);
+              otterFleet.attach((modelCache.get('otter-fleet') || entry).group);
+            }
+            shipVisual.add(entry.group);
+            activeProp = entry.spinProp || null;
+            if(key==='uvdms')entry.controls(el('manipulator'),paintRange);
+            if(key==='newton')el('claw').oninput();
+            el('loadingBadge').style.display = 'none';
+          } catch (err) {
+            if (version !== loadVersion) return;
+            console.error('Failed to load vessel', key, err);
+            el('loadingBadge').textContent = '模型载入失败: ' + err.message;
+          }
+        }
+
+        document.querySelectorAll('.vessel-tabs button').forEach((btn) => {
+          btn.addEventListener('click', () => selectVessel(btn.dataset.vessel));
+        });
+
+        function syncWaves() {
+          const hs = parseFloat(el('hs').value);
+          const tp = parseFloat(el('tp').value);
+          const dir = parseFloat(el('dir').value);
+          el('hsV').textContent = hs.toFixed(2);
+          el('tpV').textContent = tp.toFixed(1);
+          el('dirV').textContent = dir.toFixed(0) + '°';
+          rangeInputs.forEach(paintRange);
+          env.seaState.value = hs;
+          waveField.configure(hs, tp, dir);
+          waveField.fillUniforms(waveUniforms);
+        }
+        ['hs', 'tp', 'dir'].forEach((id) => el(id).addEventListener('input', syncWaves));
+        el('depth').addEventListener(
+          'input',
+          () => (el('depthV').textContent = parseFloat(el('depth').value).toFixed(1) + ' m')
+        );
+        el('windSpeed').addEventListener(
+          'input',
+          () => (el('windSpeedV').textContent = parseFloat(el('windSpeed').value).toFixed(1))
+        );
+        el('windDir').addEventListener('input', () => (el('windDirV').textContent = el('windDir').value + '°'));
+        el('thrust').addEventListener('input', () => showThrust());
+        el('rudder').addEventListener('input', () => (el('rudderV').textContent = el('rudder').value + '°'));
+        el('vscale').addEventListener('input', () => {
+          const s = parseFloat(el('vscale').value);
+          el('vscaleV').textContent = s.toFixed(1) + 'x';
+          shipVisual.scale.setScalar(s);
+        });
+        el('showProbes').addEventListener('change', (e) => (probeGroup.visible = e.target.checked));
+        el('showSensors').addEventListener('change', (e) => {
+          sensors.setEnabled(e.target.checked);
+          el('scan3d').onchange();
+          el('sensorHud').style.display = e.target.checked ? 'flex' : 'none';
+        });
+
+        // Only the free-roaming harbour has a changing forecast. Preserve
+        // repeatable wave settings in the navigation and inspection labs.
+        const forecast=el('rollingWeather');
+        let restoreSea=null,front=null,waitWeather=0;
+        const changeable=['clear','overcast','drizzle','fog'];
+        function seaControls(){
+          return ['weather','visibility','hs','tp','dir'].map(id=>el(id).value);
+        }
+        function enterForecast(harbor){
+          el('forecastRow').hidden=!harbor;
+          if(harbor&&!restoreSea){
+            restoreSea=seaControls();
+            if(forecast.checked)startForecast();
+          }else if(!harbor&&restoreSea){
+            const fields=['weather','visibility','hs','tp','dir'];
+            fields.forEach((id,i)=>el(id).value=restoreSea[i]);
+            restoreSea=front=null;syncWaves();syncWeather(false);
+          }
+        }
+        function startForecast(){
+          front=null;waitWeather=38+Math.random()*26;
+          el('hs').value=(2+Math.floor(Math.random()*6))*.05;
+          syncWaves();
+        }
+        function manualSea(){
+          if(!env.harborMode)return;
+          forecast.checked=false;
+          if(front)syncWeather(false);
+          front=null;
+        }
+        forecast.onchange=()=>forecast.checked?startForecast():manualSea();
+        for(const id of ['weather','visibility','hs','tp','dir','btnRough','btnCalm']){
+          el(id).addEventListener(id.startsWith('btn')?'click':'input',manualSea,true);
+        }
+        function advanceForecast(dt){
+          if(!env.harborMode||!forecast.checked||!dt)return;
+          if(!front){
+            waitWeather-=dt;if(waitWeather>0)return;
+            const choices=changeable.filter(k=>k!==el('weather').value);
+            const next=choices[Math.floor(Math.random()*choices.length)];
+            const from=+el('hs').value;
+            const waves=[.10,.15,.20,.25,.30,.35,.40].filter(v=>Math.abs(v-from)>.07);
+            front={a:conditions,b:presets[next],next,from,to:waves[Math.floor(Math.random()*waves.length)],
+              range:+el('visibility').value,time:0,last:-1};
+          }
+          const f=front;f.time+=dt;
+          if(f.time<12&&f.time-f.last<.25)return;
+          f.last=f.time;
+          const u=T.MathUtils.smoothstep(f.time,0,12),mix=(a,b)=>a+(b-a)*u;
+          const hs=Math.round(mix(f.from,f.to)*20)/20;
+          if(hs!==+el('hs').value){el('hs').value=hs;syncWaves();}
+          el('visibility').value=mix(f.range,f.b.range);
+          if(f.time>=12){
+            el('weather').value=f.next;syncWeather(true);
+            front=null;waitWeather=65+Math.random()*55;
+          }else{
+            const blended={fog:f.a.fog.map((n,i)=>mix(n,f.b.fog[i]))};
+            for(const key of ['sky','cloud','rain','sun'])blended[key]=mix(f.a[key],f.b[key]);
+            syncWeather(false,blended);
+          }
+        }
+        el('btnCalm').addEventListener('click', () => {
+          el('hs').value = 0;
+          syncWaves();
+        });
+        el('btnRough').addEventListener('click', () => {
+          el('hs').value = 1.4;
+          el('tp').value = 4.5;
+          el('dir').value = 65;
+          syncWaves();
+          if (paused) el('togglePlay').click();
+        });
+        el('btnReset').addEventListener('click', () => {
+          env.patrolIdx = 0;
+          if (env.harborMode && activeSpec.mode === 'surface' && !el('autoPilot').checked)
+            practice(startOutside, bowIn);
+          else selectVessel(activeKey);
+        });
+
+        let simTime = 0;
+        let prevMs = performance.now();
+        const camTarget = new T.Vector3(0, 0, 0);
+
+        // CAM-01 is a 200px monitor, not a second full-rate viewport. Keep
+        // its texture between updates and only composite a quad on other frames.
+        let monitor;
+        const copyOrigin = new T.Vector2(),
+          savedFrame = { value: null };
+        const insetScene = new T.Scene(),
+          insetCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+        insetScene.add(
+          new T.Mesh(
+            new T.PlaneGeometry(2, 2),
+            new T.ShaderMaterial({
+              uniforms: { savedFrame },
+              depthTest: false,
+              depthWrite: false,
+              vertexShader:
+                'varying vec2 texCoord; void main(){ texCoord=uv; gl_Position=vec4(position.xy,0.,1.); }',
+              fragmentShader:
+                'uniform sampler2D savedFrame; varying vec2 texCoord; void main(){gl_FragColor=texture2D(savedFrame,texCoord);}'
+            })
+          )
+        );
+        let lastCam = -Infinity,
+          lastScan = -Infinity,
+          scanDt = 0;
+        function updateMonitor(nowMs, pose, sub) {
+          const rect = el('fpvFrame').getBoundingClientRect();
+          if (!rect.width || !rect.height || getComputedStyle(el('sensorHud')).visibility === 'hidden') return;
+          const left = Math.round(rect.left),
+            bottom = Math.round(innerHeight - rect.bottom),
+            w = Math.round(rect.width),
+            h = Math.round(rect.height);
+          // Draw directly into the display's scissor rectangle. This shares the
+          // main sRGB shader variants, including the materials on shore.
+          const density = renderer.getPixelRatio();
+          const fw = Math.floor(w * density),
+            fh = Math.floor(h * density);
+          if (
+            fw < 1 ||
+            fh < 1 ||
+            left < 0 ||
+            bottom < 0 ||
+            left + w > innerWidth + 1 ||
+            bottom + h > innerHeight + 1
+          )
+            return;
+          if (!monitor || monitor.image.width !== fw || monitor.image.height !== fh) {
+            monitor?.dispose();
+            monitor = savedFrame.value = new T.FramebufferTexture(fw, fh, T.RGBAFormat);
+            lastCam = -Infinity;
+          }
+          renderer.setScissorTest(true);
+          renderer.setViewport(left, bottom, w, h);
+          renderer.setScissor(left, bottom, w, h);
+          if (nowMs - lastCam >= display.monitorMs) {
+            lastCam = nowMs;
+            const fpv = sensors.fpvCam;
+            fpv.aspect = w / h;
+            fpv.updateProjectionMatrix();
+            sky.position.copy(fpv.position);
+            env.horizon.position.copy(fpv.position);
+            configureWater(fpv.position.z < 0,fpv);
+            wildlife.update(simTime, 0, fpv, teamMode || trialMode);
+            env.selectDetail(fpv, true);
+            env.lamp.value.set(pose.east, pose.north, pose.z, sub ? 1 : 0);
+            env.lampDir.value.set(Math.cos(pose.yaw), Math.sin(pose.yaw), -0.63).normalize();
+            shipPivot.visible = false;
+            const hadSpray = spray.points.visible;
+            spray.points.visible = false;
+            const wakeStrength = common.vessel.value.w;
+            common.vessel.value.w = 0;
+            env.frameWater(ocean, fpv, monitorGrid);
+            renderer.render(scene, sensors.fpvCam);
+            renderer.copyFramebufferToTexture(
+              copyOrigin.set(Math.floor(left * density), Math.floor(bottom * density)),
+              monitor
+            );
+            common.vessel.value.w = wakeStrength;
+            shipPivot.visible = true;
+            spray.points.visible = hadSpray;
+          } else {
+            renderer.autoClear = false;
+            renderer.render(insetScene, insetCamera);
+            renderer.autoClear = true;
+          }
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, innerWidth, innerHeight);
+        }
+
+        function animate(nowMs) {
+          requestAnimationFrame(animate);
+          // Keep orbit controls responsive without saturating the GPU while paused.
+          if (paused && !dragging && !explorer.active && !explorer.onFoot && nowMs - prevMs < 80) return;
+          // Only rendered frames advance prevMs. Physics integrates the entire elapsed interval.
+          if (!display.due(nowMs)) return;
+          const dt =
+            paused || !shipVisual.children.length ? 0 : Math.max(0, Math.min(0.12, (nowMs - prevMs) / 1000));
+          prevMs = nowMs;
+          display.measure(nowMs, dt);
+          simTime += dt;
+          advanceForecast(dt);
+          clock.value = simTime;
+          el('simClock').textContent = [simTime / 3600, (simTime / 60) % 60, simTime % 60]
+            .map((n) => String(Math.floor(n)).padStart(2, '0'))
+            .join(':');
+
+          let force = parseFloat(el('thrust').value);
+          let rudderRad = (parseFloat(el('rudder').value) * Math.PI) / 180;
+          let targetDepth = parseFloat(el('depth').value);
+          let patrolOrbit = null, departure = null, auxiliary = false;
+          const windSpeed = parseFloat(el('windSpeed').value);
+          const windDirDeg = parseFloat(el('windDir').value);
+
+          if (trial || escort.active) {
+            force = rudderRad = 0;
+          } else if (chart?.engaged) {
+            force = rudderRad = 0;
+            el('autoStatus').textContent = chart.status;
+            el('autoStatus').style.color = '#61ebd2';
+          } else if (el('autoPilot').checked) {
+            const auto =
+              activeKey==='x500' ? {force:28,rudder:0,label:'灯塔环飞'} : surveyPanel.hold ? { force: 0, rudder: 0, label: '保持航向' } :
+              activeKey === 'launch' && !env.harborMode
+                ? window.patrolLaunch(coupler)
+                : env.computeAutopilot('auto', coupler, activeSpec.mode === 'uuv', overhang());
+            departure = auto.departure || null;
+            auxiliary = !!auto.motoring;
+            if (activeSpec.mode !== 'sailboat' || departure || auxiliary) force = auto.force;
+            rudderRad = auto.rudder;
+            patrolOrbit = auto.orbit;
+            const steer = Math.round((rudderRad * 180) / Math.PI);
+            if (activeKey !== 'launch' && activeKey !== 'submarine') {
+              el('rudderV').textContent = steer + '°';
+            el('rudder').style.setProperty('--fill', (steer + 30) / 0.6 + '%');
+              showThrust(force);
+            el('thrust').style.setProperty('--fill', (force + 20) / 0.65 + '%');
+            }
+            el('autoStatus').textContent = '自主导航 · ' + auto.label;
+            el('autoStatus').style.color = auto.avoiding ? '#ffb84d' : '#61ebd2';
+          } else {
+            el('autoStatus').textContent =
+              env.harborMode && activeKey !== 'sailboat'
+                ? site.berth.id +
+                  (force < 0 || (activeKey === 'launch' && +bucket.value > 50) ? ' 倒车' : ' 手动') +
+                  ' · 横向偏差 ' +
+                  (coupler.north - site.berth.y).toFixed(2) +
+                  ' m'
+                : '手动控制';
+            el('autoStatus').style.color = '#9ab9c7';
+          }
+
+          const motoring = activeKey === 'sailboat' && env.harborMode && (auxiliary || departure ||
+            (Math.abs(force) > .001 && coupler.east > site.berth.tip - coupler.length * .5 - 1 &&
+             Math.abs(coupler.north - site.berth.y) < site.berth.beam * .5));
+          if (motoring && !departure && !auxiliary) el('autoStatus').textContent = site.berth.id + ' · 收帆辅机操纵';
+          const sub = activeSpec.mode === 'uuv';
+          const survey=activeKey==='submarine';
+          const extra=overhang();
+          const flying=activeKey==='x500';
+          if(flying){guard.alert=null;guard.bumpUntil=-1;guard.boat=null;}
+          else guard.scan(coupler, sub, simTime, extra, el('autoPilot').checked ? rudderRad : 0, patrolOrbit, departure);
+          sensors.warning=guard.alert;
+          if (sub && !survey) {
+            if (el('terrainFollow').checked) targetDepth = env.terrainDepth(coupler, Number(el('clearance').value));
+            targetDepth = guard.bottom.depth(coupler, targetDepth, null);
+          }
+          env.update(waveField, simTime);
+          const oldHeading = coupler.heading;
+          const moored = marina.update(simTime,coupler,Math.abs(force)>0.001 || el('autoPilot').checked || chart?.engaged);
+          let pose = !dt || moored
+            ? {
+                east: coupler.east,
+                north: coupler.north,
+                z: coupler.z,
+                yaw: Math.PI / 2 - coupler.heading,
+                roll: coupler.roll,
+                pitch: coupler.pitch
+              }
+            : null;
+          if (dt && !moored) {
+            const count = Math.ceil(dt / 0.035),
+              h = dt / count;
+            const cmd = {
+              outboard: activeKey === 'tender' && !el('autoPilot').checked && !chart?.engaged && !teamMode,
+              tilt01: tilt,
+              planar: (trial || escort.active)?.members[0].command.planar ?? (chart?.engaged ? chart.advance : null),
+              force: activeKey === 'launch' && !env.harborMode && force > 0 ? force * 3.5 : force,
+              rudder: rudderRad,
+              waterjet: activeKey === 'launch' && !el('autoPilot').checked && !chart?.engaged && !teamMode,
+              bucket: Number(bucket.value) / 100,
+              allowAstern: env.harborMode && activeSpec.mode === 'surface',
+              targetDepth,
+              // Motor the sailboat out with sail stowed, then restore the selected wind.
+              windSpeed: motoring ? 0 : windSpeed,
+              windDirDeg
+            };
+            if(survey) surveyPanel.command(coupler,cmd,env,guard.bottom);
+            if(flying){
+              cmd.autoFlight=el('autoPilot').checked;
+              cmd.altitude=+el('flightAltitude').value;
+            }else guard.advise(coupler,cmd,el('autoPilot').checked,simTime);
+            for (let i = 1; i <= count; i++) {
+              const t = simTime - (count - i) * h;
+              if (activeKey === 'tender') {
+                if (liftRequested && !cmd.outboard) lowerMotor();
+                const targetTilt = liftRequested ? 1 : 0;
+                tilt += Math.max(-h*.77, Math.min(h*.77, targetTilt - tilt));
+                cmd.tilt01 = tilt;
+                if (tilt > 0 || liftRequested) cmd.force = 0;
+              }
+              const {east,north,heading,roll,pitch,length,beam,draft,quat,R,z}=coupler;
+              pose = coupler.step(waveField, t, h, cmd);
+              if(!flying && !escort.active && !trial && guard.constrain(coupler,pose,
+                {east,north,heading,roll,pitch,length,beam,draft,quat,R,z},sub,extra,t)){
+                if(chart?.engaged){chart.release();cmd.planar=null;cmd.force=0;}
+              }
+              if (escort.active) escort.step(waveField, t, h);
+              if (trial) for (let i = 1; i < trial.members.length; i++) {
+                const m = trial.members[i];
+                m.boat.step(waveField, t, h, m.command);
+              }
+            }
+          }
+          if (env.harborMode && !moored) marina.record(coupler);
+          if (survey) surveyPanel.show(coupler,nowMs);
+          if(flying)modelCache.get('x500')?.update(simTime);
+          if(nowMs>=nextAdvice){
+            nextAdvice=nowMs+140;
+            const a=guard.alert;
+            const stop=guard.bumpUntil>=simTime;
+            const sensorName=sub?'声呐':a?.shoal?'浅滩':'雷达';
+            const type=a?.reverse?'后方':'前方';
+            const gap=a?type+'净距约 '+a.gap.toFixed(1)+' m':'前方通道畅通';
+            const warning=el('hazardNotice');
+            const notice=stop?'防碰保护 · 已制停':guard.fenderUntil>=simTime?'护舷接触 · 沿边缓行':survey&&coupler.contact?coupler.contact+'接触':
+              survey&&coupler.limiting?coupler.limiting+'净空不足 · 限制下潜':
+              a&&!moored&&!explorer.onFoot&&!teamMode&&!trialMode&&!chart?.engaged?
+              sensorName+' · '+gap+(a.braking?' · 减速制停':el('autoPilot').checked&&!a.dock&&!a.reverse?' · '+(a.turn>0?'右转':'左转')+'避让':''):'';
+            warning.hidden=!notice;
+            if(warning.textContent!==notice)warning.textContent=notice;
+            warning.classList.toggle('danger',stop||!!a?.urgent);
+            el('radarState').textContent=flying?'地面投影 · 仅供观察':gap;
+            el('radarState').classList.toggle('alert',!!a);
+          }
+          if (escort.active) escort.sync();
+          if (trial) {
+            otterFleet?.update(trial.members, simTime);
+            if (nowMs - lastTrialUpdate >= 160) {
+              lastTrialUpdate = nowMs;
+              el('teamState').textContent = trial.arrived === 20 ? '全部到达' : '到达 ' + trial.arrived + '/20';
+              el('trialCount').textContent = trial.arrived + '/20';
+              el('trialAvoid').textContent = trial.avoiding + ' 艘';
+              el('trialMin').textContent = trial.minDistance.toFixed(2) + ' m';
+            }
+          }
+          const tracked = activeKey === 'launch' || activeKey === 'tender';
+          common.trackedWake.value = tracked ? 1 : 0;
+          common.speedFoam.value = tracked ? Math.min(1, Math.max(0, (coupler.u - 0.65) / 5)) : 0;
+          shipPivot.position.set(pose.east, pose.north, pose.z);
+          shipPivot.rotation.set(pose.roll, pose.pitch, pose.yaw, 'ZYX');
+          if (activeKey === 'launch') {
+            modelCache.get('launch')?.setJets?.(jet.angle, jet.bucket);
+            wash.update(shipPivot, shipVisual.scale.x, jet.angle, jet.bucket, jet.flow, simTime, dt);
+            if (!teamMode && nowMs >= jetReadAt) {
+              jetReadAt = nowMs + 90;
+              const degrees = Math.round(jet.angle * 180 / Math.PI);
+              const gate = Math.round(jet.bucket * 100);
+              if (el('autoPilot').checked) {
+                el('rudder').value = degrees;
+                el('thrust').value = jet.flow ** 2 * 45;
+                bucket.value = gate;
+                el('rudderV').textContent = degrees + '°';
+                showGate(gate);
+                showThrust();
+                for (const slider of [el('thrust'), el('rudder'), bucket]) paintRange(slider);
+              } else if (!chart?.engaged) {
+                el('jetStatus').textContent = '实际偏角 ' + degrees + '°　翻斗 ' + gate + '%　纵推 ' +
+                  (jet.fx / 1000).toFixed(1) + ' kN';
+              }
+            }
+          }
+          if (activeKey === 'tender') {
+            modelCache.get('tender')?.setPose(motor.angle, motor.propAngle, tilt);
+            if (nowMs >= jetReadAt) {
+              jetReadAt = nowMs + 110;
+              const label = tilt > 0.995 ? '已抬机' : tilt > 0 ? '升降中' :
+                motor.gear === 0 ? '空挡' : motor.gear < 0 ? '倒挡' : '前进';
+              el('motorStatus').textContent = label + '　桨速 ' + Math.round(Math.abs(motor.rpm)) +
+                ' rpm　实际偏角 ' + Math.round(motor.angle * 180 / Math.PI) + '°';
+            }
+          }
+          if (tracked && shipVisual.children.length)
+            wakeTrack.update(shipPivot, activeSpec.couplerOpts.length * shipVisual.scale.x, coupler.u,
+              activeKey === 'tender' ? motor.flow : jet.flow, activeKey === 'tender', simTime, dt);
+          if (survey) {
+            if(activeProp)activeProp.rotation.x=coupler.phase;
+            modelCache.get('submarine')?.setFins?.(coupler.rudder,coupler.elevator);
+          }else if (activeProp) activeProp.rotation.x += (0.8 + Math.abs(coupler.u) * 8.0) * dt;
+          if (sub && el('showFish').checked) {
+            shoals ??= window.createShoals(T, env, scene);
+            shoals.update(simTime, dt, pose, shipVisual.scale.x, activeSpec.couplerOpts.length);
+          } else if (shoals) shoals.hide();
+          if (sub) updateProfile(pose, nowMs);
+          env.lamp.value.set(pose.east, pose.north, pose.z, sub ? 1 : 0);
+          env.lampDir.value.set(Math.cos(pose.yaw), Math.sin(pose.yaw), -0.63).normalize();
+          common.vessel.value.set(
+            pose.east,
+            pose.north,
+            pose.yaw,
+            sub || flying ? 0 : (coupler.u < 0 ? -1 : 1) * Math.max(0.011, Math.min(1, Math.abs(coupler.u) / (tracked ? 5 : 1)))
+          );
+          common.hullSize.value = flying ? .01 : activeSpec.couplerOpts.length * shipVisual.scale.x;
+          // Offset and half-beam in hull lengths for the 2.00 m survey catamaran.
+          if (activeKey === 'catamaran') common.demiHull.value.set(0.1975, 0.063);
+          else common.demiHull.value.set(0, 0);
+          scanDt += dt;
+          if (sensors.enabled && nowMs - lastScan >= 45) {
+            sensors.update(shipPivot, pose, sub, simTime, scanDt,
+              activeKey === 'submarine' ? activeSpec.couplerOpts.length * shipVisual.scale.x : undefined,!flying);
+            if (activeKey === 'launch') {
+              const scale = shipVisual.scale.x;
+              sensors.fpvCam.position.set(1.82, 0, 3.12).multiplyScalar(scale).applyMatrix4(shipPivot.matrixWorld);
+              sensors.fpvCam.lookAt(
+                new T.Vector3(22, 0, 0.38).multiplyScalar(scale).applyMatrix4(shipPivot.matrixWorld)
+              );
+            }
+            if (activeKey === 'catamaran') {
+              const scale = shipVisual.scale.x;
+              sensors.fpvCam.position.set(-0.05, 0, 0.706).multiplyScalar(scale).applyMatrix4(shipPivot.matrixWorld);
+              sensors.fpvCam.lookAt(new T.Vector3(8, 0, 0.14).multiplyScalar(scale).applyMatrix4(shipPivot.matrixWorld));
+            }
+            if (activeKey === 'tender') {
+              const scale = shipVisual.scale.x;
+              sensors.fpvCam.position.set(1.44, 0, 1.85).multiplyScalar(scale).applyMatrix4(shipPivot.matrixWorld);
+              sensors.fpvCam.lookAt(new T.Vector3(10, 0, .78).multiplyScalar(scale).applyMatrix4(shipPivot.matrixWorld));
+            }
+            lastScan = nowMs;
+            scanDt = 0;
+            if(flying || activeKey==='newton' || activeKey==='uvdms'){
+              const eye=flying?.2:activeKey==='newton'?.19:.55;
+              sensors.fpvCam.position.set(eye,0,flying?-.08:.08).applyMatrix4(shipPivot.matrixWorld);
+              sensors.fpvCam.lookAt(new T.Vector3(3.8,0,flying?-2.3:-.9).applyMatrix4(shipPivot.matrixWorld));
+            }
+            if (instruments.visible()) sensors.drawRadarPPI(el('radarCanvas'), pose);
+            el('uRange').textContent = sensors.lastUSBL.range.toFixed(1) + 'm';
+            el('uBearing').textContent = sensors.lastUSBL.bearingDeg.toFixed(0) + '°';
+            el('uElev').textContent = sensors.lastUSBL.elevDeg.toFixed(0) + '°';
+          }
+          for (let i = 0; i < probeMeshes.length; i++) {
+            if (i < coupler.lastProbes.length) {
+              const p = coupler.lastProbes[i];
+              probeMeshes[i].visible = true;
+              probeMeshes[i].position.set(p.x, p.y, p.z);
+            } else {
+              probeMeshes[i].visible = false;
+            }
+          }
+
+          if (Math.floor(simTime * 15) !== Math.floor((simTime - dt) * 15)) {
+            if (trailCount < trailMax) {
+              trailPos[trailCount * 3] = pose.east;
+              trailPos[trailCount * 3 + 1] = pose.north;
+              trailPos[trailCount * 3 + 2] = pose.z + 0.03;
+              trailCount++;
+            } else {
+              trailPos.copyWithin(0, 3);
+              trailPos[(trailMax - 1) * 3] = pose.east;
+              trailPos[(trailMax - 1) * 3 + 1] = pose.north;
+              trailPos[(trailMax - 1) * 3 + 2] = pose.z + 0.03;
+            }
+            trailGeo.setDrawRange(0, trailCount);
+            trailGeo.attributes.position.needsUpdate = true;
+          }
+
+          const profile = el('profileView').classList.contains('active');
+          const deckCamera = el('wakeView').classList.contains('active');
+          const motorClose = el('motorView').classList.contains('active');
+          const jetClose = el('jetView').classList.contains('active') || motorClose;
+          const launchClose = el('hullView').classList.contains('active');
+          const leadScale = teamMode ? shipVisual.scale.x : 1;
+          const wing =
+            teamMode &&
+            (teamViews[1].classList.contains('active') ? 1 : teamViews[2].classList.contains('active') ? 2 : 0);
+          const wholeTeam =
+            teamMode && (el('homeView').classList.contains('active') || teamViews[0].classList.contains('active'));
+          if (el('followCam').checked) {
+            if ((profile || sub || jetClose || (['catamaran','launch','tender'].includes(activeKey) && !env.harborMode)) && !dragging)
+              camYaw -= coupler.heading - oldHeading;
+            if (jetClose) {
+              camTarget.set(motorClose ? -2.83 - tilt*.16 : -5.82, 0, motorClose ? .425 - tilt*.072 : .3)
+                .multiplyScalar(shipVisual.scale.x)
+                .applyQuaternion(shipPivot.quaternion).add(shipPivot.position);
+            } else if (wholeTeam || wing) {
+              const members = escort.active.members,
+                b = members[wing].boat;
+              const x = wholeTeam ? (2 * pose.east + members[1].boat.east + members[2].boat.east) / 4 : b.east;
+              const y = wholeTeam ? (2 * pose.north + members[1].boat.north + members[2].boat.north) / 4 : b.north;
+              camTarget.lerp(new T.Vector3(x, y, wholeTeam ? 1.1 : b.z + 0.38), dt ? 1 - Math.exp(-11 * dt) : 1);
+            } else
+              camTarget.lerp(
+                new T.Vector3(
+                  pose.east + (launchClose ? 1.48 * leadScale * Math.cos(pose.yaw) : 0),
+                  pose.north + (launchClose ? 1.48 * leadScale * Math.sin(pose.yaw) : 0),
+                  pose.z +
+                    (sub
+                      ? profile
+                        ? 0.016
+                        : underwaterFocus()
+                      : activeKey === 'tender' ? .85 : activeKey === 'catamaran' ? 0.27 : activeKey === 'sailboat'
+                        ? 2.36
+                        : activeKey === 'launch'
+                          ? 1.786 * leadScale
+                          : activeKey === 'ship'
+                            ? 1.6
+                            : activeKey==='x500'?0:0.81)
+                ),
+                activeKey === 'launch' ? (launchClose || !dt ? 1 : 1 - Math.exp(-13 * dt)) : 0.2
+              );
+          }
+          if (el('buoyView').classList.contains('active')) {
+            camTarget.z = env.buoys[1].group.position.z + 0.88;
+          }
+          const stationClose =
+            el('shoalView').classList.contains('active') ||
+            el('cottageView').classList.contains('active') ||
+            (!sub && el('detailView').classList.contains('active'));
+          const siteWidth =
+            siteView === 'wind'
+              ? 0.68
+              : siteView === 'berth'
+                ? berthClose
+                  ? 1.45
+                  : 0.625
+                : siteView === 'piles'
+                  ? 0.55
+                  : 1.07;
+          const launchFollow = ['tender','launch'].includes(activeKey) && !env.harborMode && el('followCam').checked;
+          const otterFollow = activeKey === 'catamaran' && !env.harborMode && el('followCam').checked;
+          const lowMeeting = trial && el('trialLow').classList.contains('active');
+          const seeMeeting = trial && (lowMeeting || el('trialWide').classList.contains('active'));
+          // Fit the moving perimeter throughout convergence and separation.
+          // camDist remains a user-adjustable multiplier for the mouse wheel.
+          let meetingScale = 1;
+          if (seeMeeting) {
+            let radius = 10;
+            for (const m of trial.members)
+              radius = Math.max(radius, Math.hypot(m.boat.east + 145, m.boat.north));
+            meetingScale = (radius + 2) / 47 *
+              (lowMeeting ? 1.49 * Math.max(1, 1.44 / camera.aspect) : Math.max(1, .94 / camera.aspect));
+          }
+          if(camera.aspect!==room.aspect){
+            camera.aspect=room.aspect;
+            camera.updateProjectionMatrix();
+          }
+          const frameFov = deckCamera ? 59 : lowMeeting ? 22 : jetClose ? 34 : launchFollow ? 34 : otterFollow ? 39 : 58;
+          if (camera.fov !== frameFov) {
+            camera.fov = frameFov;
+            camera.updateProjectionMatrix();
+          }
+          // Keep the starboard escort visible beside the open settings drawer.
+          const sidePanel =
+            !room.visible && (teamMode || trialMode || jetClose || otterFollow || activeKey === 'tender') && !el('hud').hidden && !document.body.classList.contains('clean') && innerWidth >= 850;
+          const shift = sidePanel ? Math.round(el('hud').offsetWidth * 0.47) : 0;
+          if (
+            shift &&
+            (camera.view?.offsetX !== shift ||
+              !camera.view?.enabled ||
+              camera.view.fullWidth !== innerWidth ||
+              camera.view.fullHeight !== innerHeight)
+          ) {
+            camera.setViewOffset(innerWidth, innerHeight, shift, 0, innerWidth, innerHeight);
+          } else if (!shift && camera.view?.enabled) camera.clearViewOffset();
+          const orbitDistance =
+            (sidePanel && (wholeTeam || jetClose || otterFollow || activeKey === 'tender') ? 1 + shift / innerWidth : 1) *
+            (jetClose && !teamMode ? shipVisual.scale.x : 1) *
+            (teamMode && !wholeTeam && !wing ? leadScale : 1) *
+            (wholeTeam && !teamViews[0].classList.contains('active')
+              ? Math.max(1, 1 + (coupler.length - 5) * 0.028, escort.active.mode === 'column' ? 1.31 : 1)
+              : 1) *
+            (profile && sub ? Math.max(1, 1.45 / Math.max(0.76, camera.aspect)) : 1) *
+            (jetClose || launchFollow || otterFollow ? Math.max(1, 1.14 / camera.aspect) : 1) *
+            meetingScale *
+            camDist *
+            (siteView
+              ? Math.max(1, siteWidth / camera.aspect)
+              : stationClose || sub
+                ? Math.max(1, (sub ? 0.76 : 0.68) / camera.aspect)
+                : 1);
+          const rawCamZ = camTarget.z + orbitDistance * Math.sin(camPitch);
+          camera.position.set(
+            camTarget.x + orbitDistance * Math.cos(camPitch) * Math.cos(camYaw),
+            camTarget.y + orbitDistance * Math.cos(camPitch) * Math.sin(camYaw),
+            siteView === 'piles'
+              ? Math.min(-0.55, rawCamZ)
+              : activeSpec.mode === 'uuv'
+                ? Math.min(-0.4, rawCamZ)
+                : Math.max(0.35, rawCamZ)
+          );
+          if ((sub || siteView === 'piles') && camera.position.z < 0) {
+            const minHeight = env.seabedZ(camera.position.x, camera.position.y) + 0.54;
+            camera.position.z = Math.max(minHeight, camera.position.z);
+          }
+          if (deckCamera) {
+            const tender = activeKey === 'tender';
+            // Fixed on the aft working deck. Stabilise the horizon, retaining
+            // the motion of the mounting point as the boat pitches and rolls.
+            camera.position.set(tender ? -.89 : -3.68, tender ? -.26 : 0, tender ? 2.03 : 2.08)
+              .multiplyScalar(shipVisual.scale.x).applyQuaternion(shipPivot.quaternion).add(shipPivot.position);
+            camera.lookAt(camera.position.x - 9 * Math.cos(pose.yaw), camera.position.y - 9 * Math.sin(pose.yaw),
+              camera.position.z - (tender ? 2.64 : 2.62));
+          } else camera.lookAt(camTarget);
+          explorer.update(nowMs);
+          if (activeKey === 'launch')
+            spray.update(
+              pose,
+              coupler.u,
+              waveField,
+              simTime,
+              dt,
+              shipVisual.scale.x,
+              renderer.domElement.height,
+              camera
+            );
+          sky.position.copy(camera.position);
+          env.horizon.position.copy(camera.position);
+          env.horizon.position.z *= 0.14;
+
+          const below = camera.position.z < 0;
+          env.plankton.position.set(
+            camera.position.x + 0.15 * Math.sin(simTime),
+            camera.position.y + 0.1 * Math.cos(simTime),
+            0.09 * Math.sin(simTime * 0.72)
+          );
+          if ((detail || explorer.active) && below) {
+            env.lamp.value.set(camera.position.x, camera.position.y, camera.position.z, 0.72);
+            camera.getWorldDirection(env.lampDir.value);
+          }
+          if (env.bakeShore) bakeShore();
+          if (env.islandShadowsDirty && !below) {
+            renderer.shadowMap.needsUpdate = true;
+            env.islandShadowsDirty = false;
+          }
+
+          configureWater(below);
+          wildlife.update(simTime, dt, camera, teamMode || trialMode);
+          coastContext.fishDeck.update();
+          if(!coastContext.fishDeck.active)coastContext.sparks.update(simTime,dt,camera);
+          env.selectDetail(camera);
+          env.frameWater(ocean, camera, below || camera.position.z > 65 || display.fast ? underwaterGrid : surfaceGrid);
+
+          if (env.harborMode && activeKey !== 'sailboat') {
+            const b = site.berth,
+              { length, beam } = activeSpec.couplerOpts;
+            const cx = Math.abs(Math.cos(pose.yaw)),
+              cy = Math.abs(Math.sin(pose.yaw));
+            const extra = overhang();
+            const front = pose.east + (length * cx + beam * cy) * 0.5 + Math.max(0, -Math.cos(pose.yaw)) * extra;
+            const gap = b.quay - front;
+            const side = (b.beam - (length + extra) * cy - beam * cx) * .5 -
+              Math.abs(pose.north - b.y - extra * .5 * Math.sin(pose.yaw));
+            const hint = el('berthHint');
+            hint.textContent =
+              '距岸壁 ' +
+              gap.toFixed(2) +
+              ' m  ·  ' +
+              (front < b.tip ? '距入口 ' + (b.tip - front).toFixed(2) : '侧余量 ' + side.toFixed(2)) +
+              ' m';
+            const inLane =
+              front >= b.tip && Math.abs(pose.north - b.y) < b.beam / 2 + 1.6 && pose.east < b.quay + length * 0.5;
+            hint.classList.toggle('close', inLane && (gap < 0.25 || side < 0.12));
+            hint.classList.toggle('exceeded', inLane && (gap < 0 || side < 0));
+            if (inLane && gap < 0) hint.textContent = '越过岸壁线 ' + (-gap).toFixed(2) + ' m · 检查船位';
+            else if (inLane && side < 0) hint.textContent = '越过泊位侧线 ' + (-side).toFixed(2) + ' m · 检查船位';
+            else if (!inLane && front >= b.tip)
+              hint.textContent =
+                '距泊位中心 ' +
+                Math.hypot(pose.east - (b.quay - b.length * 0.5), pose.north - b.y).toFixed(2) +
+                ' m';
+          }
+          el('tU').textContent = coupler.u.toFixed(2);
+          el('tV').textContent = coupler.v.toFixed(2);
+          el('tZ').textContent = pose.z.toFixed(2);
+          el('tYaw').textContent = (((((coupler.heading * 180) / Math.PI) % 360) + 360) % 360).toFixed(1);
+          el('tRoll').textContent = ((pose.roll * 180) / Math.PI).toFixed(1);
+          el('tPitch').textContent = ((pose.pitch * 180) / Math.PI).toFixed(1);
+          el('tFx').textContent = coupler.lastWaveForce.fx.toFixed(1);
+          const atten = coupler.lastWaveForce.atten != null ? Math.round(coupler.lastWaveForce.atten * 100) : 100;
+          el('tAtten').textContent = atten;
+
+          if (teamMode) escort.overlay(camera, nowMs);
+          instruments.refresh(nowMs, coupler);
+          chart?.update(nowMs);
+          if (chart?.open && !chart.showSea(nowMs)) return;
+          renderer.setScissorTest(false);
+          if (activeKey === 'launch')
+            modelCache
+              .get('launch')
+              ?.shade(renderer, camera, shipPivot, common.sunlight.value, display.fast);
+          renderer.setViewport(0, 0, innerWidth, innerHeight);
+          if(room.visible){
+            room.render(scene,camera,simTime,{boat:coupler,env,paused,title:el('boatLabel').textContent});
+          }else renderer.render(scene, camera);
+          if (sensors.enabled && instruments.visible()) updateMonitor(nowMs, pose, sub);
+        }
+
+        window.addEventListener('resize', () => {
+          camera.aspect = innerWidth / innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(innerWidth, innerHeight);
+          display.resize();
+        });
+
+        const url = new URLSearchParams(location.search);
+        if (Object.hasOwn(presets, url.get('weather'))) el('weather').value = url.get('weather');
+        syncWeather(true);
+        if (url.has('visibility') && Number.isFinite(Number(url.get('visibility')))) {
+          el('visibility').value = url.get('visibility');
+          syncWeather(false);
+        }
+        if(url.has('weather')||url.has('visibility')||url.get('rough')==='1')forecast.checked=false;
+        const initialView = url.get('view');
+        const atSite = Object.hasOwn(site.views, initialView);
+        if ((atSite || url.get('scene') === 'harbor') && url.get('vessel') === 'ship') lastSurface = 'ship';
+        if (url.get('vessel') === 'launch') lastSurface = 'launch';
+        // A static/offline preview still runs without the cloud control layer.
+        async function boardVessel(key) {
+          if (!env.harborMode || !marina.list().some(r=>r.key===key)) return false;
+          if (activeKey!==key) await selectVessel(key);
+          if (!env.harborMode || activeKey!==key || !shipVisual.children.length) return false;
+          coastContext.secureAtPier();
+          el('homeView').click();
+          camYaw = Math.PI/2-coupler.heading + (coupler.length <= 2 ? 2.83 : 2.36);
+          camPitch = coupler.length <= 2 ? .68 : .43;
+          return true;
+        }
+        window.getDockedVessels = marina.list;
+        window.boardVessel = boardVessel;
+        const room=window.createPierRoom(T,renderer,{change:selectScene});
+        const coastContext = {
+          room,shore,panorama,camera,canvas:renderer.domElement,
+          explorePort:where=>explorer.startOnIsland(where),
+          isPaused: () => paused,
+          simTime: () => simTime,
+          leaveFreeCamera: () => explorer.exit(),
+          waterAt: (x,y) => waveField.sample(x,y,simTime),
+          getDockedVessels: marina.list, boardVessel,
+          berthExit: () => guard.berthExit(coupler, overhang()),
+          visualScale: () => shipVisual.scale.x,
+          helmInput(throttle, turn) {
+            if (!env.harborMode || explorer.onFoot || explorer.active || chart?.open) return;
+            chart?.release();
+            el('autoPilot').checked = false;
+            if (activeKey === 'tender' && throttle) lowerMotor();
+            // A waterjet backs with positive pump power and a lowered bucket.
+            const jetDrive = activeKey === 'launch';
+            if (jetDrive) bucket.value = throttle < 0 ? 100 : 0;
+            const ahead = activeKey === 'sailboat' ? 45 : 30;
+            el('thrust').value = throttle > 0 ? ahead : throttle < 0 ? (jetDrive ? 25 : -16) : 0;
+            el('rudder').value = turn * 24;
+            syncControls();
+          },
+          secureAtPier() {
+            chart?.reset();
+            el('autoPilot').checked=false;
+            el('thrust').value=el('rudder').value=0;
+            syncControls();
+            marina.secure(coupler);
+          },
+          el,
+          env,
+          site,
+          sensors,
+          scene,
+          T,
+          current: () => ({ boat: coupler, key: activeKey, spec: activeSpec, team: trial || escort.active }),
+          navigateScene(mode, key) {
+            if (!key) return selectScene(mode);
+            const underwater = VESSEL_SPECS[key].mode === 'uuv';
+            if (underwater) lastSub = key;
+            else lastSurface = key;
+            return selectScene(underwater ? 'subsea' : 'surface');
+          },
+          restoreControl(previous) {
+            el('autoPilot').checked = previous.auto;
+            el('thrust').value = previous.thrust;
+            el('rudder').value = previous.rudder;
+            syncControls();
+          },
+          takeControl() {
+            el('autoPilot').checked = false;
+            el('thrust').value = el('rudder').value = 0;
+            syncControls();
+          },
+          resume() {
+            if (paused) el('togglePlay').click();
+            view(false);
+          }
+        };
+        coastContext.fishDeck=window.createFishDeck(coastContext);
+        coastContext.trips=window.createPierTrips(coastContext,renderer.domElement);
+        explorer.bindCaptain(coastContext);
+        coastContext.sparks=window.createSeaSparks(coastContext);
+        window.bindMaritimeAmbience({...coastContext, syncWeather});
+        const chart = window.createCoastalChart?.(coastContext);
+        window.setupSceneActions();
+        el('sceneTasks').append(el('voyageLog'));
+        if (chart && !atSite && (!url.has('scene') || url.get('scene') === 'team') && !url.has('vessel'))
+          lastSurface = 'launch';
+        const requestedSub=VESSEL_SPECS[url.get('vessel')]?.mode==='uuv';
+        if(requestedSub) lastSub=url.get('vessel');
+        if (url.get('vessel') === 'otter') lastSurface = 'catamaran';
+        if (initialView === 'jets') lastSurface = 'launch';
+        if (['engine','prop'].includes(initialView)) lastSurface = 'tender';
+        if (url.get('vessel') === 'tender' || url.get('leader') === 'tender') el('leaderType').value = 'tender';
+        if (['launch', 'tender', 'usv175', 'sailboat', 'ship', 'catamaran','x500'].includes(url.get('vessel'))) lastSurface = url.get('vessel');
+        if (url.has('length') && Number.isFinite(+url.get('length'))) {
+          el('leadLength').value = url.get('length');
+          paintRange(el('leadLength'));
+        }
+        if (url.has('formation')) escort.configure(url.get('formation'));
+        const initialModel = selectScene(requestedSub?'subsea':atSite ? 'harbor' : url.get('scene'));
+        if (trialMode && initialView === 'meeting') meetingView(true);
+        if (teamMode && initialView === 'overhead') el('topTeamView').click();
+        if (url.get('rough') === '1') el('btnRough').click();
+        if (initialView === 'hull' && !el('hullView').hidden) el('hullView').click();
+        if (initialView === 'jets' && !el('jetView').hidden) {
+          el('jetView').click();
+          if (!teamMode && url.get('manual') === '1') {
+            coupler.u = coupler.v = coupler.r = 0;
+            el('autoPilot').checked = false;
+            el('thrust').value = 16;
+            el('rudder').value = 0;
+            bucket.value = 50;
+            syncControls();
+            el('vesselReadout').click();
+          }
+        }
+        if (initialView === 'chase' && !el('chaseView').hidden) el('chaseView').click();
+        if (url.get('paused') === '1') el('togglePlay').click();
+        if (atSite) showSite(initialView);
+        if (env.harborMode && site.berths.some((b) => b.id === url.get('slip') && fits(b))) {
+          berthSelect.value = url.get('slip');
+          const outside = url.get('start') !== 'inside';
+          practice(outside, url.has('bow') ? url.get('bow') === 'in' : outside);
+        }
+        if (initialView === 'wake' && !el('wakeView').hidden) el('wakeView').click();
+        if (initialView === 'jets' && env.harborMode && !el('jetView').hidden) el('jetView').click();
+        if ((initialView === 'engine' || initialView === 'prop') && activeKey === 'tender') {
+          el('motorView').click();
+          if (initialView === 'prop' && !teamMode) {
+            coupler.u = coupler.v = coupler.r = 0;
+            el('tiltMotor').click();
+            tilt = 1;
+          }
+        }
+        if (initialView === 'profile' && !el('profileView').hidden) el('profileView').click();
+        if (initialView === 'side' && activeSpec.mode === 'uuv') el('sideView').click();
+        if (!env.harborMode && url.get('view') === 'detail') view(true);
+        if (url.get('view') === 'cottage' && !env.harborMode && activeSpec.mode !== 'uuv')
+          el('cottageView').click();
+        if (url.get('view') === 'buoy' && !env.harborMode && activeSpec.mode !== 'uuv') el('buoyView').click();
+        if (url.get('view') === 'reef' && !env.harborMode && activeSpec.mode !== 'uuv') el('reefView').click();
+        if (initialView === 'shoal' && !env.harborMode && activeSpec.mode !== 'uuv') el('shoalView').click();
+        if (url.get('view') === 'bed' && !env.harborMode && activeSpec.mode !== 'uuv') el('bedView').click();
+        async function start() {
+          await initialModel;
+          const loading = el('loadingBadge');
+          const status = el('preparing');
+          status.querySelector('span').textContent = '正在准备海岸和船舶材质…';
+          if (shipVisual.children.length) {
+            loading.textContent = '载入航行环境…';
+            loading.style.display = 'block';
+          }
+          const tick = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          await tick();
+          await Promise.race([env.shoreReady, new Promise((resolve) => setTimeout(resolve, 6500))]);
+          if (env.bakeShore) bakeShore();
+          status.querySelector('span').textContent = '正在准备主视角和前视相机…';
+          await tick();
+          // Warm both directions of travel, including initially off-camera objects.
+          renderer.compile(scene, camera);
+          // Stage decoded maps here. A later turn towards an island should not
+          // trigger several full texture uploads in the same animation frame.
+          const maps = new Set();
+          scene.traverse((part) => {
+            if (!part.material) return;
+            const materials = Array.isArray(part.material) ? part.material : [part.material];
+            for (const material of materials) {
+              for (const key of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'alphaMap', 'emissiveMap']) {
+                const map = material[key];
+                if (map?.image?.width && !map.isRenderTargetTexture && map.version > 0) maps.add(map);
+              }
+            }
+          });
+          for (const map of maps) renderer.initTexture(map);
+          await tick();
+          if (shipVisual.children.length) loading.style.display = 'none';
+          prevMs = performance.now();
+          requestAnimationFrame((now) => {
+            animate(now);
+            if (initialView === 'explore') explorer.enter();
+            if (initialView === 'chart') el('nav')?.click();
+            status.remove();
+          });
+        }
+        start().catch((error) => {
+          console.error('Scene initialization failed', error);
+          el('preparing').querySelector('span').textContent = '场景载入失败，请刷新重试';
+        });
+      })();
+    </script>
+  </body>
+</html>

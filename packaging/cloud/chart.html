@@ -1,0 +1,73 @@
+<div id="chartShell" hidden>
+  <section id="chartSea" aria-label="近海试验区航海图">
+    <canvas id="navMap" aria-label="北向上航海图，点图添加航点，拖动平移，滚轮缩放"></canvas>
+    <div id="chartMapTools">
+      <button id="locate" title="定位本艇">定位本艇</button>
+      <button id="fitFleet" hidden>环线</button><button id="fit">全图</button>
+      <button id="closer" aria-label="放大">＋</button><button id="farther" aria-label="缩小">−</button>
+    </div>
+    <div id="chartKey">
+      <span>航迹</span><span>目标航点</span><span>规划航线</span><span>回波</span><span>规划避让区</span>
+    </div>
+    <div id="fleetKey" hidden>
+      <span id="fleetPlan">计划航线</span><span>实际航迹</span><span id="fleetSymbol">雷达回波</span>
+    </div>
+  </section>
+  <section id="chartDesk" aria-label="航线控制">
+    <div class="chartTitle">
+      <h2 id="chartHeading">航线控制</h2>
+      <button id="returnSea">返回三维</button>
+    </div>
+    <div id="fleetDesk" hidden>
+      <div class="fleetSummary">
+        <strong id="fleetMission">北侧环线</strong><span id="fleetLap"></span>
+        <b id="fleetState" role="status"></b>
+      </div>
+      <div id="encounterGap" hidden><span>最小中心距</span><strong id="minSeparation"></strong></div>
+      <div id="fleetModes" role="group" aria-label="切换编队队形">
+        <button data-shape="wedge">
+          <svg viewBox="0 0 40 26" aria-hidden="true">
+            <path d="M20 1l5 11-5-2-5 2zM7 13l5 11-5-2-5 2zM33 13l5 11-5-2-5 2z" /></svg
+          >两翼伴航
+        </button>
+        <button data-shape="beam">
+          <svg viewBox="0 0 40 26" aria-hidden="true">
+            <path d="M20 7l5 11-5-2-5 2zM7 7l5 11-5-2-5 2zM33 7l5 11-5-2-5 2z" /></svg
+          >并列扫测
+        </button>
+        <button data-shape="column">
+          <svg viewBox="0 0 40 26" aria-hidden="true">
+            <path d="M20 0l4 8-4-2-4 2zM20 9l4 8-4-2-4 2zM20 18l4 8-4-2-4 2z" /></svg
+          >纵列跟随
+        </button>
+      </div>
+      <div class="fleetCols">
+        <span id="fleetIdentity">艇号与任务</span><span>航速 (m/s)</span><span id="fleetMetric">偏差 (m)</span>
+      </div>
+      <div id="fleetRows"></div>
+      <div id="fleetReadout"></div>
+      <p id="fleetHelp">选择艇号可跟随该艇。拖动海图可取消跟随。</p>
+    </div>
+    <div class="chartVessel"><strong id="chartVessel"></strong><span id="chartSpeed"></span></div>
+    <div id="chartFix"></div>
+    <div class="chartTitle">
+      <b id="routeCount">目标航点</b><small id="routeLength"></small><button id="clearRoute">清空</button>
+    </div>
+    <div id="chartRows"></div>
+    <form id="waypoint" hidden>
+      <label>东 (m)<input id="east" type="number" step="0.1" min="-96" max="96" required /></label>
+      <label>北 (m)<input id="north" type="number" step="0.1" min="-96" max="96" required /></label>
+      <button id="correct">确定</button><button type="button" id="remove">删除</button>
+    </form>
+    <p id="planNote" role="status"></p>
+    <div id="chartCommands"><button id="sendRoute">规划并执行</button><button id="chartStop">停车</button></div>
+    <button type="button" id="chartExplore">返回三维场景</button>
+  </section>
+</div>
+<div id="suiteMenu" hidden>
+  <a href="?scene=team">多艇协同<span>母船与两艘 175 伴航</span></a>
+  <a href="?vessel=uvdms">水下双臂<span>UVDMS 关节控制</span></a>
+  <a href="?vessel=newton">机械爪作业<span>Newton 水下机器人</span></a>
+  <a href="?vessel=x500">空中巡检<span>X500 四旋翼</span></a>
+  <a href="/admin/">管理后台<span>受管仿真与通信配置</span></a>
+</div>

@@ -1,0 +1,296 @@
+/* Dock: vessel chips, corner mini chart, formation quick strip.
+   Self-contained overlay. It only reads existing controls and clicks them,
+   so scene logic in wave_demo.html / formation.js / chart.js stays untouched. */
+#vesselDock,
+#dockMission,
+#dockMap {
+  position: fixed;
+  z-index: 3;
+  background: var(--panel);
+  border: var(--border);
+  box-shadow: 0 4px 16px #04182440, 0 0 0 1px #02121c99;
+  backdrop-filter: blur(16px);
+}
+body:is(.clean, .chart-open) :is(#vesselDock, #dockMission, #dockMap) {
+  display: none !important;
+}
+
+/* ---- vessel dock: bottom-left, right of the compass readout ---- */
+#vesselDock {
+  left: calc(var(--edge) + 214px);
+  bottom: 33px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  max-width: calc(100vw - 2 * var(--edge) - 214px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#vesselDock[hidden] {
+  display: none !important;
+}
+#vesselDock button {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #c1d6df;
+  flex: none;
+}
+#vesselDock button.active {
+  background: #65f9da1f;
+  color: var(--mint);
+  border-color: #63dfc66a;
+}
+#vesselDock button[data-tone='a'].active {
+  color: #ffcb69;
+  background: #ffcb6920;
+  border-color: #ffcb6970;
+}
+#vesselDock button[data-tone='b'].active {
+  color: #71bcff;
+  background: #71bcff20;
+  border-color: #71bcff70;
+}
+#vesselDock .sep {
+  width: 1px;
+  margin: 6px 4px;
+  background: #bdddeb29;
+  flex: none;
+}
+
+/* Keep the middle of the sea (wakes) clear: camera selector joins the right group. */
+@media (min-width: 1100px) {
+  #cameraBar,
+  #views {
+    left: auto;
+    right: calc(var(--edge) + 158px);
+    transform: none;
+  }
+}
+@media (max-width: 1099px) {
+  #vesselDock {
+    left: var(--edge);
+    bottom: 98px;
+    max-width: calc(100vw - 2 * var(--edge));
+  }
+}
+@media (max-width: 750px) {
+  #vesselDock {
+    bottom: 126px;
+  }
+  #vesselDock button {
+    height: 40px;
+    padding: 0 11px;
+  }
+}
+
+/* ---- corner mini chart ---- */
+#dockMap {
+  top: calc(var(--bar) + 16px);
+  right: var(--edge);
+  width: 300px;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  background: #092637;
+  border-color: #b6e6ed40;
+}
+#dockMap header {
+  position: static;
+  height: 38px;
+  padding: 0 6px 0 13px;
+  background: #071e2b;
+  border: 0;
+  border-bottom: var(--border);
+  font-size: 13px;
+  color: #eefafa;
+  gap: 2px;
+}
+#dockMap header b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+#dockMap header svg {
+  width: 16px;
+  height: 16px;
+}
+#dockMap b svg {
+  color: var(--mint);
+}
+#dockMap header span {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #a9c8d2;
+  padding-left: 10px;
+  margin: 0 auto 0 9px;
+  border-left: var(--border);
+}
+#dockMap header button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #b2ced7;
+}
+#dockMap header button:hover {
+  color: var(--mint);
+}
+#dockMap canvas {
+  display: block;
+  width: 100%;
+  height: 264px;
+}
+#dockMap canvas:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -3px;
+}
+#dockMap.min {
+  width: auto;
+  border-radius: 12px;
+}
+#dockMap.min :is(canvas, span) {
+  display: none;
+}
+#dockMap.min header {
+  border: 0;
+  height: 36px;
+  gap: 6px;
+}
+#dockMap.pip-open {
+  width: auto;
+  border-radius: 12px;
+}
+#dockMap.pip-open :is(canvas, span, [data-act='min']) {
+  display: none;
+}
+#dockMap.pip-open header {
+  border: 0;
+  height: 36px;
+  gap: 6px;
+}
+#dockMap.pip-open [data-act='pip'] {
+  color: var(--mint);
+}
+#dockMap [data-act='whale'].active {
+  color: #7ee3ff;
+  background: #7ee3ff20;
+}
+
+/* ---- two-stage formation status: amber while adjusting, mint when settled ---- */
+body.team-adjusting #teamCard {
+  border-color: #ffcb6988;
+}
+body.team-adjusting #teamCard i {
+  background: #ffcb69;
+  box-shadow: 0 0 8px #ffcb69aa;
+}
+body.team-adjusting #teamState {
+  color: #ffcb69;
+}
+.teamTag.adjusting {
+  border-color: #ffcb69aa !important;
+  box-shadow: 0 3px 16px #01162040, 0 0 0 1px #ffcb6944;
+}
+.teamTag.adjusting::after {
+  background: #ffcb69cc;
+}
+.teamTag .tagPhase {
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid #bdddeb33;
+  font-size: 11px;
+  font-weight: 500;
+  color: #ffcb69;
+  font-variant-numeric: tabular-nums;
+}
+#dockMission .dockPhase {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  color: var(--mint);
+  border-left: var(--border);
+  margin-left: 2px;
+  white-space: nowrap;
+}
+#dockMission .dockPhase::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+body.team-adjusting #dockMission .dockPhase {
+  color: #ffcb69;
+}
+body.team-adjusting #dockMission {
+  border-color: #ffcb6966;
+}
+@media (max-width: 750px) {
+  #dockMap header {
+    height: 34px;
+    padding-left: 9px;
+  }
+  #dockMap header span {
+    padding-left: 6px;
+    margin-left: 4px;
+    font-size: 10px;
+  }
+}
+
+/* Instruments and settings own the right edge when open. */
+body.instruments #sensorHud {
+  top: calc(var(--bar) + 16px);
+}
+body.instruments #dockMap,
+body:has(#hud:not([hidden])) #dockMap {
+  display: none;
+}
+@media (max-width: 750px) {
+  #dockMap {
+    top: calc(var(--bar) + 10px);
+    right: 10px;
+    width: 200px;
+  }
+  #dockMap canvas {
+    height: 168px;
+  }
+}
+
+/* ---- formation quick strip: under the team card ---- */
+#dockMission {
+  top: calc(var(--bar) + 66px);
+  left: var(--edge);
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+}
+#dockMission[hidden] {
+  display: none !important;
+}
+#dockMission button {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  color: #c1d6df;
+}
+#dockMission button[aria-pressed='true'] {
+  background: #ffcb6920;
+  color: #ffcb69;
+  border-color: #ffcb6970;
+}
+body.instruments #dockMission {
+  display: none;
+}
+@media (max-width: 750px) {
+  #dockMission {
+    top: calc(var(--bar) + 54px);
+  }
+  #dockMission button {
+    height: 36px;
+  }
+}

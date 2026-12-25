@@ -48,7 +48,14 @@
   tile.magFilter=T.LinearFilter;
   tile.minFilter=T.LinearMipmapLinearFilter;
   tile.generateMipmaps=tile.needsUpdate=true;
-  const common = {seconds: clock, sunlight: {value: sun.position.clone()}, noiseTile:{value:tile}};
+  const waveField = window.WaveDynamics ? new window.WaveDynamics.WaveField({hs: 1.0, tp: 6.5, dirDeg: 25}) : null;
+  const waveUniforms = window.WaveDynamics ? window.WaveDynamics.WaveField.createUniforms() : {uWaveData1: {value: []}, uWaveData2: {value: []}};
+  if (waveField) waveField.fillUniforms(waveUniforms);
+  const surfaceFollowers = waveField ? {
+    asv: new window.WaveDynamics.VerticalWaveFollower({length: 4.8, beam: 1.8}),
+    sailboat: new window.WaveDynamics.VerticalWaveFollower({length: 6.2, beam: 2.1, omegaRoll: 2.6, zetaRoll: 0.22})
+  } : {};
+  const common = {seconds: clock, sunlight: {value: sun.position.clone()}, noiseTile:{value:tile}, ...waveUniforms};
   const atmosphere = `
     uniform float seconds;
     uniform vec3 sunlight;
@@ -71,6 +78,38 @@
       gl_Position=projectionMatrix * viewMatrix * vec4(location,1.);
     }
   `;
+  const oceanVertex = `
+    uniform float seconds;
+    uniform vec4 uWaveData1[6];
+    uniform vec4 uWaveData2[6];
+    varying vec3 location;
+    varying vec2 waveSlope;
+    void main() {
+      vec3 worldPos = (modelMatrix * vec4(position, 1.)).xyz;
+      float dz = 0.;
+      vec2 slope = vec2(0.);
+      float distAtten = 1. - smoothstep(450., 1600., length(worldPos.xy - cameraPosition.xy));
+      for (int i = 0; i < 6; i++) {
+        vec4 d1 = uWaveData1[i];
+        vec4 d2 = uWaveData2[i];
+        float amp = d1.z * distAtten;
+        if (amp > 0.0001) {
+          float k = d1.w;
+          float omega = d2.x;
+          float phase = d2.z;
+          float theta = k * dot(d1.xy, worldPos.xy) - omega * seconds + phase;
+          float c = cos(theta);
+          float s = sin(theta);
+          dz += amp * s;
+          slope += (amp * k * c) * d1.xy;
+        }
+      }
+      worldPos.z += dz;
+      location = worldPos;
+      waveSlope = slope;
+      gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.);
+    }
+  `;
   const sky = new T.Mesh(new T.SphereGeometry(3000, 30, 16),new T.ShaderMaterial({
     uniforms:common, vertexShader:projection, side:T.BackSide, depthWrite:false,
     fragmentShader:atmosphere + `
@@ -82,11 +121,12 @@
   }));
   sky.renderOrder = -100;
   scene.add(sky);
-  // Evaluate wave slopes in metres, attenuating sub-pixel waves in the distance.
-  const ocean = new T.Mesh(new T.PlaneGeometry(4300,4300),new T.ShaderMaterial({
-    uniforms:common, vertexShader:projection, transparent:true, depthWrite:false, side:T.DoubleSide,
+  // Evaluate Gerstner vertex waves + micro-ripples in metres, attenuating sub-pixel waves in the distance.
+  const ocean = new T.Mesh(new T.PlaneGeometry(4300,4300,160,160),new T.ShaderMaterial({
+    uniforms:common, vertexShader:oceanVertex, transparent:true, depthWrite:false, side:T.DoubleSide,
     fragmentShader:atmosphere + `
       uniform sampler2D noiseTile;
+      varying vec2 waveSlope;
       void main(){
         vec3 v=normalize(cameraPosition-location);
         float dist=distance(cameraPosition,location);
@@ -97,7 +137,7 @@
         vec2 longWave=texture2D(noiseTile,(mat2(.24,.18,-.13,.54)*q+vec2(.32,-.4)*t)/256.).ba*2.-1.;
         vec2 shortWave=texture2D(noiseTile,(mat2(.79,-.35,.44,1.37)*q+vec2(.57,-.76)*t)/256.).rg*2.-1.;
         vec2 wind=texture2D(noiseTile,(mat2(1.22,1.53,-.86,3.55)*q+vec2(-.43,-1.2)*t)/256.).ba*2.-1.;
-        vec2 slope=.026*warp+.063*longWave+.069*shortWave+.068*wind;
+        vec2 slope=waveSlope+.026*warp+.063*longWave+.069*shortWave+.068*wind;
         vec3 n=normalize(vec3(slope,1.));
         float facing=clamp(abs(dot(v,n)),0.,1.);
         float f=pow(1.-facing,4.);
@@ -214,12 +254,22 @@
       joints.push(()=>prop.rotation.z=other.rotation.z=sign*clock.value*12);
     }
   }
-  let pending=false;
-  function pose(name,values) {
+  let pending=false, lastWaveTime=0;
+  function pose(name,values,dt) {
     const obj=models.get(name);
     if(!obj || !values) return;
-    obj.position.fromArray(values);
-    obj.rotation.set(0,values[4] || 0,values[3] || 0,'ZYX');
+    let z = values[2] || 0;
+    let pitch = values[4] || 0;
+    let roll = values[5] || 0;
+    const follower = surfaceFollowers[name];
+    if (follower && waveField && dt > 0) {
+      const w = follower.update(waveField, values[0] || 0, values[1] || 0, values[3] || 0, clock.value, dt);
+      z += w.z;
+      pitch += w.pitch;
+      roll += w.roll;
+    }
+    obj.position.set(values[0] || 0, values[1] || 0, z);
+    obj.rotation.set(roll, pitch, values[3] || 0, 'ZYX');
   }
   function draw(){
     pending=false;
@@ -233,17 +283,20 @@
     scene.fog.density=below ? .016 : .00085;
     skyLight.intensity=below ? 1.12 : .92;
     sun.intensity=below ? 1.54 : 1.03;
-    clock.value=Number(current.time || 0)%3600;
-    pose('asv',current.boat);
-    pose('surfaced_submarine',current.sub);
-    pose('bluerov2',current.blue);
-    pose('workrov',current.work);
-    pose('drone',current.drone);
+    const nextTime = Number(current.time || 0)%3600;
+    const dt = lastWaveTime > 0 ? Math.min(0.05, Math.max(0, nextTime - lastWaveTime)) : 0.016;
+    lastWaveTime = nextTime;
+    clock.value = nextTime;
+    pose('asv',current.boat,dt);
+    pose('surfaced_submarine',current.sub,dt);
+    pose('bluerov2',current.blue,dt);
+    pose('workrov',current.work,dt);
+    pose('drone',current.drone,dt);
     for(const update of joints)update();
     const sub=models.get('surfaced_submarine');
     if(sub)for(const part of sub.children)
       if(part.userData.skin)part.visible=part.userData.skin===(current.skin||'survey');
-    pose('sailboat',current.sail);
+    pose('sailboat',current.sail,dt);
     renderer.render(scene,camera);
     window.frameCount++;
   }
