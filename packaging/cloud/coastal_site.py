@@ -69,6 +69,11 @@ def build_coastal_site(out):
       const shortcuts = {asv:'usv175',sub:'submarine',sail:'sailboat',blue:'bluerov2',work:'newton',drone:'x500',uvdms:'uvdms'};
       const old = entry.hash.slice(1);
       if (entry.searchParams.has('lab')) location.replace('/station.html'+entry.search+entry.hash);
+      else if (!entry.search && !old) {
+        // The bare homepage starts on foot. Preserve scene links and legacy bookmarks.
+        entry.searchParams.set('scene','harbor');
+        history.replaceState(null,'',entry);
+      }
       else if (old === 'free' || old === 'nav') {
         entry.searchParams.set('view',old === 'free' ? 'explore' : 'chart');
         entry.hash='';
