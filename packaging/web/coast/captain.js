@@ -294,7 +294,7 @@
   if(fishingBtn)fishingBtn.onclick=()=>startOnIsland('fish');
   viewsEl?.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
-    if(btn===fishingBtn||tripButtons.includes(btn))return;
+    if(btn===fishingBtn||btn?.id==='walkSandView'||tripButtons.includes(btn))return;
     if (btn && btn !== walkBtn && btn !== lightBtn && btn !== craneBtn && walking) setWalking(false);
   });
 
@@ -416,7 +416,7 @@
   }
 
   window.addEventListener('keydown', (e) => {
-    if(ctx?.trips?.active||ctx?.fishDeck?.active)return;
+    if(ctx?.sand?.active||ctx?.trips?.active||ctx?.fishDeck?.active)return;
     if(e.ctrlKey || e.metaKey || e.altKey || (e.target.matches?.('input,select,textarea,[contenteditable=true]') &&
        !(e.target.type==='range' && (crane?.active || fishing?.active || (e.code==='KeyF' && (atFishing() || atHoist() || nearTrip() || stationDoor()))))) ||
        document.body.classList.contains('chart-open') || $('suiteMenu')?.hidden===false) return;
@@ -851,6 +851,11 @@
           return;
         }
         if(capModel.root.parent!==ctx.scene)ctx.scene.add(capModel.root);
+        if (walking && ctx.sand?.active) {
+          releaseKeys();prompt.hidden=true;capModel.root.visible=false;
+          footprint?.hide();ripples?.hide();
+          return;
+        }
         if (walking) {
           moveCaptain(dt,t);
           return;

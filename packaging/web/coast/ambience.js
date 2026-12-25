@@ -147,11 +147,12 @@
     const t = ac.currentTime;
     const paused = document.body.classList.contains('paused');
     const hs = Number($('hs')?.value || 0.55);
-    const waveMod = 0.08 + Math.min(0.28, hs * 0.15) + 0.03 * Math.sin(nowMs * 0.0011);
-    surfFilter.frequency.setTargetAtTime(underwater ? 180 : 420 + hs * 260, t, 0.15);
+    const swash=ctx?.sand?.active ? ctx.sand.surf : null;
+    const waveMod = swash !== null ? .047+.19*swash : 0.08 + Math.min(0.28, hs * 0.15) + 0.03 * Math.sin(nowMs * 0.0011);
+    surfFilter.frequency.setTargetAtTime(underwater ? 180 : swash !== null ? 350+610*swash : 420 + hs * 260, t, 0.15);
     surfGain.gain.setTargetAtTime(paused ? 0.04 : waveMod, t, 0.15);
 
-    const motor = boat && spec && spec.mode !== 'uuv' && spec.mode !== 'sailboat' && !paused;
+    const motor = swash === null && boat && spec && spec.mode !== 'uuv' && spec.mode !== 'sailboat' && !paused;
     const spd = motor ? Math.min(8, Math.abs(boat.u || 0)) : 0;
     engOsc.frequency.setTargetAtTime(38 + spd * 7.5, t, 0.12);
     engSub.frequency.setTargetAtTime(19 + spd * 3.75, t, 0.12);

@@ -191,6 +191,10 @@
     // The physical mesh and the water shader share the same elevation samples.
     // Interpolate the two triangles in each PlaneGeometry cell for seabed props.
     seabedZ(x, y) {
+      if (this.sandBed) {
+        const area = this.sandBounds.value;
+        if (x > area.x && x < area.z && y > area.y && y < area.w) return this.sandBed.sample(x,y);
+      }
       const field = this.bedField;
       if (!field || Math.max(Math.abs(x), Math.abs(y)) >= field.half) return this._baseSeabed(x, y);
       const { half, count, z } = field,
@@ -252,6 +256,16 @@
       const west = u + 16 + 0.024 * (v - 2) ** 2 + 0.39 * flow;
       const bank = -0.85 - 0.104 * west * west - 0.008 * (v - 1.5) ** 2 - 0.000021 * (v - 1.5) ** 4 + 0.13 * grain;
       surface = max(surface, spit, bank);
+      // South cove. The exposed beach and its underwater continuation share
+      // one grade. The offshore curvature starts below wading depth.
+      if (abs(u-2)<19 && v > -37 && v < -12) {
+        const across = u-2;
+        const toe = v+19.85-.020*across*across+.42*grain+.31*ribs+.21*sin(1.28*across+.42*flow);
+        const deep = min(0,toe+2.25);
+        const fan = .087*toe - .052*deep*deep - .018*max(0,abs(across)-6.4)**2;
+        const join = smooth(v,-37,-33)*(1-smooth(v,-14.25,-12))*(1-smooth(abs(across),14,19));
+        surface += join*max(0,fan-surface);
+      }
       // Continue the sand inland under the stair supports, behind the tide line.
       if (v > -12 && v < -5 && abs(u-2) < 5) {
         const berm = smooth(v,-12,-10.1)*(1-smooth(v,-7,-5))*(1-smooth(abs(u-2),2.8,5));
@@ -503,13 +517,17 @@
         })
       );
       // Wet sand between successive run-ups stays darker than the dry ridge.
+      this.sandBounds = { value:new T.Vector4(0,0,0,0) };
       const shadeBed = bottom.onBeforeCompile;
       bottom.customProgramCacheKey = () => 'sandyBeach';
       bottom.onBeforeCompile = (shader) => {
         shadeBed(shader);
+        shader.uniforms.sandBounds=this.sandBounds;
+        shader.fragmentShader='uniform vec4 sandBounds;\n'+shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <output_fragment>',
           `
+          if(all(greaterThan(waterPos.xy,sandBounds.xy)) && all(lessThan(waterPos.xy,sandBounds.zw))) discard;
           float beach=smoothstep(-.43,.12,waterPos.z);
           float wetSand=1.-smoothstep(-.12,.32,waterPos.z+.047*sin(waterPos.x*4.+sin(waterPos.y*7.)));
           vec2 beachXY = waterPos.xy-vec2(-42.,33.);

@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="coast/pier-crane.css" />
     <link rel="stylesheet" href="coast/pier-room.css" />
     <link rel="stylesheet" href="coast/pier-fishing.css" />
+    <link rel="stylesheet" href="coast/sand-play.css" />
     <link rel="stylesheet" href="coast/expedition.css" />
     <link rel="stylesheet" href="coast/fish-deck.css" />
     <link rel="stylesheet" href="coast/voyage-log.css" />
@@ -537,7 +538,7 @@
     <script src="coast/pier-crane.js"></script>
     <script src="coast/offshore.js?v=20261225.6"></script>
     <script src="coast/wildlife.js"></script>
-    <script src="marine_env.js?v=20261225.6"></script>
+    <script src="marine_env.js?v=20261225.7"></script>
     <script src="sensor_suite.js"></script>
     <script src="coast/survey-dynamics.js"></script>
     <script src="coast/survey-panel.js"></script>
@@ -574,9 +575,11 @@
     <script src="coast/voyage-log.js"></script>
     <script src="coast/fish-deck.js"></script>
     <script src="coast/sea-sparks.js"></script>
-    <script src="coast/captain.js"></script>
+    <script src="coast/captain.js?v=20261225.7"></script>
+    <script src="coast/sand-field.js"></script>
+    <script src="coast/sand-play.js"></script>
     <script src="coast/display.js"></script>
-    <script src="coast/ambience.js"></script>
+    <script src="coast/ambience.js?v=20261225.7"></script>
     <script src="coast/scene-actions.js"></script>
     <script>
       'use strict';
@@ -700,6 +703,7 @@
           air: site.air,
           haze: { value: new T.Color() },
           noiseTile: { value: tile },
+          sandBounds: env.sandBounds,
           panorama: { value: panorama },
           clarity: { value: 0.68 },
           seaState: env.seaState,
@@ -807,6 +811,7 @@
           ${MarineEnvironment.seaOptics}
           uniform sampler2D noiseTile;
           uniform float clarity,seaState;
+          uniform vec4 sandBounds;
           uniform sampler2D shoreMap;
           uniform vec4 vessel, escorts[2];
           uniform vec2 navMarks[4];
@@ -819,6 +824,12 @@
             vec3 v=normalize(cameraPosition-location);
             float dist=distance(location,cameraPosition);
             vec2 p=location.xy;
+            float cove=0.;
+            if (sandBounds.w>0.) {
+              vec2 margin=min(p-sandBounds.xy,sandBounds.zw-p);
+              cove=smoothstep(0.,1.28,min(margin.x,margin.y));
+              if (cove>=1.) discard;
+            }
             float t=seconds;
             vec2 a=texture2D(noiseTile,p*.087+vec2(.025,-.017)*t).rg-.5;
             vec2 b=texture2D(noiseTile,p.yx*.183+vec2(-.036,.032)*t+.043*a).gr-.5;
@@ -1044,7 +1055,7 @@
               float absorption=mix(.392,.92,shoal);
               float trans=clarity*down*absorption*(1.-mist)*(1.-smoothstep(22.+14.*shoal,64.+19.*shoal,dist));
               float opacity=1.-trans*(1.-.92*min(1.,froth+glint));
-              gl_FragColor=vec4(water,opacity);
+              gl_FragColor=vec4(water,opacity*(1.-cove));
             }
             #include <encodings_fragment>
           }
@@ -1770,7 +1781,7 @@
           const selection = selectVessel(trialMode ? 'catamaran' : teamMode ? el('leaderType').value : mode === 'subsea' ? lastSub : lastSurface);
           // Preserve explicit camera / docking drill links, including ?view=dock.
           if (env.harborMode && !(firstEntry && ((initialView && initialView !== 'chart') || url.has('slip'))))
-            explorer.startOnIsland(returnDoor ? 'door' : firstEntry && (['crane','apron','door','fish','angler','ladder','wind','subdock','dive','cockpit'].includes(url.get('walk')) ? url.get('walk') : url.get('walk') === 'lighthouse'));
+            explorer.startOnIsland(returnDoor ? 'door' : firstEntry && (['crane','apron','door','fish','angler','ladder','wind','subdock','dive','cockpit'].includes(url.get('walk')) ? url.get('walk') : ['lighthouse','sand'].includes(url.get('walk'))));
           return selection;
         }
         el('harbor').onclick = () => selectScene('harbor');
@@ -3024,6 +3035,7 @@
               camera.position.z - (tender ? 2.64 : 2.62));
           } else camera.lookAt(camTarget);
           explorer.update(nowMs);
+          coastContext.sand.update(nowMs);
           if (siteView === 'drive' && (explorer.active || explorer.onFoot)) {
             site.setTurbineCutaway(false);
             siteView = '';
@@ -3219,6 +3231,7 @@
         window.bindDuelHints(el('cardCabinet'));
         coastContext.trips=window.createPierTrips(coastContext,renderer.domElement);
         explorer.bindCaptain(coastContext);
+        coastContext.sand=window.createSandPlay(coastContext,common);
         coastContext.sparks=window.createSeaSparks(coastContext);
         window.bindMaritimeAmbience({...coastContext, syncWeather});
         const chart = window.createCoastalChart?.(coastContext);
@@ -3323,6 +3336,8 @@
               if (coastContext.captain?.blink(-41.65,44.02))
                 coastContext.shore.light.enter('house',camera);
             }
+            if (env.harborMode && url.get('walk')==='sand' && !initialView && !url.has('slip'))
+              coastContext.sand.open();
             if (initialView === 'explore') explorer.enter();
             if (initialView === 'chart') el('nav')?.click();
             status.remove();

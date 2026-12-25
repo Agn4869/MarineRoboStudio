@@ -1,0 +1,59 @@
+#sandPlay,#sandHere,#sandPin {font:600 13px/1.25 "Microsoft YaHei UI",sans-serif;color:#f4fbfc;letter-spacing:.02em}
+body.sand-play>:not(.sand-stage):not(#sandPlay){display:none!important}
+body.sand-play .sand-stage {touch-action:none!important;cursor:crosshair}
+#sandPlay[hidden],#sandHere[hidden],#sandPin[hidden],#sandNote[hidden],#dockMap:is(.min,.pip-open) #sandPin {display:none!important}
+#sandPlay {position:fixed;inset:0;z-index:1200;pointer-events:none;user-select:none}
+#sandPlay svg,#sandHere svg,#sandPin svg {stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px}
+#sandPlay button,#sandHere,#dockMap #sandPin {display:flex;align-items:center;justify-content:center;gap:7px;background:none;color:inherit;font:inherit;cursor:pointer;border:0;padding:0 12px;min-height:38px;border-radius:10px;transition:background .15s}
+#sandPlay button:hover {background:#b4fff418}
+#sandPlay button:disabled {opacity:.33;cursor:default}
+#sandPlay button[aria-pressed=true]{background:#f9d494;color:#253235}
+#sandPlay .sandTop {position:absolute;top:max(18px,env(safe-area-inset-top));left:3%;right:3%;display:flex;justify-content:space-between}
+#sandPlay .sandTop div,#sandTools,#sandNote,#sandZoom,#sandWrite,body #sandHere {display:flex;align-items:center;gap:3px;padding:4px;pointer-events:auto;box-shadow:0 5px 22px #061b2840;background:#082635ed;border-radius:15px;border:1px solid #e8ffff40;backdrop-filter:blur(16px)}
+#sandTools,#sandNote,#sandHere {position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap}
+#sandTools {padding:6px}
+#sandTools button {flex-direction:column;padding:9px 15px;gap:5px;font-size:12px}
+#sandTools label {display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 12px;font-size:12px;font-variant-numeric:tabular-nums;color:#ffdfa6}
+#sandTools input[type=range]{accent-color:#f9d494;width:90px;margin:0}
+#sandNote {bottom:118px;padding:10px 16px;font-size:13px;pointer-events:none}
+body #sandHere {z-index:260;bottom:118px;gap:8px;padding:5px 14px;color:#ffe1a5}
+#sandHere kbd {font-size:11px;border:1px solid #ffe1a566;padding:3px 5px;border-radius:5px}
+#dockMap #sandPin {position:absolute;z-index:5;transform:translate(-100%,-18%);min-height:26px;width:26px;padding:0;pointer-events:auto;background:radial-gradient(circle,#1a3641 46%,#ffd08d 48%,#ffcc8266 52%,transparent 55%);color:#ffdc98}
+#dockMap #sandPin:hover,#dockMap #sandPin:focus-visible {color:white;background:radial-gradient(circle,#30505a 49%,#ffdc98 52%,transparent 57%)}
+#dockMap #sandPin svg {width:12px;height:12px;stroke-width:2.35}
+#sandTools label[hidden],#sandWrite[hidden]{display:none!important}
+#sandTools input[type=range]{touch-action:none;cursor:pointer}
+#sandZoom{position:absolute;right:3%;top:48%;transform:translateY(-50%);flex-direction:column}
+#sandZoom span{display:none}
+#sandZoom button{padding:0;width:39px}
+#sandWrite{position:absolute;left:50%;transform:translateX(-50%);bottom:max(108px,calc(env(safe-area-inset-bottom) + 86px));width:min(92vw,360px)}
+#sandWrite input{color:inherit;outline:none;font:inherit;background:#071e2b99;border:1px solid #d0ebe632;border-radius:10px;flex:1;min-width:0;padding:9px 10px}
+#sandWrite input::placeholder{color:#b9cdd1;font-weight:400}
+#sandWrite input:focus{border-color:#f9d494}
+#sandWrite button{color:#ffe1a5}
+#sandWrite:not([hidden])~#sandNote{bottom:168px}
+@media(max-width:620px){
+  #sandTools{gap:1px;max-width:98vw}
+  #sandTools button{padding:8px clamp(5px,2vw,10px);font-size:11px}
+  #sandTools label{padding:0 5px}
+  #sandTools input[type=range]{width:16vw}
+  #sandPlay .sandTop button{padding:0 8px}
+  #sandHere kbd{display:none}
+}
+@media(max-width:480px){
+  #sandTools{padding:4px;gap:0}
+  #sandTools button{padding:8px 0;width:10.6vw}
+  #sandTools label{font-size:10px;width:19vw;padding:0}
+  #sandPlay button{gap:3px}
+  #sandNote{white-space:normal;text-align:center;width:max-content;max-width:84vw}
+  #sandZoom button{width:35px;min-height:35px}
+  #sandWrite{bottom:99px}
+}
+@media(max-height:540px){
+  #sandTools{bottom:6px}
+  #sandTools button{padding:6px clamp(5px,1vw,12px);flex-direction:row}
+  #sandWrite{bottom:66px}
+  #sandWrite:not([hidden])~#sandNote{bottom:122px}
+  #sandPlay .sandTop{top:6px}
+  #sandNote{bottom:69px}
+}
