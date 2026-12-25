@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="coast/expedition.css" />
     <link rel="stylesheet" href="coast/fish-deck.css" />
     <link rel="stylesheet" href="coast/voyage-log.css" />
+    <link rel="stylesheet" href="coast/spool-transfer.css?v=20261225.5" />
   </head>
   <body>
     <div id="preparing" role="status">
@@ -469,6 +470,8 @@
       <button id="berthView" data-site="berth" hidden>泊位俯视</button
       ><button id="overviewView" data-site="overview" hidden>全景</button>
       <button id="dockView" data-site="dock" hidden>码头</button>
+      <button id="workshopView" data-site="workshop" hidden>观察屋外景</button>
+      <button id="islandView" data-site="island" hidden>灯塔岛全景</button>
       <button id="apronView" data-site="apron" hidden>作业区</button
       ><button id="fenderView" data-site="fender" hidden>护舷</button
       ><button id="windView" data-site="wind" hidden>风机</button>
@@ -531,14 +534,16 @@
     <script src="coast/gltf.min.js"></script>
     <script src="wave_dynamics.js"></script>
     <script src="coast/pier-crane.js"></script>
-    <script src="coast/offshore.js?v=20261225.4"></script>
+    <script src="coast/offshore.js?v=20261225.5"></script>
     <script src="coast/wildlife.js"></script>
-    <script src="marine_env.js"></script>
+    <script src="marine_env.js?v=20261225.5"></script>
     <script src="sensor_suite.js"></script>
     <script src="coast/survey-dynamics.js"></script>
     <script src="coast/survey-panel.js"></script>
     <script src="coast/navigation-guard.js"></script>
     <script src="coast/explore.js"></script>
+    <script src="coast/vessel-finish.js?v=20261225.5"></script>
+    <script src="coast/spool-transfer.js?v=20261225.5"></script>
     <script src="coast/equipment.js?v=20261225.4"></script>
     <script src="coast/launch.js"></script>
     <script src="coast/daysailer.js?v=20261225.4"></script>
@@ -1190,20 +1195,16 @@
         const VESSEL_SPECS = {
           usv175: {
             mode: 'surface',
-            camDist: 3.75,
+            camDist: 3.04,
             probeRadius: 0.055,
             couplerOpts: { length: 1.75, beam: 0.47, draft: 0.224, mass: 30.51 },
             async load() {
               const hull = await loadOBJWithMTL(FLEET_ASSETS + '175USV_Body.obj', FLEET_ASSETS + '175USV_Body.mtl');
-              hull.traverse((m) => {
-                if (m.material?.color.r > 0.85 && m.material.color.g > 0.71 && m.material.color.b < 0.02)
-                  m.material.color.setHex(0xf5a71b);
-              });
               const visible = (2 * 0.875) / 185.997734;
               const sz = (0.51579 - -0.22409) / 78.7484283;
               hull.scale.setScalar(visible);
               hull.position.set(-5.8077736 * visible, 0, -0.22409 + 23.85 * sz);
-              return { group: hull };
+              return { group: window.finishMarineVessel(T,hull,'usv175') };
             }
           },
           catamaran: {
@@ -1249,7 +1250,7 @@
           },
           ship: {
             mode: 'surface',
-            camDist: 14.7,
+            camDist: 13.5,
             probeRadius: 0.14,
             couplerOpts: {
               length: 9.0,
@@ -1278,7 +1279,7 @@
                 m.specular.multiplyScalar(0.54);
               });
               hull.position.set(-42.8 * yacht, 0, 2.2 * yacht);
-              return { group: site.outfitBoat(hull) };
+              return { group: window.finishMarineVessel(T,site.outfitBoat(hull),'ship') };
             }
           },
           sailboat: {
@@ -1296,7 +1297,11 @@
           },
           uvdms: {
             mode: 'uuv',camDist:3.45,probeRadius:.05,
-            couplerOpts:{length:1.55,beam:1.08,mass:95,depth:3},load:()=>equipment('uvdms')
+            couplerOpts:{length:1.55,beam:1.08,mass:95,depth:3},async load(){
+              const rig=await equipment('uvdms');
+              window.finishMarineVessel(T,rig.group.getObjectByName('base_link'),'uvdms');
+              return rig;
+            }
           },
           newton: {
             mode: 'uuv',camDist:1.42,probeRadius:.03,
@@ -1328,6 +1333,7 @@
         const modelCache = new Map();
         const marina = window.createHarborFleet(T,scene,site,VESSEL_SPECS,modelCache,waveField);
         let activeKey = 'usv175';
+        let transfer, savedDrive;
         let activeSpec = VESSEL_SPECS.usv175;
         let coupler = new VesselWaveCoupler(activeSpec.couplerOpts);
         let activeProp = null;
@@ -1735,6 +1741,7 @@
         el('bowDir').onclick = () => practice(startOutside, !bowIn);
 
         function selectScene(mode,returnDoor) {
+          transfer?.leave();
           if (previousControls && mode !== 'harbor') {
             el('autoPilot').checked = previousControls.auto;
             el('thrust').value = previousControls.thrust;
@@ -1757,7 +1764,7 @@
           env.patrolIdx = 0;
           const firstEntry = loadVersion === 0;
           // Keep explicit inspection links and the expanded case camera intact.
-          const focused=firstEntry ? !!initialView || url.has('manual') : room.sameCase(mode) && !room.visible;
+          const focused=firstEntry ? !!initialView || url.has('manual') || url.get('vessel')==='uvdms' : room.sameCase(mode) && !room.visible;
           room.select(mode,focused);
           const selection = selectVessel(trialMode ? 'catamaran' : teamMode ? el('leaderType').value : mode === 'subsea' ? lastSub : lastSurface);
           // Preserve explicit camera / docking drill links, including ?view=dock.
@@ -1834,12 +1841,16 @@
                     : activeKey === 'launch'
                       ? 1.786
                       : activeKey === 'ship'
-                        ? 1.6
-                        : activeKey==='x500'?0:0.81)
+                        ? .84
+                        : activeKey==='x500' ? 0 : activeKey==='usv175' ? .16 : .81)
             );
             camYaw = sub ? -coupler.heading - 0.36 : activeKey === 'sailboat' ? -0.59 : -0.82;
             camDist = activeSpec.camDist;
             camPitch = sub ? 0.24 : 0.005;
+            if(activeKey==='usv175'||activeKey==='ship'){
+              camYaw=Math.PI/2-coupler.heading-.98;
+              camPitch=activeKey==='ship' ? .232 : .192;
+            }
             if(activeKey==='x500'){camYaw=-1.05;camPitch=.31;}
             if (['newton','uvdms','bluerov2'].includes(activeKey)) {
               camYaw = Math.PI / 2 - coupler.heading - (activeKey === 'uvdms' ? .57 : .94);
@@ -1872,6 +1883,8 @@
         function showSite(key) {
           view(false);
           siteView = key;
+          if (['workshop','island'].includes(key) && el('storyIntroCard')?.hidden===false)
+            el('ambienceStory').click();
           if (key === 'drive') site.setTurbineCutaway(true);
           detail = true;
           el('followCam').checked = false;
@@ -2136,7 +2149,32 @@
           }
           history.replaceState(history.state, '', dest);
         }
+        function workDrive(enabled) {
+          if(enabled) {
+            if(el('storyIntroCard')?.hidden===false)el('ambienceStory').click();
+            savedDrive={auto:el('autoPilot').checked,thrust:el('thrust').value,
+              rudder:el('rudder').value,scale:el('vscale').value};
+            el('autoPilot').checked=false;
+            el('thrust').value=el('rudder').value=0;
+            el('vscale').value=1;
+          } else {
+            el('autoPilot').checked=savedDrive.auto;
+            el('thrust').value=savedDrive.thrust;
+            el('rudder').value=savedDrive.rudder;
+            el('vscale').value=savedDrive.scale;
+            savedDrive=null;
+          }
+          el('vscale').dispatchEvent(new Event('input'));
+          syncControls();
+          for(const id of ['autoPilot','vscale','thrust','rudder'])
+            el(id).disabled=enabled || (['thrust','rudder'].includes(id) && el('autoPilot').checked);
+          trailCount=0;
+          trailGeo.setDrawRange(0,0);
+          lastScan=lastCam=-Infinity;
+          if(!enabled)view(false);
+        }
         async function selectVessel(key) {
+          transfer?.leave();
           const version = ++loadVersion;
           if (version > 1) syncVesselURL(key);
           chart?.reset();
@@ -2324,7 +2362,19 @@
             }
             shipVisual.add(entry.group);
             activeProp = entry.spinProp || null;
-            if(key==='uvdms')entry.controls(el('manipulator'),paintRange);
+            if(key==='uvdms'){
+              entry.controls(el('manipulator'),paintRange);
+              transfer??=window.createSpoolTransfer(T,{scene,env,kit:entry,el,paint:paintRange,drive:workDrive,
+                aim(angle,closeup){
+                  view(false);
+                  room.select('subsea',true);
+                  camYaw=angle-(closeup ? .76 : .94);
+                  camPitch=closeup ? .17 : .27;
+                  camDist=closeup ? 1.81 : 3.86;
+                }
+              });
+              transfer.select(coupler,version>1 || (!url.has('manual') && (!initialView || initialView==='work')));
+            }
             if(key==='newton')el('claw').oninput();
             el('loadingBadge').style.display = 'none';
           } catch (err) {
@@ -2603,7 +2653,7 @@
                   ' · 横向偏差 ' +
                   (coupler.north - site.berth.y).toFixed(2) +
                   ' m'
-                : '手动控制';
+                : transfer?.active ? '双臂作业 · 定位保持' : '手动控制';
             el('autoStatus').style.color = '#9ab9c7';
           }
 
@@ -2624,7 +2674,8 @@
           }
           env.update(waveField, simTime);
           const oldHeading = coupler.heading;
-          const moored = marina.update(simTime,coupler,Math.abs(force)>0.001 || el('autoPilot').checked || chart?.engaged);
+          if(transfer?.active)transfer.step(dt);
+          const moored = transfer?.active || marina.update(simTime,coupler,Math.abs(force)>0.001 || el('autoPilot').checked || chart?.engaged);
           let pose = !dt || moored
             ? {
                 east: coupler.east,
@@ -2872,8 +2923,8 @@
                         : activeKey === 'launch'
                           ? 1.786 * leadScale
                           : activeKey === 'ship'
-                            ? 1.6
-                            : activeKey==='x500'?0:0.81)
+                            ? .84
+                            : activeKey==='x500' ? 0 : activeKey==='usv175' ? .16 : .81)
                 ),
                 activeKey === 'launch' ? (launchClose || !dt ? 1 : 1 - Math.exp(-13 * dt)) : 0.2
               );
@@ -2947,6 +2998,7 @@
               : stationClose || sub
                 ? Math.max(1, (sub ? 0.76 : 0.68) / camera.aspect)
                 : 1);
+          if(transfer?.active && el('followCam').checked && !profile)camTarget.copy(transfer.focus);
           const rawCamZ = camTarget.z + orbitDistance * Math.sin(camPitch);
           camera.position.set(
             camTarget.x + orbitDistance * Math.cos(camPitch) * Math.cos(camYaw),

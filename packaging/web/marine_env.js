@@ -99,7 +99,23 @@
       this.route.arcLengthDivisions = 640;
       this._buildSeabed();
       this._drapePipeline();
+      // Local tangent frame shared by the two service cradles and the
+      // low-growth maintenance strip alongside PL-01.
+      const origin=this.route.getPointAt(.074), tangent=this.route.getTangentAt(.074);
+      const angle=Math.atan2(tangent.y,tangent.x), c=Math.cos(angle), s=Math.sin(angle);
+      this.serviceBay={origin,angle,offset:-1.75,clearance(x,y){
+        const along=(x-origin.x)*c+(y-origin.y)*s;
+        const across=(y-origin.y)*c-(x-origin.x)*s-this.offset;
+        return Math.hypot(along-Math.max(0,Math.min(4.7,along)),across-Math.max(-3,Math.min(0,across)));
+      }};
       this.shoreTasks = [];
+      // The two shore buildings share one Blender export. Either building can
+      // keep its procedural shell if optional near-field detail is unavailable.
+      this.stationTrim = new window.CoastalGLTFLoader().loadAsync('coast/station-trim.glb?v=5')
+        .then(gltf=>gltf.scene).catch(error=>{
+          console.warn('Using original station cladding',error);
+          return null;
+        });
       this._buildIslandsAndLighthouse();
       this.shoreScans = new THREE.Group();
       this.coast.add(this.shoreScans);
@@ -866,12 +882,13 @@
           const id = Math.floor(x / 16) + ',' + Math.floor(y / 16);
           if (!patches.has(id)) patches.set(id, { pos: [], uv: [], col: [], idx: [] });
           const { pos, uv, col, idx } = patches.get(id);
+          const growth = 0.065 + 0.935 * T.MathUtils.smoothstep(this.serviceBay.clearance(x,y),1.05,2);
           const tone = 0.14 + rnd() * 0.12;
-          this._shadow(x, y, 0.5 + h * 0.18, 0.48 + h * 0.16, 0.76);
+          this._shadow(x, y, 0.5 + growth*h * 0.18, 0.48 + growth*h * 0.16, 0.76*growth);
           for (let f = 0; f < 6; f++) {
             const ang = rnd() * 6.28,
-              len = Math.min(-z - 0.54, h * (0.45 + rnd() * 0.65));
-            const w = 0.035 + Math.min(h, 2) * 0.065 * rnd();
+              len = growth * Math.min(-z - 0.54, h * (0.45 + rnd() * 0.65));
+            const w = 0.035 + Math.min(growth*h, 2) * 0.065 * rnd();
             const lean = (0.13 + rnd() * 0.43) * Math.min(len, 1.6);
             const steps = tall ? 12 : 6;
             const tip = new T.Color().setHSL(tone, 0.54, 0.19 + rnd() * 0.29);
@@ -1041,7 +1058,8 @@
       // through a long column of water or through the thumbnail's few pixels.
       camera.updateMatrixWorld();
       const grazing = camera.matrixWorld.elements[10] + Math.sin((camera.fov * Math.PI) / 360) < 0.61;
-      const near = under || (!mini && !grazing && p.z < 15 && this._clearance(p.x, p.y) < 19);
+      const landing=!mini && Math.hypot(p.x+42,p.y-33)<25 && p.z<17;
+      const near = under || landing || (!mini && !grazing && p.z < 15 && this._clearance(p.x, p.y) < 19);
       const local = under && !mini;
       const visibleDepth = under || (!mini && !grazing && p.z < 32);
       const compact = visibleDepth && !mini;
@@ -1101,9 +1119,11 @@
         }
         twigs.visible = d < 48;
       }
+      this.shingle.visible=!smallView && camera.position.distanceToSquared(this.towerTarget)<46**2;
+      if(this.keeperTimber)this.keeperTimber.visible=!smallView&&camera.position.distanceToSquared(this.towerTarget)<56**2;
       for (const m of this.shoreScans.children) {
         const distance = m.position.distanceTo(camera.position);
-        const threshold = smallView ? 6 : 28;
+        const threshold = smallView ? 6 : m.name.startsWith('Shelf') ? 49 : 28;
         if (distance > threshold + 2) m.geometry = m.lowGeometry;
         else if (distance < threshold) m.geometry = m.fullGeometry;
       }
@@ -1183,14 +1203,39 @@
 
     async _buildReefs() {
       try {
-        const [ledge, bed, cliff, block] = await Promise.all([
+        const [ledge, bed, cliff, block, shelves] = await Promise.all([
           this._shoreScan('coast_rocks_05', 0xe7e9de),
           this._shoreScan('coast_land_rocks_02', 0xe4e9f0),
           this._shoreScan('namaqualand_cliff_01', 0xabc3d0),
-          this._shoreScan('namaqualand_boulder_03', 0xb0c7ce)
+          this._shoreScan('namaqualand_boulder_03', 0xb0c7ce),
+          new window.CoastalGLTFLoader().loadAsync('coast/shore-ledges.glb?v=5').catch(error=>{
+            console.warn('Using scanned cliffs only',error);
+            return null;
+          })
         ]);
         const T = this.T,
           rnd = seededRandom(5492);
+        // Same tangent and placement as the photogrammetry assets, including
+        // walkable surfaces, spray emission and camera-dependent detail.
+        const outcrops=[];
+        if(shelves){
+          const material=this.submerged(new T.MeshPhongMaterial({
+            vertexColors:true, map:this._texture('coast/namaqualand_cliff_01_diff_1k.jpg'),
+            normalMap:this._texture('coast/namaqualand_cliff_01_nor_gl_1k.jpg',1,false),
+            normalScale:new T.Vector2(.74,.74),specular:0x141717,shininess:10
+          }),false,true);
+          for(let i=0;i<3;i++){
+            const name='Headland'+i+'Near';
+            const geo=shelves.scene.getObjectByName(name)?.geometry;
+            const low=shelves.scene.getObjectByName(name+'Far')?.geometry;
+            if(!geo || !low)continue;
+            const outcrop=new T.Mesh(geo.rotateX(Math.PI/2),material);
+            outcrop.name='Shelf '+i;
+            outcrop.lowGeometry=low.rotateX(Math.PI/2);
+            outcrop.castShadow=outcrop.receiveShadow=true;
+            outcrops.push(outcrop);
+          }
+        }
         const place = (scan, x, y, z, theta, w, d, h, tilt = 0) => {
           const obj = scan.clone();
           obj.fullGeometry = scan.geometry;
@@ -1271,8 +1316,11 @@
             const x = isl.x + isl.rx * r * ca,
               y = isl.y + isl.ry * r * sa;
             const height = 0.68 + 0.41 * rnd() + 0.29 * Math.max(0, Math.cos(3 * angle - 0.47));
+            // Retain the beach at the foot of the lighthouse stairs and
+            // the pier abutment. Alternate closed shelves and exposed scans.
+            const profile=(isl.lighthouse?[0,-1,-1,2,0,-1,1,-1,-1,0,-1]:[-1,2,0,-1,2,-1,1,-1,2,0,-1])[j];
             place(
-              cliff,
+              outcrops[profile] || cliff,
               x,
               y,
               -0.78,
@@ -1540,6 +1588,32 @@
       }
       // Foot sampling must be available even if the foliage assets load late.
       this.islandSurfaces=sites;
+      // A single batched wrack line. Keep the beach landing and the stair
+      // approach free, sample the same sand elevation as the walk controller.
+      const shingle=new T.InstancedMesh(proxy,rock,238);
+      const scatter=seededRandom(1187);
+      shingle.count=0;
+      for(let i=0;i<34;i++){
+        const u=-5.68+scatter()*14, cx=station.x+u;
+        if(Math.abs(cx+42)<1.31)continue;
+        const cy=station.y-12.82+.022*(u-1.9)**2+scatter()*1.92;
+        for(let k=0;k<7;k++){
+          const x=cx+scatter()*.95-.48, y=cy+scatter()*.68-.34;
+          const z=this.seabedZ(x,y), w=.033+.185*scatter()**3;
+          if(z<.035)continue;
+          obj.position.set(x,y,z-.115*w);
+          obj.scale.set(1.28*w,.79*w,.44*w);
+          obj.rotation.set(scatter()*.31,scatter()*.39,scatter()*3.14);
+          obj.updateMatrix();
+          shingle.setMatrixAt(shingle.count,obj.matrix);
+          const grey=.24+scatter()*.65;
+          shingle.setColorAt(shingle.count++,new T.Color(grey,grey*.98,grey*.91));
+        }
+      }
+      shingle.name='South beach • shingle';
+      shingle.receiveShadow=true;
+      this.coast.add(shingle);
+      this.shingle=shingle;
       this.shoreTasks.push(this._plantIslands(sites).catch((e) => console.warn('Island planting failed', e)));
       boulders.count = count;
       this.root.add(boulders);
@@ -1850,6 +1924,13 @@
         });
         // Coordinates are in the station's original metres, before the ENU rotation.
         this._porchDetails(scene);
+        const timber=(await this.stationTrim)?.getObjectByName('KeeperTimber');
+        if(timber){
+          timber.material=new T.MeshPhongMaterial({vertexColors:true,shininess:11,specular:0x121817});
+          timber.castShadow=timber.receiveShadow=true;
+          scene.add(timber);
+          this.keeperTimber=timber;
+        }
         this.keeperShell = scene;
         g.add(scene);
         island.add(g);

@@ -18,6 +18,8 @@
     this.views = {
       overview: [3, -52, 9, 1.94, 0.51, 112],
       berth: [14.1, -38.74, 0, -PI / 2, 1.518, 45.5],
+      workshop: [26.75,-42,4.03,.95,.21,12.9],
+      island: [-44,46,6.23,-1.02,.178,40.5],
       apron: [24.2, -37.96, 3.82, 3.08, 0.113, 17.35],
       fender: [8.47, -25.38, 0.532, -2.46, 0.162, 3.68],
       dock: [17.92, -38.4, 1.22, -2.57, 0.625, 39.6],
@@ -94,7 +96,15 @@
     // The same hulls and piers are rendered in two very different size ranges.
     // Decimate the parametric surfaces, keeping the attachment points intact.
     const batchesLOD = [];
+    let workshopShell, workshopDetail;
+    const workshopCentre=V(26.75,-42.48,4);
     this.selectDetail = (camera, mini = false) => {
+      if(workshopDetail){
+        const distance=camera.position.distanceToSquared(workshopCentre);
+        workshopDetail.visible=!mini && distance<86**2;
+        workshopShell.visible=!workshopDetail.visible;
+        workshopDetail.getObjectByName('PierHardware').visible=distance<32**2;
+      }
       for (const part of batchesLOD) {
         const { mesh, far, near, focus } = part;
         const coarse = mini || camera.position.distanceToSquared(focus) > part.cutoff;
@@ -786,6 +796,8 @@
       const z = 1.82,
         x = 26.75,
         y = -42.48;
+      finish(pier);
+      workshopShell=joint(pier,'PIER 02 • distant shell');
       box(x, y, 2, 5.66, 6.96, 0.36, 0xabb3b2, concrete);
       // Align the rainscreen, glazing and entrance with the observation
       // room. A fine, non-directional grain avoids crossed corrugations.
@@ -845,6 +857,30 @@
         );
       }
       box(x, y, 6.786, 0.2, 7.43, 0.071, alloy);
+      finish(workshopShell);
+      // Only replace the envelope. Access points, roller door, signage,
+      // utilities, equipment and the crane remain in the local pier frame.
+      env.stationTrim.then(source=>{
+        const panels=['PierCladding','PierJoinery','PierGlass','PierHardware']
+          .map(name=>source?.getObjectByName(name));
+        if(!panels.every(Boolean))return;
+        const group=joint(pier,'PIER 02 • coastal workshop');
+        group.position.set(x,y,0);
+        group.rotation.x=PI/2;
+        const trim=paint({map:concrete.map,normalMap:concrete.normalMap,
+          normalScale:new T.Vector2(.16,.16),specular:0x121718,shininess:18});
+        // Compensate for the grey base of the reused fibre cement map.
+        trim.color.setRGB(5.8,6.2,7.1);
+        for(const [i,panel] of panels.entries()){
+          panel.material=[trim,steel,windowMat,steel][i];
+          panel.receiveShadow=true;
+          panel.castShadow=i!==2;
+          group.add(panel);
+        }
+        workshopDetail=group;
+        workshopShell.visible=false;
+        env.islandShadowsDirty=true;
+      });
       // Facade-local X runs along the wall, Y points out. Both insulated
       // steel personnel doors have a nominal 1.0 x 2.1 m passage.
       function access(west, sill) {

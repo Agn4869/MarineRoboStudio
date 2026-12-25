@@ -1,0 +1,33 @@
+#spoolWork {
+  background:var(--panel);
+  border:var(--border);
+  box-shadow:0 6px 22px #02142133;
+  backdrop-filter:blur(14px);
+  border-radius:14px;
+  padding:7px;
+}
+#spoolWork:not(.working) :is(div,footer), #spoolWork.working [data-enter],
+body:is(.room-view,.exploring) #spoolWork, #spoolWork[hidden] {display:none}
+#spoolWork :is(div,footer) {display:flex;align-items:center;gap:5px}
+#spoolWork div {padding:0 2px 6px 5px;color:#edffff;font-size:13px}
+#spoolWork output {margin:0 auto;color:var(--mint);font-size:12px;white-space:pre}
+#sceneTasks #spoolWork button {
+  min-height:32px;
+  padding:0 10px;
+  font-weight:600;
+  font-size:12px;
+  border-radius:8px;
+  box-shadow:none;
+  background:#b2eaff0c;
+  color:#dcf6ff;
+  border:1px solid #94cee22b;
+  cursor:pointer
+}
+#sceneTasks #spoolWork button[data-zoom] {background:none;border:none;min-height:26px;color:#b7d6de}
+#sceneTasks #spoolWork button[data-next] {min-width:61px;color:#032632;background:#6ee6cf}
+#sceneTasks #spoolWork button:hover:enabled {filter:brightness(1.18);border-color:#6ee6cf}
+#sceneTasks #spoolWork button:disabled {opacity:.6;cursor:default}
+@media(max-width:540px){
+  body:has(#spoolWork:not([hidden])) #sceneTasks {max-width:calc(100vw - 22px)}
+  body:has(#spoolWork.working:not([hidden])) #dockMap {display:none}
+}
