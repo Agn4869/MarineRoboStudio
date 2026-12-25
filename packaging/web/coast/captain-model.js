@@ -355,6 +355,25 @@
       wheel.rotation.x=angle*1.96;
       grasp(armL);grasp(armR);
     }
+    // On the open dayboat the starboard hand follows the actual hinged tiller.
+    // The two survey vehicles have no helm. Brace both hands on bent knees.
+    function ride(t,angle,roll,pitch,key){
+      const sail=key==='sailboat',knee=sail?1.92:2.21;
+      helm.visible=post.visible=false;
+      body.rotation.y=0;
+      const z=stride(legL,-.50*knee,knee);
+      stride(legR,-.50*knee,knee);
+      body.position.set(-.011,0,z);
+      torso.rotation.set(-roll*.38,.28-.25*pitch,sail?-.24:.055*angle);
+      head.rotation.set(0,-.24,.46*angle+.08*Math.sin(.87*t));
+      wrist.set(.235,.15,.511);
+      reachFor(armL);
+      if(sail){
+        const c=Math.cos(angle),s=Math.sin(angle);
+        wrist.set(1.03*c+.35*s-.654,.35*c-1.03*s-.362,.524);
+      }else wrist.set(.235,-.15,.511);
+      reachFor(armR);
+    }
     // Solve in the same local space as the rod, including the reel's rotation.
     // A small shift of weight keeps both hands within reach through the cast.
     function angling(t,pitch,load,wind){
@@ -373,6 +392,6 @@
       wrist.set(.347+c*x-s*h,.104,.943+s*x+c*h);
       reachFor(armL);
     }
-    return {root:rig,body,legL,legR,torso,armL,armR,head,helm,wheel,walk,swim,jump,steer,angling,ready};
+    return {root:rig,body,legL,legR,torso,armL,armR,head,helm,post,wheel,walk,swim,jump,steer,ride,angling,ready};
   };
 })(window);

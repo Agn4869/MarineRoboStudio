@@ -21,7 +21,7 @@
   const helmKeys = new Set();
   const axes = k => [Number(k.has('KeyW'))-Number(k.has('KeyS')), Number(k.has('KeyD'))-Number(k.has('KeyA'))];
   let flight = null, riding = null, grounded = true;
-  let crane;
+  let crane, embarked=null;
   let fishing;
   const angler={x:19.95,y:-25.74,yaw:1.215};
   function atFishing(){
@@ -64,9 +64,9 @@
     launch: [-3.96, .38, .91, true],
     ship: [-3.2, 0, .286, true],
     tender: [-1.88, .18, .262, true],
-    sailboat: [-1.15, .35, .446, false],
-    usv175: [-.58, 0, .081, false],
-    catamaran: [-.45, 0, .362, false]
+    sailboat: [-1.646, .362, .456, false],
+    usv175: [-.674, 0, .084, false],
+    catamaran: [-.242, 0, .381, false]
   };
 
   const buildCaptain = window.createDeckCaptain;
@@ -257,6 +257,7 @@
   }
 
   function setWalking(on,reset=false) {
+    if(on){ctx?.pilot?.close();embarked=null;}
     if(on===walking && !reset)return;
     shore?.light?.leave();
     crane?.leave();
@@ -411,7 +412,11 @@
     if(!v)return;
     boarding=true;
     try {
-      if(await ctx.boardVessel(v.key))setWalking(false);
+      if(await ctx.boardVessel(v.key)){
+        setWalking(false);
+        embarked=ctx.current().boat;
+        if(ctx.currentBridge())ctx.pilot.begin('walk');
+      }
     } finally {boarding=false;}
   }
 
@@ -420,6 +425,7 @@
     if(e.ctrlKey || e.metaKey || e.altKey || (e.target.matches?.('input,select,textarea,[contenteditable=true]') &&
        !(e.target.type==='range' && (crane?.active || fishing?.active || (e.code==='KeyF' && (atFishing() || atHoist() || nearTrip() || stationDoor()))))) ||
        document.body.classList.contains('chart-open') || $('suiteMenu')?.hidden===false) return;
+    if(!walking && ctx?.pilot?.keydown(e))return;
     if(fishing?.active){fishing.keyDown(e);return;}
     if(crane?.active){
       if(['KeyF','Escape','Space','KeyA','KeyD','KeyW','KeyS','KeyQ','KeyE','ShiftLeft','ShiftRight'].includes(e.code)){
@@ -768,10 +774,11 @@
       const exp = origExplorer.apply(this, arguments);
       const origUpdate = exp.update;
       const exit=exp.exit;
-      exp.exit=function(){releaseKeys();setWalking(false);exit.call(exp);};
+      exp.exit=function(){ctx?.pilot?.close();releaseKeys();setWalking(false);exit.call(exp);};
       exp.bindCaptain=(options)=>{
         ctx=options; T=ctx.T; shore=ctx.shore; ctx.captain=captain; crane=ctx.site.crane;
         fishing=window.createPierFishing?.(ctx);
+        ctx.pilot=window.createBridgePilot(ctx,showPrompt,()=>prompt.hidden=true,transfer,releaseKeys);
       };
       exp.startOnIsland=startOnIsland;
       Object.defineProperty(exp,'onFoot',{get:()=>walking});
@@ -833,6 +840,8 @@
         const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevT) / 1000));
         prevT = nowMs;
         const t = nowMs * 0.001;
+        capModel.head.visible=true;
+        for(const child of capModel.torso.children)if(child.isMesh)child.visible=true;
         const info = ctx.current();
         const boat = info?.boat;
         if (walking && !ctx.env.harborMode) setWalking(false);
@@ -861,15 +870,19 @@
           return;
         }
 
-        // Boat Captain Steering Mode
+        if(ctx.pilot.update(capModel,t,dt))return;
+        // Open-deck craft
         const cfg = HELM[info?.key];
         if (!boat || !cfg || info.spec?.mode === 'uuv') {
           prompt.hidden = true;
           capModel.root.visible = false;
           return;
         }
-        capModel.root.visible = true;
-        const [lx, ly, lz, standing] = cfg;
+        const drone=info.key==='usv175'||info.key==='catamaran';
+        // No operator is spawned by the bare model selector on a remotely
+        // operated craft. A physical F transfer puts G1 on its clear aft pad.
+        capModel.root.visible=!drone||embarked===boat;
+        const [lx,ly,lz] = cfg;
         const scale = ctx.visualScale?.() || 1;
         if (ctx.env.harborMode && Math.hypot(boat.u,boat.v)<=.55) {
           if (nowMs>=nextLanding || exitChoice?.boat!==boat) {
@@ -892,7 +905,7 @@
         capModel.root.position.z+=boat.z;
         capModel.root.quaternion.copy(qBoat);
         const rud=Number($('rudder')?.value || 0)*Math.PI/180;
-        capModel.steer(t,rud,boat.roll||0,boat.pitch||0,standing);
+        if(capModel.root.visible)capModel.ride(t,rud,boat.roll||0,boat.pitch||0,info.key);
       };
       return exp;
     };

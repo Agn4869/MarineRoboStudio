@@ -107,9 +107,21 @@
         if (r===active && !hold) continue;
         const w=field.sample(r.east,r.north,t);
         const c=Math.cos(halfPI-r.heading), s=Math.sin(halfPI-r.heading);
-        r.z=clamp(.63*w.z,.19);
-        r.pitch=clamp(-.43*(c*w.dzdx+s*w.dzdy),.031);
-        r.roll=clamp(.48*(c*w.dzdy-s*w.dzdx),r.key==='sailboat'?.005:.033);
+        // The small survey hulls have only centimetres of freeboard. Average
+        // the water at the bow and stern instead of pinning them to a fixed tide.
+        const light=r.length<=2;
+        if(light){
+          const a=.36*r.length;
+          const fore=field.sample(r.east+a*c,r.north+a*s,t).z;
+          const aft=field.sample(r.east-a*c,r.north-a*s,t).z;
+          r.z=.5*w.z+.25*(fore+aft);
+          r.pitch=clamp(Math.atan2(aft-fore,2*a),.235);
+          r.roll=clamp(.84*(c*w.dzdy-s*w.dzdx),.18);
+        }else{
+          r.z=clamp(.63*w.z,.19);
+          r.pitch=clamp(-.43*(c*w.dzdx+s*w.dzdy),.031);
+          r.roll=clamp(.48*(c*w.dzdy-s*w.dzdx),r.key==='sailboat'?.005:.033);
+        }
         if (r===active) stationary(boat,r);
         else {
           r.pivot.position.set(r.east,r.north,r.z);

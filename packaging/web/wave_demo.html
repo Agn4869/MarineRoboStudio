@@ -544,14 +544,17 @@
     <script src="coast/survey-panel.js"></script>
     <script src="coast/navigation-guard.js"></script>
     <script src="coast/explore.js"></script>
-    <script src="coast/vessel-finish.js?v=20261225.5"></script>
+    <script src="coast/vessel-finish.js?v=20261226.1"></script>
     <script src="coast/spool-transfer.js?v=20261225.5"></script>
     <script src="coast/equipment.js?v=20261225.4"></script>
-    <script src="coast/launch.js"></script>
-    <script src="coast/daysailer.js?v=20261225.4"></script>
+    <script src="coast/wheelhouse.js?v=20261226.1"></script>
+    <script src="coast/bridge-pilot.js?v=20261226.1"></script>
+    <link rel="stylesheet" href="coast/bridge-pilot.css?v=20261226.1" />
+    <script src="coast/launch.js?v=20261226.1"></script>
+    <script src="coast/daysailer.js?v=20261226.1"></script>
     <script src="coast/outboard.js"></script>
     <script src="coast/outboard-drive.js"></script>
-    <script src="coast/tender.js"></script>
+    <script src="coast/tender.js?v=20261226.1"></script>
     <script src="coast/waterjet.js"></script>
     <script src="coast/jet-wash.js"></script>
     <script src="coast/wake-track.js"></script>
@@ -561,8 +564,8 @@
     <script src="coast/otter-group.js"></script>
     <script src="coast/instruments.js"></script>
     <script src="coast/dock.js"></script>
-    <script src="coast/harbor-fleet.js?v=20261225.4"></script>
-    <script src="coast/captain-model.js?v=20261225.4"></script>
+    <script src="coast/harbor-fleet.js?v=20261226.1"></script>
+    <script src="coast/captain-model.js?v=20261226.1"></script>
     <script src="coast/light-station.js?v=20261225.4"></script>
     <script src="coast/shore-walk.js"></script>
     <script src="coast/pier-room.js?v=20261225.4"></script>
@@ -575,7 +578,7 @@
     <script src="coast/voyage-log.js"></script>
     <script src="coast/fish-deck.js"></script>
     <script src="coast/sea-sparks.js"></script>
-    <script src="coast/captain.js?v=20261225.7"></script>
+    <script src="coast/captain.js?v=20261226.1"></script>
     <script src="coast/sand-field.js"></script>
     <script src="coast/sand-play.js"></script>
     <script src="coast/display.js"></script>
@@ -1202,7 +1205,7 @@
               side: T.DoubleSide, vertexColors: true, shininess: 42, specular: 0x202328
             }));
           });
-          return { group };
+          return { group:model==='otter'?window.finishMarineVessel(T,group,'catamaran'):group };
         }
         const VESSEL_SPECS = {
           usv175: {
@@ -1231,7 +1234,11 @@
             camDist: 8.62,
             probeRadius: 0.082,
             couplerOpts: { length: 5, beam: 2.2, draft: .32, mass: 1280, u: 2.65 },
-            async load() { return window.createTender(T, panorama); }
+            async load() {
+              const entry=window.createTender(T,panorama);
+              entry.bridge=MarineBridge.build(T,entry.group,'tender');
+              return entry;
+            }
           },
           launch: {
             mode: 'surface',
@@ -1257,6 +1264,7 @@
               const launch = window.createLaunch(T, panorama, common.air, tile);
               // Move the model's datum relative to the sampled free surface.
               launch.group.position.z = -0.25;
+              launch.bridge=MarineBridge.build(T,launch.group,'launch');
               return launch;
             }
           },
@@ -1291,7 +1299,9 @@
                 m.specular.multiplyScalar(0.54);
               });
               hull.position.set(-42.8 * yacht, 0, 2.2 * yacht);
-              return { group: window.finishMarineVessel(T,site.outfitBoat(hull),'ship') };
+              MarineBridge.stripCoachroof(hull);
+              const group=window.finishMarineVessel(T,site.outfitBoat(hull),'ship');
+              return {group,bridge:MarineBridge.build(T,group,'ship')};
             }
           },
           sailboat: {
@@ -2186,6 +2196,7 @@
           if(!enabled)view(false);
         }
         async function selectVessel(key) {
+          coastContext.pilot?.close();
           transfer?.leave();
           const version = ++loadVersion;
           if (version > 1) syncVesselURL(key);
@@ -2976,8 +2987,11 @@
             camera.aspect=room.aspect;
             camera.updateProjectionMatrix();
           }
-          const frameFov = deckCamera ? 59 : lowMeeting ? 22 : jetClose ? 34 : launchFollow ? 34 : otterFollow ? 39 : 58;
-          if (camera.fov !== frameFov) {
+          const inside=coastContext.pilot?.inside;
+          const frameFov = inside ? (camera.aspect<1?86:76) : deckCamera ? 59 : lowMeeting ? 22 : jetClose ? 34 : launchFollow ? 34 : otterFollow ? 39 : 58;
+          const clipNear=inside?.032:.15;
+          if (camera.fov !== frameFov || camera.near!==clipNear) {
+            camera.near=clipNear;
             camera.fov = frameFov;
             camera.updateProjectionMatrix();
           }
@@ -3177,6 +3191,12 @@
           getDockedVessels: marina.list, boardVessel,
           berthExit: () => guard.berthExit(coupler, overhang()),
           visualScale: () => shipVisual.scale.x,
+          currentBridge: () => {
+            const entry=modelCache.get(activeKey);
+            return entry?.group.parent===shipVisual ? entry.bridge : null;
+          },
+          freeView:()=>explorer.active,
+          nearVessel:()=>camera.position.distanceToSquared(shipPivot.position)<144,
           helmInput(throttle, turn) {
             if (!env.harborMode || explorer.onFoot || explorer.active || chart?.open) return;
             chart?.release();
@@ -3340,7 +3360,10 @@
               coastContext.sand.open();
             if (initialView === 'explore') explorer.enter();
             if (initialView === 'chart') el('nav')?.click();
-            status.remove();
+            if(env.harborMode&&(initialView==='helm'||initialView==='deckwalk')){
+            coastContext.pilot.begin(initialView==='helm'?'eye':'walk');
+          }
+          status.remove();
           });
         }
         start().catch((error) => {

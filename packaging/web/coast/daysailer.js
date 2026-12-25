@@ -128,6 +128,22 @@
     pad(pitX,0,.141,1.62,.53,.036,0x586264,matte);
     for(let i=-3;i<=3;i++)pad(pitX,i*.066,.175,1.55,.061,.012,teak,matte);
 
+    // Paired coamings and sheet leads, through-bolted to the seating surfaces.
+    for(const s of [-1,1]){
+      const at=(x,w,h)=>[x,w*s,deckZ(x,w*s)+h];
+      for(const x of [-2.08,-1.22]){
+        pad(x,.54*s,deckZ(x,.54*s)+.016,.116,.052,.009,carbon,matte);
+        line(at(x-.042,.54,.026),at(x+.042,.54,.026),.007);
+        for(const d of [-1,1])bead(at(x+d*.042,.54,.027),[.008,.009,.008],steel,hardware);
+      }
+      cord([at(-.837,.607,.114),at(-.992,.548,.036),at(-1.225,.539,.038),at(-1.53,.515,.024)],.005,0xe6c79e,matte);
+      const rope=[];
+      for(let n=0;n<=80;n++){
+        const a=n*.302,r=.039+.00067*n;
+        rope.push(at(-1.622+r*1.68*cos(a),.439+r*sin(a),.023));
+      }
+      cord(rope,.0048,0xd1aa72,matte,80);
+    }
     // Low integral coachroof. Flush curved portlights follow the mould exactly.
     function cabin(x,t,s,off=0){
       const f=(x+.74)/2.2, w=.496*(1-.38*f*f), h=.336*(1-.48*f-.49*pow(f,4));
@@ -201,6 +217,11 @@
     line([0,0,.457],[0,0,.5],.055);
     cord([[0,0,.59],[.084,0,.617],[.46,0,.681],[.85,0,.65],[1.106,0,.653]],.021,teak,matte);
     line([.925,0,.65],[1.134,0,.656],.022,carbon,matte);
+    // Articulated tiller extension reaches the weather seat.
+    bead([1.043,0,.672],[.028,.031,.024],steel,hardware);
+    line([1.043,0,.681],[1.033,.346,.966],.011,steel);
+    line([1.033,.273,.904],[1.03,.398,1.011],.018,carbon,matte);
+
     parent=group;
     // Fractional sloop. The jib luff follows the forestay. Sheet leads and
     // shrouds are anchored to deck fittings, independent of boom rotation.
@@ -350,9 +371,9 @@
       boom.rotation.z=-trim;
       const flap=time*(5+speed*.63);
       for(let i=0;i<=22;i++)for(let j=0;j<2;j++){
-        const u=i/22,r=.622*u,s=.076*sin(7*u-flap)*u*fill;
+        const u=i/22,r=.409*u,s=.038*sin(7*u-flap)*u*fill;
         vane.attributes.position.setXYZ(i+j*23,mastX(6.393)+r*cos(incidence)-s*sin(incidence),
-          r*sin(incidence)+s*cos(incidence),6.404-.127*u*(1-fill)-.031*u+.028*u*sin(9*u-flap)+(j-.5)*(.131-.070*u));
+          r*sin(incidence)+s*cos(incidence),6.404-.127*u*(1-fill)-.031*u+.028*u*sin(9*u-flap)+(j-.5)*(.083-.058*u));
       }
       vane.attributes.position.needsUpdate=true;
       cover.visible=rolled.visible=stow;

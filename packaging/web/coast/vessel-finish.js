@@ -117,34 +117,55 @@ window.finishMarineVessel = function(T,model,kind){
     }
     curve([[-.372,-.044,.436],[-.377,-.097,.405],[-.297,-.134,.264],
       [-.217,-.153,.107],[-.189,-.165,.092],[-.15,-.187,.116],[-.119,-.175,.077]],.0039,rubber);
+    // Protective gunwale tape, two cable glands, and a pair of flush
+    // access pulls. Follow the measured hull sections right to the bow.
+    for(const s of [-1,1]){
+      curve(edge.map(([x,y])=>[x,s*y,.043]),.0039,0xd99026,38);
+      for(const x of [-.726,-.355]){
+        const y=.152*s;
+        post(x,y,.082,.015,.007,seal);
+        post(x,y,.087,.009,.007,metal,8);
+      }
+      curve([[-.147,s*.146,.186],[-.125,s*.146,.209],
+        [-.015,s*.146,.209],[.008,s*.146,.186]],.006,black,12);
+      line([-.124,s*.146,.209],[-.076,s*.146,.209],.0066,steel);
+    }
     // Use a metre parent to leave the original centimetre OBJ transforms untouched.
     const root=new T.Group();
     root.add(model);
     model=root;
   }
-  if(kind==='ship'){
-    // Glazing matches the sloped aft bulkhead of the bridge. The frames sit
-    // outside the opaque original shell, with separate seals and drip rails.
+  if(kind==='catamaran'){
+    // Otter is loaded in Y-up glTF coordinates. Keep trim in metre space
+    // outside that rotation so port and starboard match the physical hulls.
+    const body=model;model=new T.Group();model.add(body);
     for(const s of [-1,1]){
-      const y=s*.396;
-      for(let i=0;i<3;i++){
-        const x=-.544+i*.258;
-        box(x,y,1.019,.253,.031,.278,steel);
-        box(x,y+s*.018,1.021,.23,.013,.243,black);
-        box(x,y+s*.026,1.021,.203,.008,.218,glass);
-        box(x,y+s*.031,1.106,.2,.004,.009,0x32525c);
+      const chine=[[-.69,.492],[-.54,.504],[-.341,.515],[-.16,.522],
+        [.05,.518],[.245,.508],[.432,.493],[.61,.478],[.762,.464],[.857,.447]];
+      curve(chine.map(([x,y])=>[x,y*s,.139]),.008,black,44);
+      curve(chine.map(([x,y])=>[x,y*s,.128]),.0031,0xd97725,44);
+      for(const x of [-.295,.145]){
+        box(x,.172*s,.368,.074,.029,.01,rubber);
+        line([x-.029,.172*s,.376],[x+.029,.172*s,.376],.0058,steel);
+        for(const d of [-1,1])post(x+d*.031,.172*s,.376,.004,.009,metal,6);
       }
-      box(-.287,y+s*.034,1.166,.841,.065,.019,ivory);
-      for(const [xa,xb] of [[-.76,-.71],[-.68,-.62]])
-        line([xa,s*.404,.884],[xb,s*.404,.974],.012,metal);
-      const back=box(-.798,s*.18,1.018,.027,.324,.292,rubber);
-      back.rotation.y=Math.PI/6;
-      box(-.815,s*.18,1.026,.01,.292,.251,glass).rotation.y=back.rotation.y;
-      const bar=s*.835;
-      line([-.315,s*.129,1.33],[-.315,bar,1.64],.021,steel);
-      lamp(-.311,bar,1.712,.062,s);
-      post(-.313,s*.586,1.747,.042,.087,seal);
-      line([-.313,s*.586,1.763],[-.37,s*.586,2.29+(s>0?.26:0)],.01,steel,.48);
+      // Fastened centre hatch with sealed quarter-turn locks.
+      for(const x of [-.224,-.03,.164])post(x,.126*s,.374,.005,.004,black,8);
+      line([-.26,s*.138,.374],[.213,s*.138,.374],.0027,seal);
+      for(const x of [-.258,.212])line([x,0,.374],[x,s*.138,.374],.0027,seal);
+      box(-.034,s*.128,.376,.041,.011,.006,steel);
+    }
+  }
+  if(kind==='ship'){
+    // Continuous rubbing strake on the sheer, mirrored around the stem.
+    const rail=[[-4.48,1.281],[-4.38,1.296],[-3.47,1.299],[.03,1.299],[2.67,1.299],
+      [2.94,1.263],[3.163,1.159],[3.412,1.012],[3.655,.788],[3.88,.49],[4.031,.166],[4.066,0]];
+    for(const s of [-1,1]){
+      curve(rail.map(([x,y])=>[x,y*s,.208]),.026,rubber,66);
+      curve(rail.map(([x,y])=>[x,y*s,.234]),.011,steel,66);
+      curve(rail.slice(0,6).map(([x,y])=>[x,y*s,.142]),.012,0x997347,34);
+    }
+    for(const s of [-1,1]){
       // Rail shoes, retaining collars and a pair of moored fender lines.
       for(const x of [-4.27,-3.57,-2.86,-2,-1.34,-.72]){
         post(x,s*1.184,.311,.035,.034,steel);
@@ -164,21 +185,6 @@ window.finishMarineVessel = function(T,model,kind){
       for(const dy of [-.039,.039])post(4.04,s*.148+dy,.357,.025,.169,metal);
       line([4.04,s*.148-.057,.448],[4.04,s*.148+.057,.448],.019,steel);
     }
-    post(-.316,0,1.774,.123,.044,seal);
-    post(-.316,0,1.801,.101,.038,ivory);
-    box(-.25,0,2.197,.429,.844,.017,seal);
-    // Mast cabling, twin horn and equipment box.
-    curve([[-.428,.045,1.24],[-.445,.083,1.43],[-.421,.084,1.571],
-      [-.391,.089,1.636]],.011,rubber);
-    for(const s of [-1,1]){
-      box(.415,s*.296,1.164,.129,.063,.082,steel);
-      line([.342,s*.296,1.211],[.63,s*.296,1.211],.018,metal,2.53);
-      line([.628,s*.296,1.211],[.636,s*.296,1.211],.038,black);
-    }
-    // Raised recovery hatch on the foredeck.
-    box(.784,0,1.14,.296,.387,.024,rubber);
-    box(.784,0,1.165,.279,.372,.031,metal);
-    for(const side of [-1,1])box(.703,side*.112,1.19,.042,.069,.025,seal);
   }
   if(kind==='uvdms'){
     // Mirror the end-cap seals and retaining bands on the white buoyancy tubes.

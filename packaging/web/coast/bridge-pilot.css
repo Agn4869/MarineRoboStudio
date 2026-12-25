@@ -1,0 +1,7 @@
+#bridgeControls{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:3px;align-items:center;border-radius:13px;padding:4px;z-index:129;background:#062532e6;border:1px solid #daf9ff38;box-shadow:0 6px 24px #00131d32;backdrop-filter:blur(12px)}
+#bridgeControls[hidden],#bridgeControls button[hidden],body:is(.clean,.chart-open,.instruments) #bridgeControls,body.inside-bridge :is(#captainPrompt,#vesselDock,#storyIntroCard,#voyageLog,#dockMission){display:none!important}
+#bridgeControls button{display:flex;align-items:center;justify-content:center;color:#e9faff;padding:8px 10px;border:0;border-radius:9px;font:600 12px "Microsoft YaHei UI",sans-serif;background:none;gap:7px;cursor:pointer;white-space:nowrap}
+#bridgeControls kbd{font:600 12px Consolas,monospace;border-radius:5px;padding:2px 5px;color:#92f8df;background:#87eacc16;border:1px solid #9befe741}
+#bridgeControls button:hover{background:#7cf7d928}
+@media(max-width:1150px){#bridgeControls{bottom:92px}}
+@media(max-width:530px){#bridgeControls{bottom:126px}#bridgeControls button{padding:8px 6px;gap:3px}}

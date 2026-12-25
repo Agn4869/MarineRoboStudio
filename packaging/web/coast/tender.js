@@ -35,6 +35,7 @@
       metal = coat(72, 0x737777),
       windowPane = coat(61, 0x1d232b),
       deck = coat(14, 0x0d1216);
+    windowPane.transparent=true;windowPane.opacity=.205;windowPane.depthWrite=false;
     const white = 0xcad3d5,
       light = 0xe2e7e6,
       grey = 0xaab5b8,
@@ -374,7 +375,15 @@
         B = flank(1.353, s, 0.977),
         C = flank(screen(0, 1.59)[0], s, 1.59),
         D = flank(stern, s, 1.59);
-      quad(A, B, C, D, white);
+      const band=(a,b,c,d,fn)=>quad(fn(a,c),fn(b,c),fn(b,d),fn(a,d),white);
+      const side=(x,z)=>flank(x,s,z), front=(y,z)=>screen(s*y,z);
+      const framing=(fn,l,r)=> {
+        band(l,r,.977,1.053,fn);band(l,r,1.517,1.59,fn);
+      };
+      framing(side,stern,1.067);
+      band(stern,-.429,1.04,1.54,side);band(.289,.377,1.04,1.54,side);
+      quad(side(1.232,1.04),B,C,side(.966,1.54),white);
+      quad(side(1.067,.977),B,side(1.272,1.053),side(1.067,1.053),white);
       // Follow the break in the cockpit sole where the foredeck starts to rise.
       sheet(
         [A, flank(0.1, s, 0.977), B],
@@ -385,10 +394,13 @@
         ],
         grey
       );
-      quad(B, screen(0, 0.977), screen(0, 1.59), C, white);
+      framing(front,0,.60);band(0,.047,1.04,1.54,front);
+      quad(front(.606,.977),B,C,front(.537,1.59),white);
       quad(B, screen(0, 0.977), [1.353, 0, 0.508], [1.353, s * 0.694, 0.508], grey);
-      quad(A, aft(0, 0.977), aft(0, 1.59), D, white);
-      quad(A, aft(0, 0.977), aft(0, 0.224), [stern, s * 0.694, 0.224], grey);
+      const back=(y,z)=>aft(s*y,z);
+      framing(back,.297,.618);band(.297,.329,1.04,1.54,back);
+      quad(back(.62,.977),A,D,back(.54,1.59),white);
+      quad(A, back(.297, 0.977), back(.297, 0.224), [stern, s * 0.694, 0.224], grey);
       bar(A, B, 0.016, steel);
       bar(A, D, 0.012, white, paint);
       bar(B, C, 0.015, white, paint);
@@ -443,16 +455,7 @@
         0.014
       );
     }
-    // Rear access door and a toroidal lifebuoy with four retroreflective bands.
-    const rear = (x, z, w, h, c, m) => plate(x, 0, z, h, w, 0.014, 0.031, c, m, 0, Math.PI / 2);
-    rear(-0.516, 0.943, 0.579, 1.269, seal);
-    rear(-0.533, 0.943, 0.55, 1.242, white);
-    const door = (y, z) => [-0.545, y, z];
-    pane(door(-0.24, 1.032), door(0.24, 1.032), door(0.24, 1.539), door(-0.24, 1.539), [-1, 0, 0]);
-    for (const z of [0.473, 1.336]) box(-0.555, -0.261, z, 0.033, 0.071, 0.066, steel, metal);
-    box(-0.554, 0.207, 0.903, 0.025, 0.049, 0.139, slate);
-    bar([-0.584, 0.205, 0.935], [-0.584, 0.063, 0.935], 0.015, steel);
-    bar([-0.54, 0.192, 0.935], [-0.59, 0.192, 0.935], 0.016, steel);
+    // Open transom companionway, threshold and recovery ring.
     plate(-0.611, 0, 0.299, 0.197, 0.627, 0.072, 0.017, grey);
     const buoy = (r, c, start, arc) =>
       add(
@@ -506,13 +509,23 @@
     post(-0.09, 0, 2.143, 0.088, 0.176, light, paint, 0.161, 40);
     post(-0.09, 0, 2.231, 0.021, 0.161, white, paint, 0.124, 40);
     post(-0.09, 0, 2.252, 0.008, 0.124, light, paint, 0.053, 40);
-    flanged(-0.398, -0.47, 1.671, 0.041);
-    post(-0.398, -0.47, 1.687, 0.105, 0.022, seal, paint, 0.015);
-    bar([-0.398, -0.47, 1.792], [-0.508, -0.47, 2.62], 0.007, steel, metal, 0.003);
-    post(-0.435, 0.342, 1.675, 0.343, 0.015, steel);
-    post(-0.435, 0.342, 2.017, 0.028, 0.056, seal, paint);
-    post(-0.435, 0.342, 2.045, 0.058, 0.044, light, paint);
-    post(-0.435, 0.342, 2.103, 0.015, 0.05, seal, paint);
+    // Dual whip bases and symmetric roof handholds. The all-round lamp
+    // lives on the centreline, clear of both whips.
+    for(const s of [-1,1]){
+      flanged(-.398,s*.47,1.671,.041);
+      post(-.398,s*.47,1.687,.105,.022,seal,paint,.015);
+      bar([-.398,s*.47,1.792],[-.508,s*.47,2.62],.007,steel,metal,.003);
+      tube([[.126,.578*s,1.67],[.172,.578*s,1.718],[.811,.578*s,1.718],[.875,.578*s,1.672]],.012);
+      // Stainless tie-down points beside the cockpit hatches.
+      for(const x of [-1.979,-1.205]){
+        plate(x,s*.61,.265,.164,.096,.012,.022,slate);
+        tube([[x-.049,s*.61,.27],[x-.035,s*.61,.312],[x+.035,s*.61,.312],[x+.049,s*.61,.27]],.009);
+      }
+    }
+    post(-.435,0,1.675,.343,.015,steel);
+    post(-.435,0,2.017,.028,.056,seal,paint);
+    post(-.435,0,2.045,.058,.044,light,paint);
+    post(-.435,0,2.103,.015,.05,seal,paint);
     // Entry rails terminate behind the deckhouse, leaving a boarding gap.
     function cleat(x, y, z, angle) {
       const point = (u, h) => [x + Math.cos(angle) * u, y + Math.sin(angle) * u, z + h];
@@ -590,6 +603,7 @@
         g.setAttribute(name, new T.Float32BufferAttribute(values, 3));
       g.setIndex(b.idx);
       const mesh = new T.Mesh(g, material);
+      if(material===windowPane)mesh.renderOrder=14;
       mesh.receiveShadow = true;
       group.add(mesh);
     }

@@ -1,4 +1,4 @@
-// Kestrel 108. Exterior only, metres, +X forward and +Z up.
+// Kestrel 108. Walk-through wheelhouse, metres, +X forward and +Z up.
 // All fixed parts share the same rigid body and are batched by finish.
 (function (global) {
   'use strict';
@@ -13,6 +13,7 @@
       trims = paint(14, 0x0b0d0e),
       bright = paint(71, 0x757979),
       glass = paint(55, 0x2b3337);
+    glass.transparent=true;glass.opacity=.195;glass.depthWrite=false;
     // Smoked laminated glass and satin marine aluminium reflect the same sky as the ocean.
     for (const m of [glass, bright, hull, deckCoat]) {
       m.customProgramCacheKey = () =>
@@ -473,7 +474,7 @@
     }
 
     // Six chamfered sides on the wheelhouse, with a step down to the aft working deck.
-    // Glass has an opaque backing. No cabin interior is needed for external views.
+    // Pierced bulkheads behind the laminated windows, with an open centre companionway.
     const section = (x, w, corner, y, aft, z) => [
       [x, 0, z],
       [x, w, z],
@@ -503,8 +504,8 @@
             hi = trace(b);
           for (let i = 1; i < lo.length; i++) quad(lo[i - 1], lo[i], hi[i], hi[i - 1], c, m);
         }
-        strip(foot, sill, grey);
-        strip(sill, lintel, enamel);
+        if(j!==3)strip(foot, sill, grey);
+        else quad(side(foot)[3],[-3.39,.45*s,.96],[-3.29,.45*s,1.97],side(sill)[3],grey);
         strip(lintel, eave, gun, trims);
         const fascia = eave.map(([x, y, z]) => [x - 0.005, y * 0.997, z + 0.027]);
         const lid = eave.map(([x, y, z]) => [x - 0.016, y * 0.982, z + 0.096]);
@@ -535,12 +536,27 @@
           ],
           [[0.084, 0.53]]
         ][j];
+        // Only aluminium between panes. Match the window rake on the two
+        // long sides, including the step between the roof planes.
+        const panel=(a,b,c,d)=>quad(at(a[0],a[1],0),at(b[0],b[1],0),at(c[0],c[1],0),at(d[0],d[1],0),enamel);
+        const slope=j===2?.018:0;
+        const end=j===3?.634:1;
+        let last=0;
         for (const [a, b] of windows) {
           const v = j === 2 && a > 0.48 ? 0.18 : 0.139,
             t = j === 2 && a > 0.48 ? 0.853 : 0.862;
           const rake = j === 2 ? 0.018 : 0;
+          if(j===2&&last===.399){
+            panel([last,0],[.432,0],[.432,1],[last+slope,1]);
+            panel([.432,0],[.51,0],[.51,1],[.432,1]);
+            panel([.51,0],[a,0],[a+slope,1],[.51,1]);
+          }else panel([last,0],[a,0],[a+slope,1],[last>0?last+slope:0,1]);
+          panel([a,0],[b,0],[b,v],[a,v]);
+          panel([a+rake,t],[b+rake,t],[b+rake,1],[a+rake,1]);
+          last=b;
           pane([at(a, v), at(b, v), at(b + rake, t), at(a + rake, t)]);
         }
+        panel([last,0],[end,0],[end,1],[last+slope,1]);
         if (j === 0) {
           bar(at(0.34, 0.055, 0.065), at(0.74, 0.491, 0.069), 0.014, black, trims);
           bar(at(0.61, 0.161, 0.072), at(0.85, 0.837, 0.072), 0.016, black, trims);
@@ -564,6 +580,11 @@
       }
       for (const x of [-3.138, -1.71, -0.42, 0.742, 1.82]) {
         bar([x, 1.339 * s, 1.27], [x, 1.312 * s, 1.842], 0.018, steel);
+      }
+      // Matching sheer-line beads, non-slip handrail and drain bezels.
+      line([[1.88,1.308*s,1.952],[1.83,1.399*s,1.96],[.153,1.404*s,1.906],[.06,1.314*s,1.885]],.015);
+      for(const x of [-2.87,-2.664,-2.458,-2.252,-2.046]){
+        for(const z of [1.294,1.702])bar([x,s*1.348,z],[x,s*1.361,z],.016,steel,bright,.012,6);
       }
       // Exterior cable tray, vents and engine room air intakes.
       box(-2.503, s * 1.329, 1.498, 1.165, 0.049, 0.439, gun);
@@ -590,7 +611,7 @@
       bar([-0.464, 0.544 * s, 4.24], [0.26, -0.663 * s, 3.106], 0.017);
       bar([-0.464, 0.544 * s, 4.24], [-0.46, 0.84 * s, 4.24], 0.028);
       bar([-0.466, 0.807 * s, 4.23], [-0.49, 0.807 * s, 4.46], 0.047, black, trims);
-      bar([-0.49, 0.807 * s, 4.438], [-0.81, 0.821 * s, s > 0 ? 5.817 : 5.516], 0.014, gun, trims, 0.006);
+      bar([-0.49, 0.807 * s, 4.438], [-0.81, 0.821 * s, 5.714], 0.014, gun, trims, 0.006);
       bar([-2.938, 0.932 * s, 2.829], [-2.967, 0.932 * s, 3.39], 0.047);
       bar([-2.965, 0.932 * s, 3.31], [-3.435, 0.932 * s, 4.96], 0.013, enamel, trims, 0.007);
       // Aft storage and towing eyes.
@@ -692,17 +713,7 @@
         }
       }
     });
-    // Rear hatch and rescue equipment.
-    box(-3.329, 0, 1.875, 0.093, 0.925, 1.534, gun, trims, 0.115);
-    box(-3.371, 0, 1.875, 0.084, 0.861, 1.474, grey, hull, 0.115);
-
-    pane([
-      [-3.406, -0.274, 2.069],
-      [-3.406, 0.274, 2.069],
-      [-3.353, 0.274, 2.492],
-      [-3.353, -0.274, 2.492]
-    ]);
-    box(-3.44, 0.256, 1.988, 0.09, 0.242, 0.039, steel, bright);
+    // Rescue equipment remains clear of the companionway.
     for (const y of [0.631, 1.132]) bar([-3.516, y, 1.11], [-3.373, y, 2.986], 0.026);
     for (let i = 0; i < 7; i++)
       bar([-3.513 + 0.018 * i, 0.631, 1.252 + 0.273 * i], [-3.513 + 0.018 * i, 1.132, 1.252 + 0.273 * i], 0.023);
@@ -957,12 +968,6 @@
       ]) {
         bar([x, 0, 3.371], [x + 0.012, 0, 3.371], r, c, m, r, 28);
       }
-      // Sealed transom door: gasket, hinge pins and handrail.
-      for (const z of [1.353, 1.797, 2.225, 2.479]) {
-        const x = -3.42 + 0.114 * (z - 2);
-        box(x, -0.39, z, 0.059, 0.157, 0.061, gun, trims, 0.115);
-        bar([x - 0.036, -0.409, z - 0.054], [x - 0.025, -0.409, z + 0.055], 0.022);
-      }
       for (const y of [-0.52, 0.52]) {
         line(
           [
@@ -991,6 +996,7 @@
       for (const [material, b] of batch) {
         const mesh = new T.Mesh(geometryOf(b), material);
         mesh.receiveShadow = true;
+        if(material===glass)mesh.renderOrder=14;
         root.add(mesh);
         if (batch === fittings) details.push(mesh);
       }

@@ -63,7 +63,7 @@ def build_coastal_site(out):
     film = out / 'film'
     film.mkdir(exist_ok=True)
     player = text(HERE / 'film.html')
-    if not all((film / (name + '-v4.' + ext)).is_file()
+    if not all((film / (name + '-v5.' + ext)).is_file()
                for name in ('portrait', 'landscape') for ext in ('mp4', 'jpg')):
         # A source-only build can stream the released films without vendoring video.
         player = player.replace("const base=name+", "const base='https://fmu.agncode.top/film/'+name+")
