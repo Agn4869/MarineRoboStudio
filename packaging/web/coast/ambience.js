@@ -498,6 +498,66 @@
     rig.stbdLight.position.set(boat.east + rx * beam, boat.north + ry * beam, boat.z + 1.2);
   }
 
+  // ---------- 4. Story & New-Player Intro Card ----------
+  const INTRO_KEY = 'mrs.story.dismissed';
+  const storyCard = document.createElement('aside');
+  storyCard.id = 'storyIntroCard';
+  storyCard.setAttribute('aria-label', '航海日志与玩法引导');
+  storyCard.style.cssText =
+    'position:fixed;left:var(--edge,20px);top:calc(var(--bar,68px) + 16px);z-index:4;width:min(324px,calc(100vw - 32px));' +
+    'padding:14px 16px;border-radius:14px;background:#071d2bed;border:1px solid #68efcf55;' +
+    'box-shadow:0 10px 30px #01131e66;backdrop-filter:blur(16px);color:#eaf6f9;font:12.5px/1.6 "Microsoft YaHei UI",sans-serif;';
+  storyCard.innerHTML =
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
+    '<b style="font-size:13.5px;color:#68efcf;letter-spacing:.3px;">📖 守塔人的航海日志</b>' +
+    '<button id="storyClose" type="button" style="padding:2px 8px;border:1px solid #cdeeff33;border-radius:6px;background:transparent;color:#a8c8d4;font-size:11.5px;cursor:pointer;">知道了</button>' +
+    '</div>' +
+    '<p style="margin:0 0 8px;color:#cbe0e8;">老守塔人把这片试验海域的鱼群与秘宝封进了卡册，依次完成冒险可解锁深海传说卡：</p>' +
+    '<ol style="margin:0;padding-left:18px;color:#d9edf2;display:grid;gap:4px;">' +
+    '<li><b style="color:#ffcb69;">码头海钓</b>：<code>WASD</code> 走到绿灯浮桥旁按 <code>空格</code> 抛竿，钓起鱼类收入卡册（<code>B</code> 打开）。</li>' +
+    '<li><b style="color:#ffcb69;">潜艇与寻宝</b>：按 <code>F</code> 登船或坐南端 <code>G1</code> 潜艇（<code>C</code> 切第一人称），按藏宝图捡齐 <code>3</code> 处闪光信物。</li>' +
+    '<li><b style="color:#ffcb69;">风机决斗</b>：驾船去南侧<b>海上风机</b>，抓梯登顶 5 米平台与守塔员卡牌对战。</li>' +
+    '<li><b style="color:#7ee3ff;">隐藏巨鲸</b>：赢下牌局后前往灯塔西侧深海，靠近座头鲸背脊解锁无闪光限定卡！</li>' +
+    '</ol>';
+  document.body.appendChild(storyCard);
+
+  const storyBtn = document.createElement('button');
+  storyBtn.id = 'ambienceStory';
+  storyBtn.title = '查看航海日志与玩法引导';
+  storyBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>指南</span>';
+  if (actions) actions.insertBefore(storyBtn, audioBtn);
+
+  function setStoryVisible(show) {
+    storyCard.hidden = !show;
+    storyBtn.classList.toggle('active', show);
+  }
+  let storyDismissed = false;
+  try {
+    storyDismissed = localStorage.getItem(INTRO_KEY) === '1';
+  } catch {}
+  setStoryVisible(!storyDismissed);
+
+  storyCard.querySelector('#storyClose').onclick = () => {
+    setStoryVisible(false);
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch {}
+  };
+  storyBtn.onclick = () => setStoryVisible(storyCard.hidden);
+
+  function syncStoryVisibility() {
+    const blocked =
+      document.body.classList.contains('teamMode') ||
+      document.body.classList.contains('clean') ||
+      document.body.classList.contains('chart-open') ||
+      document.body.classList.contains('instruments');
+    if (blocked) storyCard.style.display = 'none';
+    else storyCard.style.display = '';
+  }
+  new MutationObserver(syncStoryVisibility).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  syncStoryVisibility();
+
   // ---------- hook into animation loop via createExplorer ----------
   const origExplorer = window.createExplorer;
   if (typeof origExplorer === 'function') {

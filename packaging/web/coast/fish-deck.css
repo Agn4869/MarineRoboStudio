@@ -16,7 +16,7 @@
 #cardCabinet .noCatch{grid-column:1/-1;padding:14px;text-align:center;line-height:1.85;color:var(--muted)}
 #cardCabinet .noCatch b{display:block;margin:9px auto;color:#fff;font-size:17px}
 #cardCabinet .noCatch>div{width:194px;height:111px;margin:auto;mask-image:radial-gradient(ellipse,#000 49%,transparent 72%)}
-#cardCabinet .specimen{--rim:#799ca6;position:relative;display:flex;flex-flow:column;border:1px solid var(--rim);border-radius:13px;background:linear-gradient(150deg,#295263,#112e3b 60%);height:auto;min-width:0;overflow:hidden;box-shadow:0 5px 13px #03131e77;padding:4px;flex:0 1 130px;color:#fff}
+#cardCabinet .specimen{--rim:#799ca6;position:relative;display:flex;flex-flow:column;border:1px solid var(--rim);border-radius:13px;background:linear-gradient(150deg,#295263,#112e3b 60%);height:auto;min-width:0;overflow:hidden;box-shadow:0 5px 13px #03131e77;padding:4px;flex:0 1 146px;color:#fff}
 #cardCabinet .tier1{--rim:#76efd8}
 #cardCabinet .tier2{--rim:#f2bf6b;background:linear-gradient(135deg,#88613b,#523d24)}
 #cardCabinet .price{position:absolute;left:4px;top:4px;display:grid;place-items:center;background:#124777;border-radius:9px 2px 11px 2px;border:1px solid #a9d6ff9c;font-size:13px;width:22px;height:22px}
@@ -46,7 +46,7 @@
  #cardCabinet .cardHead h2{font-size:16px}
  #cardCabinet .cardRow{gap:4px;font-size:11px}
  #cardCabinet .hand{justify-content:flex-start;padding:4px 8px 12px;overflow-x:auto}
- #cardCabinet .hand .specimen{flex:0 0 91px}
+ #cardCabinet .hand .specimen{flex:0 0 112px}
  #cardCabinet .shelf{padding:13px;gap:11px}
  #cardCabinet :is(.enemyLine,.playerLine){padding:5px;grid-template-columns:72px 1fr;gap:3px;font-size:12px;min-height:112px}
  #cardCabinet .opponent,#cardCabinet .playerLine>div:first-child{padding:5px 2px}
@@ -56,6 +56,7 @@
  #fishBag span{display:none}
 }
 #cardCabinet .ability{position:absolute;top:6px;right:4px;font:600 10px/1.5 system-ui;font-style:normal;letter-spacing:.04em;color:#c0f4ec;border-radius:6px;padding:1px 5px;background:#0c2d39ed}
+#cardCabinet .skillDesc{margin:2px 2px 3px;padding:3px 5px;border-radius:6px;background:#071e29a8;font:400 10.5px/1.35 'Microsoft YaHei UI',sans-serif;color:#cde7ed;text-align:center;min-height:28px;display:flex;align-items:center;justify-content:center}
 #cardCabinet .gilded{--rim:#f8cc74;background:linear-gradient(125deg,#967039,#493623)}
 #cardCabinet .playerHp{padding:5px 2px;border-color:transparent;color:var(--sea)}
 #cardCabinet .cardHead button[data-action=rules]{font-size:12px;line-height:20px}

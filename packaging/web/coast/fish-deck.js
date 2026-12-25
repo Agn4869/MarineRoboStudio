@@ -28,6 +28,7 @@
         '<div class="cardImage">'+global.seaCardArt(c.id)+'</div><b class="price">'+c.cost+'</b>'+
         '<div class="facts"><strong>'+(c.spell?'':c.attack)+'</strong><b>'+c.name+'</b><em>'+(c.spell?'':c.health)+'</em></div>'+
         (effect?'<i class="ability">'+effect+'</i>':'')+
+        (c.effect&&(!action||action==='play')?'<p class="skillDesc">'+c.effect+'</p>':'')+
         (!action?'<small>'+c.rarity+(c.cm?' · '+c.cm+' cm':'')+'　×'+c.copies+'</small>':'')+'</'+tag+'>';
     }
     const onDeck=()=>ctx.trips?.onDeck;

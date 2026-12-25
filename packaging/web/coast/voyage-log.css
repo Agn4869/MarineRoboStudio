@@ -1,0 +1,40 @@
+/* The full guide and the folded task log share the same corner. */
+body:not(.teamMode,.clean,.chart-open,.instruments):has(#storyIntroCard:not([hidden])) :is(#voyageLog,#captainPrompt:disabled){display:none!important}
+#storyIntroCard{max-height:calc(100dvh - var(--bar) - 112px);overflow:auto;overscroll-behavior:contain}
+#storyIntroCard li[data-state=done]{color:#a1bebf}
+#storyIntroCard li[data-state=done]::marker{content:'✓  ';color:#7ce8bd;font-weight:700}
+#storyIntroCard li[data-state=done]>b:first-of-type{color:#90cbbe!important;text-decoration:line-through}
+#storyIntroCard li[data-state=current]::marker{color:#ffce73;font-weight:700}
+#storyIntroCard li[data-state=current]{color:#fff;background:#89c7d714;border-radius:6px;box-shadow:0 0 0 2px #89c7d714}
+#storyIntroCard .logCount{font-size:11px;color:#8bf1d6;white-space:nowrap;display:block}
+#guideAction{display:flex;align-items:center;justify-content:center;width:100%;min-height:32px;padding:5px 10px;margin-top:12px;border:1px solid #88f1d858;border-radius:8px;background:#64e1c31b;color:#95f6db;font:600 12px system-ui;cursor:pointer}
+#guideAction:hover{background:#76edd32b}
+#guideAction[hidden]{display:none}
+#storyIntroCard[hidden]{display:none!important}
+@media(min-width:1100px){
+ body:has(#fishBag:not([hidden])) :is(#cameraBar,#views){right:calc(var(--edge) + 242px)}
+ body:has(#fishBag:not([hidden])) #vesselDock{max-width:calc(100vw - 2 * var(--edge) - 699px);overflow-x:auto}
+}
+@media(max-width:740px){
+ body:not(.teamMode,.clean,.chart-open,.instruments):has(#storyIntroCard:not([hidden])) #dockMap{visibility:hidden}
+ #actions #ambienceStory span{display:none}
+ #actions #ambienceStory{min-width:29px;padding:4px}
+ #storyIntroCard{max-height:calc(100dvh - var(--bar) - 194px);width:min(324px,calc(100vw - 32px))!important}
+}
+@media(max-height:530px){#storyIntroCard{max-height:calc(100dvh - var(--bar) - 56px)}}
+#cardCabinet .cardHead .hintToggle{font-size:13px;line-height:20px;color:#ffdc94;border-color:#ecc98369;padding:5px 10px;white-space:nowrap}
+#cardCabinet .cardHead .hintToggle[aria-pressed=true]{background:#ffd997;color:#163040}
+#cardCabinet .cardHead .hintToggle+button{margin-left:0}
+#cardCabinet .suggest{outline:2px solid #ffcf76;outline-offset:-1px;box-shadow:0 0 16px #ffbe5440}
+#cardCabinet .aimAt{outline:2px dashed #8ef4df;outline-offset:-2px}
+#cardCabinet .specimen .skillDesc{white-space:normal;overflow-wrap:anywhere;width:calc(100% - 4px);line-height:1.35;min-height:36px}
+#cardCabinet .advice{color:#ffdb9c;line-height:1.5}
+#cardCabinet .advice::before{content:'建议';padding:2px 5px;background:#ffce8419;margin-right:7px;border-radius:4px;font-size:11px}
+@media(max-width:560px){
+  #cardCabinet.arena .cardHead span[data-round]{font-size:0}
+  #cardCabinet.arena .cardHead span[data-round]::before{content:attr(data-round);white-space:nowrap;font-size:11px}
+  #cardCabinet .playerLine .playerHp{font-size:11px;white-space:normal}
+  #cardCabinet .playerLine .playerHp small{font-size:11px}
+  #cardCabinet.arena .cardHead{gap:6px}
+  #cardCabinet .cardHead .hintToggle{font-size:12px}
+}

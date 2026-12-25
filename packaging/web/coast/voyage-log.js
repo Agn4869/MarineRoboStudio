@@ -15,7 +15,17 @@
     flash.id='logAward';flash.hidden=true;flash.setAttribute('role','status');
     (ctx.el('sceneTasks')||document.body).append(root);document.body.append(flash);
     const fold=ctx.el('logFold'),page=ctx.el('logPage'),action=ctx.el('logAction');
-    let stamp='',next='',timer;
+    let stamp='',next='',timer,operating=false;
+    const intro=ctx.el('storyIntroCard'),toggle=ctx.el('ambienceStory');
+    const steps=Array.from(intro?.querySelectorAll('ol li')||[]);
+    const guide=document.createElement('button');
+    guide.id='guideAction';guide.hidden=true;
+    const progress=document.createElement('span');progress.className='logCount';
+    steps[1]?.append(progress);intro?.append(guide);
+    guide.onclick=()=>{
+      if(!intro.hidden)toggle.click();
+      action.click();
+    };
     function minimize(){
       fold.setAttribute('aria-expanded',String(!state.small));page.hidden=!!state.small;
     }
@@ -33,7 +43,10 @@
     function refresh(){
       const atPort=ctx.env.harborMode;
       if(root.hidden===atPort)root.hidden=!atPort;
-      if(!atPort){flash.hidden=true;return;}
+      if(!atPort){flash.hidden=true;guide.hidden=true;stamp='';return;}
+      const busy=document.body.matches('.trip-mode,.angling-mode,.hoist-mode');
+      if(busy&&!operating&&intro&&!intro.hidden)toggle.click();
+      operating=busy;
       const s=ctx.trips;
       if(!state.dive&&s?.inCabin&&s.depthZ< -1.2&&!ctx.isPaused()){
         const {x,y}=ctx.captain.fix;
@@ -73,6 +86,10 @@
       page.querySelector('.logTicks').innerHTML=[0,1,2,3].map(n=>'<i class="'+(n<chapter?'passed':n===chapter?'current':'')+'"></i>').join('');
       page.querySelector('h3').textContent=heading;page.querySelector('p').textContent=hint;
       action.hidden=!label;action.textContent=label;next=link;
+      const done=[caught,stars===3&&!!state.dive,won,book.found];
+      steps.forEach((li,i)=>li.dataset.state=done[i]?'done':i===chapter?'current':'pending');
+      progress.textContent='信物 '+stars+'/3　·　第一人称观察管道 '+(state.dive?'✓':'待完成');
+      guide.hidden=!label;guide.textContent=label+'　→';
     }
     return {refresh,get qualified(){return book.fished&&book.sparks>=3&&!!state.dive&&book.wins>0;},
       get awarded(){return !!state.award;}};

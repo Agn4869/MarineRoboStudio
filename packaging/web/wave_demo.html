@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="coast/pier-fishing.css" />
     <link rel="stylesheet" href="coast/expedition.css" />
     <link rel="stylesheet" href="coast/fish-deck.css" />
+    <link rel="stylesheet" href="coast/voyage-log.css" />
   </head>
   <body>
     <div id="preparing" role="status">
@@ -561,6 +562,7 @@
     <script src="coast/expedition.js"></script>
     <script src="coast/card-art.js"></script>
     <script src="coast/card-rules.js"></script>
+    <script src="coast/duel-hint.js"></script>
     <script src="coast/voyage-log.js"></script>
     <script src="coast/fish-deck.js"></script>
     <script src="coast/sea-sparks.js"></script>
@@ -3323,6 +3325,7 @@
           }
         };
         coastContext.fishDeck=window.createFishDeck(coastContext);
+        window.bindDuelHints(el('cardCabinet'));
         coastContext.trips=window.createPierTrips(coastContext,renderer.domElement);
         explorer.bindCaptain(coastContext);
         coastContext.sparks=window.createSeaSparks(coastContext);

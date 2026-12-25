@@ -275,7 +275,23 @@
         key = file + ':' + repeat;
       if (!this.textures.has(key)) {
         const url = file.startsWith('coast/') ? file : '../../ASV_project/gazebo/scans/' + file;
-        const tex = new T.TextureLoader().load(url);
+        // Materials already hold this texture by the time a slow request
+        // fails. Repair it in place, sharing the recovery across all meshes.
+        const tex = new T.Texture();
+        const load = (attempt) => {
+          const source = attempt ? url + '?retry=' + attempt : url;
+          new T.ImageLoader().load(source, (image) => {
+            tex.image = image;
+            tex.needsUpdate = true;
+          }, undefined, () => {
+            if (attempt < 2) {
+              setTimeout(() => load(attempt + 1), 650 * 3 ** attempt + Math.random() * 350);
+            } else {
+              console.warn('Unable to load coastal texture', file);
+            }
+          });
+        };
+        load(0);
         tex.encoding = srgb ? T.sRGBEncoding : T.LinearEncoding;
         tex.wrapS = tex.wrapT = T.RepeatWrapping;
         tex.repeat.set(repeat, repeat);
