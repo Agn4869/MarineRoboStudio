@@ -237,9 +237,14 @@
       let surface = base + (inshore - base) * shelf;
       // A crescent below the lighthouse path and a submerged spur on its lee side.
       const beach = v + 12.6 - 0.022 * (u - 1.9) ** 2 + 0.32 * flow + 0.2 * grain;
+      // Run-up scallops between the rock toes. Do not move the stair landing.
+      const wash = abs(u)<11 && beach < -.55 && beach > -5
+        ? smooth(-beach,.55,1.85) * (1-smooth(-beach,3.2,5)) *
+          (.51*sin(.95*u+.45*flow)+.14*sin(2.64*u+.55*v)+.18*grain)
+        : 0;
       const spit =
         0.58 -
-        0.092 * beach * beach -
+        0.092 * (beach + wash) ** 2 -
         0.0035 * (u - 1.8) ** 2 -
         0.000064 * (u - 1.8) ** 4 +
         0.065 * grain +
@@ -247,6 +252,11 @@
       const west = u + 16 + 0.024 * (v - 2) ** 2 + 0.39 * flow;
       const bank = -0.85 - 0.104 * west * west - 0.008 * (v - 1.5) ** 2 - 0.000021 * (v - 1.5) ** 4 + 0.13 * grain;
       surface = max(surface, spit, bank);
+      // Continue the sand inland under the stair supports, behind the tide line.
+      if (v > -12 && v < -5 && abs(u-2) < 5) {
+        const berm = smooth(v,-12,-10.1)*(1-smooth(v,-7,-5))*(1-smooth(abs(u-2),2.8,5));
+        surface += berm * max(0, .48+.07*grain-surface);
+      }
       const delta = x - 50;
       const bar = y + 24 + 0.019 * delta * delta + 0.4 * flow;
       surface = max(surface, 0.36 - 0.12 * bar * bar - 0.006 * delta * delta - 0.00007 * delta ** 4 + 0.08 * grain);
@@ -385,6 +395,7 @@
               : ''
           }
           if(waterPos.z < 0.) {
+            vec3 dryLight = outgoingLight;
             vec2 q = waterPos.xy + waterPos.z * vec2(.36,-.27);
             float t = seaTime*.68;
             vec3 c = vec3(q*1.63,t*.74);
@@ -410,6 +421,7 @@
             float ray=sin(shaft.x*.9+sin(shaft.y*.44+t*.35))+sin(shaft.x*1.62+shaft.y*.27+t*.26);
             ray = max(0.,.5*ray);
             outgoingLight += vec3(.009,.043,.036)*ray*ray*ray*depth;
+            outgoingLight = mix(dryLight, outgoingLight, smoothstep(.0,.27,-waterPos.z));
 
           }
           #include <output_fragment>
@@ -499,7 +511,12 @@
           '#include <output_fragment>',
           `
           float beach=smoothstep(-.43,.12,waterPos.z);
-          float wetSand=1.-smoothstep(.06,.38,waterPos.z+.047*sin(waterPos.x*4.+sin(waterPos.y*7.)));
+          float wetSand=1.-smoothstep(-.12,.32,waterPos.z+.047*sin(waterPos.x*4.+sin(waterPos.y*7.)));
+          vec2 beachXY = waterPos.xy-vec2(-42.,33.);
+          if (beach > 0. && dot(beachXY,beachXY)<121.) {
+            float contact = texture2D(bedOcclusion, waterPos.xy/192.+.5).r;
+            outgoingLight *= mix(1.,contact,smoothstep(-.28,.0,waterPos.z));
+          }
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.11,1.06,.975)*(1.-.38*wetSand),beach);
           #include <output_fragment>
         `
@@ -1120,6 +1137,11 @@
         twigs.visible = d < 48;
       }
       this.shingle.visible=!smallView && camera.position.distanceToSquared(this.towerTarget)<46**2;
+      if (this.shingle.visible) {
+        const { x, y, z } = camera.position;
+        const d2 = (x+42)**2 + (y-33)**2 + z*z;
+        this.shingle.geometry = d2 < 20**2 ? this.footingFull : this.footingLow;
+      }
       if(this.keeperTimber)this.keeperTimber.visible=!smallView&&camera.position.distanceToSquared(this.towerTarget)<56**2;
       for (const m of this.shoreScans.children) {
         const distance = m.position.distanceTo(camera.position);
@@ -1208,7 +1230,7 @@
           this._shoreScan('coast_land_rocks_02', 0xe4e9f0),
           this._shoreScan('namaqualand_cliff_01', 0xabc3d0),
           this._shoreScan('namaqualand_boulder_03', 0xb0c7ce),
-          new window.CoastalGLTFLoader().loadAsync('coast/shore-ledges.glb?v=5').catch(error=>{
+          new window.CoastalGLTFLoader().loadAsync('coast/shore-ledges.glb?v=6').catch(error=>{
             console.warn('Using scanned cliffs only',error);
             return null;
           })
@@ -1219,12 +1241,16 @@
         // walkable surfaces, spray emission and camera-dependent detail.
         const outcrops=[];
         if(shelves){
-          const material=this.submerged(new T.MeshPhongMaterial({
-            vertexColors:true, map:this._texture('coast/namaqualand_cliff_01_diff_1k.jpg'),
-            normalMap:this._texture('coast/namaqualand_cliff_01_nor_gl_1k.jpg',1,false),
-            normalScale:new T.Vector2(.74,.74),specular:0x141717,shininess:10
-          }),false,true);
+          // Each reduced scan retains its own UV islands and tangent-space normal atlas.
+          const stone = ['namaqualand_cliff_02', 'namaqualand_boulder_02'].map(id =>
+            this.submerged(new T.MeshPhongMaterial({
+              vertexColors: true, map: this._texture('coast/' + id + '_diff.webp'),
+              normalMap: this._texture('coast/' + id + '_nor_gl.webp', 1, false),
+              normalScale: new T.Vector2(.76,.76), specular: 0x101313, shininess: 18
+            }), false, true)
+          );
           for(let i=0;i<3;i++){
+            const material = stone[i % 2];
             const name='Headland'+i+'Near';
             const geo=shelves.scene.getObjectByName(name)?.geometry;
             const low=shelves.scene.getObjectByName(name+'Far')?.geometry;
@@ -1233,7 +1259,7 @@
             outcrop.name='Shelf '+i;
             outcrop.lowGeometry=low.rotateX(Math.PI/2);
             outcrop.castShadow=outcrop.receiveShadow=true;
-            outcrops.push(outcrop);
+            outcrops[i] = outcrop;
           }
         }
         const place = (scan, x, y, z, theta, w, d, h, tilt = 0) => {
@@ -1296,17 +1322,20 @@
           // Weathered outcrops break up the grassy brow, well above the intertidal rocks.
           if (isl.lighthouse) {
             for (const [x, y, z, a, w, h, tilt] of [
-              [-5, -6.26, 3.42, -0.3, 1.16, 1.36, 0.28],
-              [-1.65, -7.5, 3.2, 0.16, 1.38, 1.12, 0.33],
+              [-5.18, -5.91, 2.31, -0.3, 1.08, 1.01, 0.22],
+              [-1.87, -7.42, 2.49, 0.16, 1.22, 1.06, 0.33],
               [1.76, -6.82, 3.4, 0.38, 0.94, 1.25, 0.3],
-              [7.56, -4.42, 3.78, 0.86, 1.08, 1.08, 0.29],
-              [8.5, -2.3, 3.17, 1.15, 1.62, 1.1, 0.23],
+              [7.56, -4.42, 3.04, 0.86, .87, .88, .24],
+              [8.5, -2.3, 2.67, 1.15, 1.29, .92, .23],
               [-9, -0.4, 3.03, -1.32, 1.5, 1.25, 0.25]
             ])
               place(ledge, isl.x + x, isl.y + y, z, a, w, w * 0.88, h, tilt);
           }
           // Local -Y faces the waves and the rounded +Y flank seats into the bank.
-          const segments = 11;
+          const profiles = isl.lighthouse
+            ? [1,-1,0,1,2,-1,1,0,1,0,2]
+            : [-1,2,0,-1,2,-1,1,-1,2,0,-1];
+          const segments = profiles.length;
           for (let j = 0; j < segments; j++) {
             const angle = ((j + 0.15) * Math.PI * 2) / segments;
             const axis = angle + Math.PI / 2,
@@ -1317,31 +1346,58 @@
               y = isl.y + isl.ry * r * sa;
             const height = 0.68 + 0.41 * rnd() + 0.29 * Math.max(0, Math.cos(3 * angle - 0.47));
             // Retain the beach at the foot of the lighthouse stairs and
-            // the pier abutment. Alternate closed shelves and exposed scans.
-            const profile=(isl.lighthouse?[0,-1,-1,2,0,-1,1,-1,-1,0,-1]:[-1,2,0,-1,2,-1,1,-1,2,0,-1])[j];
-            place(
-              outcrops[profile] || cliff,
-              x,
-              y,
-              -0.78,
-              axis + 0.06 * Math.sin(j),
-              1.08 + rnd() * 0.15,
-              1.13,
-              j === 0 ? height * 0.65 : height,
-              -0.09
-            );
+            // the pier abutment. Keep the stair corridor open between the two faces.
+            const scan = outcrops[profiles[j]];
+            const westStep = isl.lighthouse && j === 8;
+            const eastStep = isl.lighthouse && j === 9;
+            const width = 1.08 + rnd() * .15;
+            const yawBank = axis + .06 * Math.sin(j);
+            if (westStep && scan) {
+              place(scan, x-2.69, y-.29, -.38, axis-.69, width, 1.13, 1.18, -.09);
+            } else if (eastStep && scan) {
+              place(scan, x+.58, y-.74, -.44, yawBank, width, 1.13, .91, -.09);
+            } else {
+              place(scan || cliff, x, y, -.78, yawBank, width, 1.13, j === 0 ? height*.65 : height, -.09);
+            }
             const X = isl.x + isl.rx * ca,
               Y = isl.y + isl.ry * sa;
             if (j % 2 === 0) place(bed, X, Y, -0.38, angle, 1, 0.97, 0.94);
             const w = 0.48 + rnd() * 0.56;
-            place(ledge, X + sa * 2 + ca, Y - ca * 2 + sa, -0.39, axis + rnd(), w * 1.2, w, w * 1.35, 0.15);
+            const yaw = axis + rnd();
+            if ((eastStep || westStep) && outcrops[0] && outcrops[1]) {
+              // Talus at the foot of the wall, sunk into the sand.
+              if (eastStep) {
+                place(outcrops[1], -37.56, 34.48, .04, .42, .48, .44, .39, -.18);
+                place(outcrops[1], -36.13, 33.46, -.18, 2.92, .38, .36, .25);
+                place(outcrops[1], -35, 32.95, -.32, .93, .33, .28, .21);
+              } else {
+                place(outcrops[0], -46.62, 34.47, -.51, -.14, .84, .77, .76);
+                place(outcrops[1], -46.49, 33.5, -.01, -.41, .48, .44, .36, -.26);
+                place(outcrops[1], -47.86, 32.26, -.25, 2.54, .36, .32, .29);
+                place(block, -49.6, 34.16, -.49, 1.54, .92, 1.07, .97, .26);
+                place(outcrops[1], -50.67, 35.55, -.56, -.99, .42, .45, .66);
+              }
+            } else {
+              place(ledge, X + sa * 2 + ca, Y - ca * 2 + sa, -.39, yaw, w * 1.2, w, w * 1.35, .15);
+              if (isl.lighthouse && j === 10 && outcrops[1]) {
+                place(outcrops[1], -32.78, 37.81, -.48, .73, .72, .64, .53, .14);
+                place(block, -32.02, 39.41, -.61, .6, .92, .84, 1.08, -.27);
+              }
+            }
           }
         }
+        // Soft contact at the two talus fans, with a clear strip at the stairs.
+        for (const [x,y,w,d,a] of [
+          [-37.6,34.43,3.52,1.6,.31],[-36.2,33.5,2.7,1.25,.07],[-35,33,1.8,.96,1.0],
+          [-46.5,34.2,4.1,2.6,-.14],[-46.5,33.55,2.9,1.48,-.6],[-47.8,32.4,2.15,1.15,-.65]
+        ]) this._shadow(x,y,w,d,.67,a);
+        this.ao.value.needsUpdate = true;
         // Retain the submerged foundation. Lower the temporary caps under the scanned skin.
         for (const index of this.capIndices) {
           const m = new T.Matrix4();
           this.rockFootings.getMatrixAt(index, m);
-          m.elements[14] -= 1.44;
+          const nearSteps = Math.abs(m.elements[12]+42)<14 && Math.abs(m.elements[13]-35)<9;
+          m.elements[14] -= shelves && nearSteps ? 2.14 : 1.44;
           this.rockFootings.setMatrixAt(index, m);
         }
         this.rockFootings.instanceMatrix.needsUpdate = true;
@@ -1590,21 +1646,22 @@
       this.islandSurfaces=sites;
       // A single batched wrack line. Keep the beach landing and the stair
       // approach free, sample the same sand elevation as the walk controller.
-      const shingle=new T.InstancedMesh(proxy,rock,238);
+      const shingle=new T.InstancedMesh(stone,rock,378);
       const scatter=seededRandom(1187);
       shingle.count=0;
-      for(let i=0;i<34;i++){
+      for(let i=0;i<54;i++){
         const u=-5.68+scatter()*14, cx=station.x+u;
         if(Math.abs(cx+42)<1.31)continue;
-        const cy=station.y-12.82+.022*(u-1.9)**2+scatter()*1.92;
+        const cy=station.y-14.1+.031*(u-1.9)**2+scatter()*2.21;
         for(let k=0;k<7;k++){
           const x=cx+scatter()*.95-.48, y=cy+scatter()*.68-.34;
-          const z=this.seabedZ(x,y), w=.033+.185*scatter()**3;
+          const z=this.seabedZ(x,y), w=.028+.127*scatter()**3;
           if(z<.035)continue;
-          obj.position.set(x,y,z-.115*w);
-          obj.scale.set(1.28*w,.79*w,.44*w);
+          obj.position.set(x,y,z-.064*w);
+          obj.scale.set((.94+.31*Math.cos(i+k))*w,.79*w,.44*w);
           obj.rotation.set(scatter()*.31,scatter()*.39,scatter()*3.14);
           obj.updateMatrix();
+          this._shadow(x,y,1.86*w,1.4*w,.74,obj.rotation.z);
           shingle.setMatrixAt(shingle.count,obj.matrix);
           const grey=.24+scatter()*.65;
           shingle.setColorAt(shingle.count++,new T.Color(grey,grey*.98,grey*.91));

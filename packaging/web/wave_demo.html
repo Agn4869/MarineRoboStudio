@@ -472,6 +472,7 @@
       <button id="dockView" data-site="dock" hidden>码头</button>
       <button id="workshopView" data-site="workshop" hidden>观察屋外景</button>
       <button id="islandView" data-site="island" hidden>灯塔岛全景</button>
+      <button id="beachView" data-site="beach" hidden>灯塔岛南滩</button>
       <button id="apronView" data-site="apron" hidden>作业区</button
       ><button id="fenderView" data-site="fender" hidden>护舷</button
       ><button id="windView" data-site="wind" hidden>风机</button>
@@ -534,9 +535,9 @@
     <script src="coast/gltf.min.js"></script>
     <script src="wave_dynamics.js"></script>
     <script src="coast/pier-crane.js"></script>
-    <script src="coast/offshore.js?v=20261225.5"></script>
+    <script src="coast/offshore.js?v=20261225.6"></script>
     <script src="coast/wildlife.js"></script>
-    <script src="marine_env.js?v=20261225.5"></script>
+    <script src="marine_env.js?v=20261225.6"></script>
     <script src="sensor_suite.js"></script>
     <script src="coast/survey-dynamics.js"></script>
     <script src="coast/survey-panel.js"></script>
@@ -1883,7 +1884,7 @@
         function showSite(key) {
           view(false);
           siteView = key;
-          if (['workshop','island'].includes(key) && el('storyIntroCard')?.hidden===false)
+          if (['workshop','island','beach'].includes(key) && el('storyIntroCard')?.hidden===false)
             el('ambienceStory').click();
           if (key === 'drive') site.setTurbineCutaway(true);
           detail = true;

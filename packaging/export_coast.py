@@ -1,26 +1,29 @@
 """Rebuild coastal scenery with Blender 4.5 (bpy). Metres, ENU +Z up.
 
-Run with the Blender Python module, optionally pass --blend path.blend to
-also save the editable masters. No Blender or geometry decoder on the client.
+Use --scans <directory> for the CC0 1K glTF packages described in
+web/coast/SOURCES.txt. Pass --rocks-only to keep the station unchanged and
+--blend path.blend to save an editable, packed master with the source scans.
 """
 import argparse
 import json
 import math
+import random
 from math import sin, cos, pi
 from pathlib import Path
-import random
 import struct
 import sys
 
 import bpy
 import bmesh
-from mathutils import Vector, Euler, noise
+from mathutils import Vector, Euler
 from mathutils.bvhtree import BVHTree
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 parser = argparse.ArgumentParser()
 parser.add_argument('--blend', type=Path)
 parser.add_argument('--out', type=Path, default=Path(__file__).parent / 'web' / 'coast')
+parser.add_argument('--scans', type=Path, required=True, help='Folder of extracted Poly Haven 1K glTF packages')
+parser.add_argument('--rocks-only', action='store_true')
 args = parser.parse_args(argv)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng = random.Random(175)
@@ -220,65 +223,70 @@ def keeper():
     return kit.finish()
 
 
+# The glTF packages must include the matching .bin and textures/ directory.
+# Download the 1K glTF versions from Poly Haven (CC0), see coast/SOURCES.txt.
+SCANS = ('namaqualand_cliff_02', 'namaqualand_boulder_02')
+
+
 def crag(i):
-    """Oriented joints, eroded bedding planes, less fractured at the base."""
+    """Shape the scanned face to sit in the bank, keeping its actual UV islands."""
+    name = SCANS[i % 2]
+    bpy.ops.import_scene.gltf(filepath=str((args.scans/name/(name+'.gltf')).resolve()),
+                             merge_vertices=True, import_pack_images=bool(args.blend))
+    ob = bpy.context.object
+    ob.name = 'Headland'+str(i)
+    me = ob.data
+    me.name = ob.name
+    if me.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bm = bmesh.new()
-    col = bm.verts.layers.float_color.new('Tint')
-    pitch = [-.218,.19,.112][i]
-    def block(x,y,z,w,d,h,turn,band):
-        obj = bmesh.ops.create_icosphere(bm,subdivisions=3,radius=1.)
-        seed = rng.uniform(0,96)
-        rot = Euler((rng.uniform(-.083,.11),pitch,turn)).to_matrix()
-        color = linear(rng.choice([0xe5d8c6,0xc6bfae,0xe0d7c8,0xbfb9b0]))
-        strength = rng.uniform(.78,1.13)
-        for v in obj['verts']:
-            a,b,c = v.co
-            # Offset fracture domains, with a persistent seaward lean.
-            fac = (abs(a)**5.2+abs(b)**4.7+abs(c)**6.4)**(-1/5.7)
-            q = Vector((a*w*fac,b*d*fac,c*h*fac))
-            n = noise.noise_vector(q*.81+Vector((seed,3.2,8.6)),noise_basis='PERLIN_NEW')
-            ridge = .053*sin(17*q.z+1.11*n.x+2.4*a)
-            q.x += (.25*b+.155*c+.213*n.y)*w
-            q.y += (.243*n.x+.128*c+ridge+max(0,a-.2)*.39)*d
-            q.z += (.21*n.z-.083*b)*h
-            q = rot@q + Vector((x,y,z))
-            v.co = q
-            light = (.76+.23*c+.132*n.y+.09*a)*strength
-            if band==0: light *= .82
-            if band>=3 and c > .26:
-                light *= .84
-            moss = band>=3 and c>.26
-            shade = (.441,.503,.246) if moss else color
-            # Salt spray lightens exposed edges. Damp ledges carry a green cast.
-            v[col] = (shade[0]*light, shade[1]*light*(1+.09*max(c,0)), shade[2]*light, 1)
-    for j in range(5):
-        x = -4.13
-        while x<3.78:
-            w = min(4.23-x, rng.uniform(1.83,4.11))
-            m = x+w*.5
-            shoulder = 1.-.217*(abs(m)/4.)**2
-            z = (.43+j*.671-pitch*m+.217*sin(i*13+m*1.8))*shoulder
-            block(m,.52+.422*j+rng.uniform(-.213,.204),z,w*.611,1.45+.139*j,
-                  rng.uniform(.44,.796),rng.uniform(-.273,.276),j)
-            x += w
-    for j in range(8):
-        u = rng.uniform(-3.56,3.56)
-        block(u,rng.uniform(-.74,-.01),rng.uniform(.39,1.23),
-              rng.uniform(.38,1.24),rng.uniform(.49,1.06),
-              rng.uniform(.29,.592),rng.uniform(-.71,.98),0)
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0001)
+    for v in bm.verts:
+        x, y, z = v.co
+        if i == 1:
+            # Boulders at the base of the cliff, with the lowest edge buried.
+            v.co = ((x-.09)*3.36, 1.08+3.42*y, 4.14*z+.14)
+        else:
+            u = (x-.44)*.435
+            # Wrap the ends inland around the curved bank. Roll the scanned
+            # upper lip back into the turf so it has no exposed cut edge.
+            t = max(0., y-1.74)
+            back = .43 + y*.67 + .077*u*u + .38*t
+            h = .703*z + .17 - .24*t*t
+            # Turn the cropped flanks into the hillside; at each end the
+            # bottom boundary of the raw survey is several metres off grade.
+            end = max(0.,abs(u)-1.78)
+            h -= .382*end*end
+            back += .17*end*end
+            u -= math.copysign(.118*end*end, u)
+            if i == 2:
+                v.co = (-u, back+.23*sin(u*1.2)+.27, h*(.85-.047*u))
+            else:
+                v.co = (u, back, h)
+    if i == 2:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     bm.normal_update()
     for f in bm.faces:
         f.smooth = True
-    me = bpy.data.meshes.new('Headland'+str(i))
     bm.to_mesh(me)
     bm.free()
     me.update()
-    ob = bpy.data.objects.new(me.name,me)
-    scene.collection.objects.link(ob)
-    mat = bpy.data.materials.new(me.name)
-    mat.diffuse_color = (.31,.265,.229,1.)
-    me.materials.append(mat)
     return ob
+
+
+def shore_lod(ob, budget):
+    result = lod(ob, min(1., budget / len(ob.data.polygons)))
+    result.name = ob.name+'Near'
+    mesh = result.data
+    tint = mesh.color_attributes.new('Tint', 'FLOAT_COLOR', 'POINT')
+    for v in mesh.vertices:
+        # Subtle warm granite above the tide, cooler and darker inside joints.
+        light = .80+.17*max(0.,v.normal.z)
+        hue = (.61,.83,.97) if ob.name=='Headland1' else (.87,.95,1.)
+        tint.data[v.index].color = (*(c*light for c in hue),1.)
+    occlude([result])
+    return result
 
 
 def occlude(objects):
@@ -352,10 +360,13 @@ def glb(objects, target):
         xyz, normal, rgb, uv, faces, cache = [],[],[],[],[],{}
         for face in obj.data.loop_triangles:
             indices = []
-            for i in face.vertices:
+            for i, loop in zip(face.vertices, face.loops):
                 vertex = obj.data.vertices[i]
                 n = vertex.normal if rock else face.normal
-                key = (i,*(round(c,3) for c in n))
+                # Three's external TextureLoader flips the source vertically.
+                # Split UV seams even where the two faces share a normal.
+                coord = tuple(obj.data.uv_layers.active.data[loop].uv) if rock else ()
+                key = (i, *coord, *(round(c,3) for c in n))
                 if key not in cache:
                     cache[key] = len(xyz)
                     x,y,z = vertex.co
@@ -363,7 +374,7 @@ def glb(objects, target):
                     normal.append((n.x,n.z,-n.y))
                     rgb.append(tuple(round(255*max(.0,min(a,1))) for a in colors[i].color))
                     if rock:
-                        uv.append(((x+y*.415)/6.31,(-z+y*.69)/6.31))
+                        uv.append(coord)
                     else:
                         uv.append(((x+y)*.54,z*.54))
                 indices.append(cache[key])
@@ -393,22 +404,20 @@ def glb(objects, target):
     print(target.name,target.stat().st_size)
 
 
-pier = station()
-cottage = keeper()
-occlude(pier)
-occlude([cottage])
+if not args.rocks_only:
+    pier = station()
+    cottage = keeper()
+    occlude(pier)
+    occlude([cottage])
+    glb(pier+[cottage],args.out/'station-trim.glb')
+
 ledges = [crag(i) for i in range(3)]
-for ob in ledges:
-    occlude([ob])
-# Apply the reduction offline, before writing either mesh to the delivery GLB.
-near = [lod(ob,.315) for ob in ledges]
-for i,ob in enumerate(near):
-    ob.name = 'Headland'+str(i)+'Near'
-far = [lod(ob,.24) for ob in near]
-glb(pier+[cottage],args.out/'station-trim.glb')
+near = [shore_lod(ob,budget) for ob,budget in zip(ledges,(6800,4100,4900))]
+far = [lod(ob,.22) for ob in near]
 glb(near+far,args.out/'shore-ledges.glb')
 if args.blend:
-    cottage.location.x = 8
+    if not args.rocks_only:
+        cottage.location.x = 8
     for index,ob in enumerate(ledges):
         ob.location = (index*10,10,0)
         near[index].location = far[index].location = ob.location

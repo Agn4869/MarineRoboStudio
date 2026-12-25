@@ -82,3 +82,49 @@ test('Blender releases have all expected named meshes and smaller distant ledges
     }
   }
 });
+
+test('near and far rock faces use the scanned UV atlas without wrapping',()=>{
+  const data=fs.readFileSync(path.join(dir,'shore-ledges.glb'));
+  const end=20+data.readUInt32LE(12);
+  const doc=JSON.parse(data.toString('utf8',20,end));
+  for(const {primitives} of doc.meshes){
+    const attrs=primitives[0].attributes;
+    const uv=doc.accessors[attrs.TEXCOORD_0];
+    assert.equal(uv.type,'VEC2');
+    assert.equal(uv.componentType,5126);
+    assert.equal(uv.count,doc.accessors[attrs.POSITION].count);
+    const view=doc.bufferViews[uv.bufferView];
+    const start=end+8+(view.byteOffset||0)+(uv.byteOffset||0);
+    for(let i=0;i<uv.count;i++){
+      const offset=start+i*(view.byteStride||8);
+      const u=data.readFloatLE(offset),v=data.readFloatLE(offset+4);
+      assert.ok(u>=0 && u<=1 && v>=0 && v<=1);
+    }
+  }
+  for(const scan of ['namaqualand_cliff_02','namaqualand_boulder_02']){
+    for(const layer of ['diff','nor_gl']){
+      const tex=fs.readFileSync(path.join(dir,scan+'_'+layer+'.webp'));
+      assert.equal(tex.toString('ascii',8,12),'WEBP');
+    }
+  }
+});
+
+test('south beach switches shingle detail with the active camera and hides it in inset views',()=>{
+  const window={};
+  vm.runInNewContext(fs.readFileSync(path.join(dir,'../marine_env.js'),'utf8'),{window});
+  const env=Object.assign(Object.create(window.MarineEnvironment.prototype),{
+    islandFrustum:new T.Frustum(),islandVP:new T.Matrix4(),groves:[],
+    shingle:{},footingFull:{},footingLow:{},towerTarget:new T.Vector3(-44,46,6),
+    shoreScans:new T.Group()
+  });
+  const camera=new T.PerspectiveCamera();
+  camera.position.set(-42,32,1.6);
+  env.selectShoreLOD(camera);
+  assert.equal(env.shingle.visible,true);
+  assert.equal(env.shingle.geometry,env.footingFull);
+  camera.position.set(-42,11,6);
+  env.selectShoreLOD(camera);
+  assert.equal(env.shingle.geometry,env.footingLow);
+  env.selectShoreLOD(camera,true);
+  assert.equal(env.shingle.visible,false);
+});

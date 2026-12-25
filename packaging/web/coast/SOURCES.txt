@@ -24,6 +24,14 @@ Each .mesh contains a little-endian uint32 vertex count, 8 float32 components pe
 
 The .lod.mesh files contain simplified versions of the same scans for distant and inset views.
 
+Shore ledges — Poly Haven CC0, 1K glTF scans, adapted in Blender.
+https://polyhaven.com/a/namaqualand_cliff_02
+https://polyhaven.com/a/namaqualand_boulder_02
+Use one directory per asset (named by slug) under --scans with its .gltf, .bin
+and textures folder. Diffuse and OpenGL normal maps are served separately in
+WebP format (libwebp quality 90 and 84 respectively).
+Rebuild with Blender 4.5 bpy using python packaging/export_coast.py --rocks-only --scans <folder>.
+
 Light station and keeper's cottage — Tevy, Lighthouse v2, LOD0, CC0 1.0.
 https://tevy.dev/models/lighthouse
 https://tevy.dev/models/lighthouse/v2/lod0.glb
