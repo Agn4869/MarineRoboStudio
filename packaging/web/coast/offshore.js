@@ -22,6 +22,7 @@
       fender: [8.47, -25.38, 0.532, -2.46, 0.162, 3.68],
       dock: [17.92, -38.4, 1.22, -2.57, 0.625, 39.6],
       wind: [11, -78, 20, 2.94, 0.125, 62],
+      drive: [11.314, -78.294, 28.12, .45, .37, 3.94],
       solar: [-44, -56, 0.65, -1.04, 0.54, 29],
       piles: [15, -36.31, -4.2, 2.79, 0.24, 8.3]
     };
@@ -786,19 +787,50 @@
         x = 26.75,
         y = -42.48;
       box(x, y, 2, 5.66, 6.96, 0.36, 0xabb3b2, concrete);
-      box(x, y, 3.93, 5.48, 6.82, 3.6, 0x779d95, tin, 0, 0, 0, 2.4, 1);
+      // Align the rainscreen, glazing and entrance with the observation
+      // room. A fine, non-directional grain avoids crossed corrugations.
+      const enamel = paint({ map: concrete.map, normalMap: concrete.normalMap,
+        normalScale: new T.Vector2(.135, .135), shininess: 22 });
+      const gasket = 0x202d31;
+      box(x, y, 3.93, 5.48, 6.82, 3.6, 0x9acac1, enamel, 0, 0, 0, 2.4, 1.5);
+      for (const side of [-1, 1]) {
+        for (let i = -20; i <= 20; ++i) {
+          const yy = y + .16 * i;
+          box(x + side * 2.749, yy, 3.96, .025, .033, 3.26, 0x507472);
+        }
+        for (let i = -16; i <= 16; ++i) {
+          const xx = x + i * .16;
+          const h = 4.31 - Math.abs(i) * .056;
+          box(xx, y + side * 3.419, 2.319 + h/2, .032, .027, h, 0x486b68);
+        }
+      }
       for (let sign of [-1, 1]) {
         const side = x + sign * 2.74;
         for (let yy of [-45.87, -39.08]) box(side, yy, 3.96, 0.145, 0.145, 3.78, ivory);
         for (let h of [2.29, 5.68]) box(side, y, h, 0.131, 6.92, 0.13, ivory);
-        box(x + sign * 1.49, y, 6.17, 3.23, 7.34, 0.146, 0x665951, tin, 0, sign * 0.344, 0, 1.64, 2);
+        box(x + sign * 1.49, y, 6.17, 3.23, 7.34, .146, 0x838b8c, enamel, 0, sign * .344, 0, 1.5, 3.2);
         for (let yy of [-46.14, -38.82]) {
           line([x, yy, 6.773], [x + 3.06 * sign, yy, 5.668], 0.135, ivory, steel, 0.17);
         }
-        for (let i = 0; i < 17; i++)
-          line([x, y - 3.56 + i * 0.445, 6.79], [x + 2.995 * sign, y - 3.56 + i * 0.445, 5.72], 0.026, 0x4b646f);
-        line([side + sign * 0.27, -46, 5.56], [side + sign * 0.27, -38.96, 5.56], 0.064, zinc);
-        line([side + sign * 0.19, -45.7, 5.55], [side + sign * 0.19, -45.7, 1.95], 0.06, alloy);
+        for (let i = 0; i < 17; i++) {
+          const yy = y - 3.56 + i * .445;
+          box(x + sign * 1.509, yy, 6.252, 3.20, .035, .043, 0x61747b, steel, 0, sign * .344);
+        }
+        const outlet = side + sign * .219;
+        line([side + sign * .27, -46, 5.57], [side + sign * .27, -38.96, 5.57], .07, zinc);
+        for (let i = 0; i < 9; i++) {
+          const yy = -45.9 + i * .85;
+          box(side + sign * .151, yy, 5.51, .331, .031, .034, zinc);
+          box(side + sign * .151, yy, 5.582, .281, .041, .124, 0x43565b);
+        }
+        cyl(outlet, -45.7, 3.743, .053, 3.65, alloy);
+        cyl(outlet, -45.7, 5.501, .077, .115, zinc);
+        for (let i = 0; i < 4; i++) {
+          const z = 2.25 + i * .98;
+          cyl(outlet,-45.7,z,.061,.041,zinc);
+          box(side + sign * .1, -45.7, z, .199, .068, .022, zinc);
+        }
+        line([outlet, -45.7, 1.947], [outlet + sign * .137,-45.7,1.86],.053,zinc);
         // Close the gable with a triangular end wall.
         const gable = new T.Shape();
         gable.moveTo(-2.74, 0);
@@ -813,75 +845,160 @@
         );
       }
       box(x, y, 6.786, 0.2, 7.43, 0.071, alloy);
-      box(26.1, -39.023, 3.54, 3.03, 0.11, 3.38, ink);
-      box(26.1, -38.95, 3.53, 2.87, 0.054, 3.27, 0x8e9c9b);
-      for (let j = 0; j < 23; j++) box(26.1, -38.91, 2.01 + j * 0.139, 2.865, 0.043, 0.034, 0x5e716f);
-      for (const xx of [24.55, 27.65]) box(xx, -38.94, 3.54, 0.117, 0.17, 3.46, ivory);
-      box(28.6, -39.02, 3.03, 1.1, 0.11, 2.38, ivory);
-      box(28.6, -38.942, 2.99, 0.987, 0.069, 2.28, 0xba431b);
-      box(28.6, -38.9, 3.5, 0.67, 0.051, 0.73, 0x223f4c, windowMat);
-      box(28.95, -38.866, 2.93, 0.17, 0.07, 0.048, ivory);
-      box(28.6,-38.97,4.51,1.29,.105,.385,ink);
-      label('海事观察室',28.6,-38.905,4.51,1.23,.328,PI,'#0b303a','#f6f4d8');
-      box(28.6,-38.9,4.743,.81,.08,.038,0xfff2cb,light);
+      // Facade-local X runs along the wall, Y points out. Both insulated
+      // steel personnel doors have a nominal 1.0 x 2.1 m passage.
+      function access(west, sill) {
+        const face = (u, v, h, w, d, height, color, mat) => west
+          ? box(23.926-v, -40.383+u, sill+h, d, w, height, color, mat)
+          : box(28.6+u, -38.958+v, sill+h, w, d, height, color, mat);
+        const hinge = west ? 1 : -1;
+        face(0, 0, 1.081, 1.16, .194, 2.185, 0xc4cbc2);
+        face(0, .103, 1.05, 1.027, .027, 2.113, gasket);
+        face(0, .122, 1.049, .993, .041, 2.073, 0xff7c49, enamel);
+        face(0, .145, .138, .972, .009, .241, 0x889590);
+        face(0, .16, .011, 1.096, .109, .031, zinc);
+        // Deep rebate, rubber glazing bead and four-sided aluminium frame.
+        face(0, .151, 1.493, .516, .043, .729, collar);
+        face(0, .171, 1.493, .472, .013, .686, gasket);
+        face(0, .18, 1.493, .436, .009, .65, 0x17323b, windowMat);
+        for (const u of [-.229, .229]) face(u, .188, 1.493, .014, .022, .704, alloy);
+        for (const h of [1.151, 1.835]) face(0, .188, h, .469, .022, .018, alloy);
+        for (const h of [.235, 1.09, 1.88]) {
+          face(.491*hinge, .148, h, .138, .027, .079, alloy);
+          face(.507*hinge, .172, h, .032, .041, .128, zinc);
+        }
+        face(-.405*hinge, .155, .978, .074, .02, .219, zinc);
+        face(-.405*hinge, .204, 1.023, .031, .083, .033, alloy);
+        face(-.341*hinge, .241, 1.023, .164, .031, .029, ivory);
+        face(-.405*hinge, .171, .916, .025, .018, .033, ink);
+        face(.263*hinge, .17, 2.021, .286, .075, .09, zinc);
+        face(.181*hinge, .179, 2.085, .175, .019, .039, alloy);
+        face(0, .087, 2.19, 1.225, .248, .039, 0x738388);
+      }
+      const collar = 0xcfd6cc;
+      access(false, 1.832);
+      box(26.1, -38.959, 3.536, 3.038, .139, 3.399, ink);
+      box(26.1, -38.872, 3.493, 2.89, .046, 3.294, 0xc3d0cf, enamel, 0, 0, 0, 1.5, 2);
+      for (let j = 0; j < 38; j++) {
+        const h = 1.916 + j * .085;
+        box(26.1, -38.845, h, 2.865, .014, .009, 0x43565b);
+        box(26.1, -38.836, h-.013, 2.865, .022, .009, 0xa8b5b1, steel, -.34);
+      }
+      box(26.1,-38.829,1.876,2.894,.058,.068,gasket);
+      for (const xx of [24.57, 27.63]) {
+        box(xx, -38.889, 3.54, .139, .19, 3.46, collar);
+        for (let j = 0; j < 6; ++j) box(xx, -38.784, 2.041+j*.554, .024,.023,.024,zinc);
+      }
+      box(26.1,-38.814,5.104,3.247,.321,.248,0x576a72);
+      box(26.1,-38.641,5.139,3.193,.032,.027,alloy);
+      // Roller control post and weatherproof call station.
+      box(27.87,-38.916,3.029,.184,.126,.341,gasket);
+      box(27.87,-38.847,3.029,.146,.023,.306,collar);
+      for (const [h, color] of [[2.954,vermilion],[3.075,teal]])
+        line([27.87,-38.846,h],[27.87,-38.809,h],.039,color);
+      line([27.87,-38.930,3.18],[27.87,-38.930,5.245],.017,zinc);
+      box(28.6,-38.934,4.372,1.239,.09,.332,ink);
+      label('海事观察室',28.6,-38.875,4.372,1.205,.313,PI,'#0b303a','#f6f4d8');
+      box(28.6,-38.886,4.689,.808,.173,.091,zinc);
+      box(28.6,-38.82,4.654,.732,.093,.058,0xfff2cb,light);
       box(x, -38.74, 5.28, 5.16, 0.87, 0.11, 0x254047);
       for (let xx of [24.45, 27.78, 29.14]) line([xx, -39, 4.71], [xx, -38.36, 5.26], 0.04, ink);
       label('PIER   02', 26.75, -38.96, 5.909, 2.71, 0.68, PI, '#103640', '#f4f1df');
       // Ribbed cladding with sill flashing, drain pipes and a utility bay.
-      const trim = 0xa2aca4;
-      for (let j = 0; j < 43; j++) {
-        const yy = -45.81 + j * 0.158;
-        box(23.994, yy, 3.941, 0.058, 0.034, 3.288, j % 4 === 0 ? 0x517674 : 0x416265);
-        if (j % 3 === 0) for (const z of [2.46, 5.39]) line([23.95, yy, z], [23.97, yy, z], 0.017, 0x775f47);
-      }
+      const trim = 0xadbcb8;
       box(23.94, y, 2.398, 0.142, 6.69, 0.25, 0x36484b);
       for (const yy of [-44.56, -42.56]) {
-        box(23.94, yy, 4.04, 0.153, 1.776, 1.578, 0x202e35);
-        box(23.85, yy, 4.04, 0.075, 1.69, 1.512, trim);
+        // The slab is at 2.18 m; interior glazing starts 1.07 m above it.
+        box(23.94, yy, 4.04, .161, 1.792, 1.594, gasket);
+        box(23.856, yy, 4.04, .036, 1.709, 1.518, 0x0f2430);
         for (const sign of [-1, 1]) {
-          box(23.8, yy + 0.395 * sign, 4.04, 0.042, 0.751, 1.378, sign < 0 ? 0x142c38 : 0x203c48, windowMat);
+          const centre = yy + .394 * sign;
+          box(23.813, centre, 4.04, .036, .753, 1.39, sign < 0 ? 0x182932 : 0x25404a, windowMat);
+          // Sloping louvres run inside a deep aluminium perimeter return.
           for (let k = 0; k < (sign < 0 ? 5 : 9); k++)
-            box(23.771, yy + 0.395 * sign, 4.668 - k * 0.061, 0.019, 0.735, 0.031, 0x798781);
-          box(23.76, yy + 0.395 * sign, 4.209, 0.042, 0.76, 0.037, trim);
+            box(23.775, centre, 4.67-k*.061, .05, .748, .021, 0x647679, steel, 0, -.335);
+          box(23.744, centre, 4.209, .081, .756, .037, trim);
+          box(23.793, yy+.834*sign, 4.04, .186, .098, 1.579, trim);
+          box(23.791, yy, 4.04+.75*sign, .191, 1.743, .082, trim);
+          box(23.714, yy+.776*sign, 4.04, .026, .023, 1.45, gasket);
+          box(23.705, yy, 4.04+.697*sign, .021, 1.57, .019, gasket);
         }
+        box(23.784, yy, 4.04, .177, .066, 1.474, trim);
+        box(23.693, yy, 4.04, .018, .036, 1.453, 0x849796);
+        box(23.686, yy-.051, 3.95, .05, .062, .032, zinc);
+        box(23.656, yy-.051, 3.90, .026, .032, .126, ivory);
+        box(23.957, yy, 5.004, .086, 1.956, .139, 0x304951);
         box(23.805, yy, 3.245, 0.422, 1.872, 0.094, 0x758081);
         box(23.68, yy, 4.934, 0.663, 1.94, 0.056, 0x425457, tin, 0, -0.18);
         for (const sign of [-1, 1])
           line([23.938, yy + 0.786 * sign, 4.616], [23.45, yy + 0.786 * sign, 4.88], 0.022, ink);
       }
       const doorY = -40.383;
-      box(23.929, doorY, 3.352, 0.16, 1.367, 2.53, ink);
-      box(23.829, doorY, 3.354, 0.061, 1.209, 2.398, 0x8a432b, tin);
-      box(23.786, doorY, 3.879, 0.071, 0.739, 0.862, trim);
-      box(23.74, doorY, 3.879, 0.044, 0.646, 0.762, 0x162c35, windowMat);
-      box(23.74, doorY, 2.364, 0.062, 1.154, 0.341, 0x646f70);
-      line([23.667, -40.834, 3.27], [23.667, -40.834, 3.58], 0.023, alloy);
-      for (const zz of [3.28, 3.57]) line([23.667, -40.834, zz], [23.819, -40.834, zz], 0.025, alloy);
+      access(true, 2.165);
+      for (const h of [1.994, 2.167]) {
+        const edge = h < 2 ? 23.252 : 23.461;
+        box(edge, doorY, h+.008, .039, 1.42, .011, gold);
+        for (let i = 0; i < 3; i++) box(edge+.049+i*.03, doorY, h+.009, .014, 1.419, .009, ink);
+      }
       box(23.619, doorY, 1.912, 0.78, 1.493, 0.177, 0x9a9990, concrete);
       box(23.726, doorY, 2.085, 0.572, 1.453, 0.161, 0x858985, concrete);
-      box(23.4, doorY, 2.159, 0.052, 1.416, 0.022, gold);
+
       box(23.507, doorY, 4.868, 1.06, 1.92, 0.093, 0x657275, tin, 0, -0.14);
       for (const side of [-1, 1])
         line([23.91, doorY + 0.86 * side, 4.339], [23.032, doorY + 0.86 * side, 4.774], 0.022, zinc);
-      box(23.844, doorY, 4.652, 0.092, 0.63, 0.065, 0xffe9c8, light);
-      label('观察室',23.708,-40.383,3.174,.76,.201,-PI/2,'#092633','#fff4d5');
-      label('02', 23.679, -39.449, 3.892, 0.41, 0.32, -PI / 2, '#1c3238', '#fbdf93');
+      box(23.852, doorY, 4.699, .18, .764, .119, gasket);
+      box(23.774, doorY, 4.66, .085, .667, .062, 0xffe9c8, light);
+      label('观察室',23.771,-40.383,3.034,.573,.176,-PI/2,'#092633','#fff4d5');
+      box(23.86,-39.449,3.892,.263,.423,.333,0x44545b);
+      label('02', 23.724, -39.449, 3.892, 0.41, 0.32, -PI / 2, '#1c3238', '#fbdf93');
       // Cast fan grille, HVAC brackets, cable tray and a junction box.
       box(23.719, -44.974, 2.82, 0.452, 1.003, 0.681, 0xbcc2b9);
       const fan = [23.477, -45.116, 2.83];
       ring(...fan, 0.26, 0.026, zinc, steel, 0, PI / 2);
       line([23.47, -45.116, 2.83], [23.496, -45.116, 2.83], 0.242, ink);
-      for (let j = 1; j < 7; j++) ring(23.447, -45.116, 2.83, j * 0.037, 0.006, alloy, steel, 0, PI / 2);
+      for (let j = 1; j < 8; j++) ring(23.447, -45.116, 2.83, j * .033, .004, alloy, steel, 0, PI / 2);
+      for (let i=0;i<5;i++) {
+        const a=i*tau/5, s=Math.sin(a), c=Math.cos(a);
+        box(23.461,-45.116+.131*c,2.83+.131*s,.015,.182,.079,0x435057,steel,a+.27);
+        line([23.44,-45.116,2.83],[23.44,-45.116+.253*c,2.83+.253*s],.005,zinc);
+      }
+      line([23.432,-45.116,2.83],[23.473,-45.116,2.83],.049,alloy);
+      for (const yy of [-45.339, -44.681]) {
+        box(23.946, yy, 2.393, .079, .065, .389, zinc);
+        line([23.924,yy,2.225],[23.542,yy,2.443],.027,zinc);
+      }
       for (let j = 0; j < 8; j++) box(23.477, -44.653, 2.59 + 0.06 * j, 0.046, 0.215, 0.027, zinc);
       for (const yy of [-45.339, -44.681]) box(23.72, yy, 2.46, 0.56, 0.06, 0.09, zinc);
-      for (const z of [2.633, 2.72]) line([23.856, -44.69, z], [23.856, -41.477, z], 0.023, alloy);
-      box(23.834, -41.488, 3.062, 0.263, 0.417, 0.804, 0x7d8986);
-      line([23.856, -41.488, 3.38], [23.856, -41.488, 5.39], 0.029, ink);
-      label('HV', 23.68, -41.488, 3.18, 0.226, 0.147, -PI / 2, '#cc9631', '#202323');
+      // Insulated return and supply pipes, galvanised conduit and drip leg.
+      for (const h of [2.633, 2.72]) {
+        line([23.856,-44.69,h],[23.856,-41.548,h],.023,alloy);
+        for(let i=0;i<5;i++) {
+          const yy=-44.223+i*.611;
+          box(23.911, yy, h, .083, .048, .069, zinc);
+          line([23.856,yy-.019,h],[23.856,yy+.019,h],.03,ink);
+        }
+      }
+      rope([[23.856,-41.601,2.633],[23.856,-41.477,2.633],[23.856,-41.477,2.742]],.023,alloy);
+      box(23.834,-41.488,3.062,.263,.417,.804,0x7d8986);
+      box(23.707,-41.488,3.066,.042,.385,.757,gasket);
+      box(23.696,-41.488,3.066,.031,.367,.733,0xa5aca5);
+      box(23.678,-41.614,3.025,.028,.031,.085,ink);
+      line([23.866,-41.485,3.38],[23.866,-41.485,5.46],.024,ink);
+      line([23.866,-41.485,5.46],[23.866,-39.755,5.46],.024,ink);
+      line([23.866,-39.755,5.46],[23.866,-39.755,4.708],.024,ink);
+      line([23.866,-39.755,4.708],[23.866,-40.071,4.708],.024,ink);
+      for(const h of [3.71,4.35,5.39])box(23.902,-41.485,h,.145,.067,.032,zinc);
+      label('AC', 23.667, -41.488, 3.18, 0.226, 0.147, -PI / 2, '#cc9631', '#202323');
       line([23.83, -39.286, 2.0], [23.83, -39.286, 5.576], 0.063, 0x7b6759);
       for (let j = 0; j < 6; j++) cyl(23.83, -39.286, 2.344 + j * 0.59, 0.077, 0.05, alloy);
-      label('PIER   02', 23.874, -43.582, 5.271, 1.864, 0.396, -PI / 2, '#213239', '#e9e6cf');
+      line([23.83,-39.286,5.576],[23.738,-39.286,5.576],.064,zinc);
+      for (let h=2.344;h<5.31;h+=.59)box(23.928,-39.286,h,.204,.073,.05,zinc);
+      box(23.931,-43.582,5.271,.133,1.911,.427,0x43535b);
+      label('PIER   02', 23.855, -43.582, 5.271, 1.864, 0.396, -PI / 2, '#213239', '#e9e6cf');
 
+      box(28.4,-44.55,6.206,.61,.594,.056,alloy,steel,0,.344);
+      cyl(28.4,-44.55,6.308,.217,.231,zinc,steel,.164);
+      cyl(25.46,-45,6.413,.11,.24,gasket,steel,.066);
       cyl(28.4, -44.55, 6.6, 0.15, 1.69, zinc);
       cyl(28.4, -44.55, 7.49, 0.254, 0.106, ink);
       cyl(25.46, -45, 7.43, 0.028, 2.77, ink);
@@ -890,10 +1007,24 @@
       // Leave a straight passage between the gangway and the west apron.
       finish(pier);
       for (const [X, Y, H] of cargo) {
-        box(X, Y, 1.91, 1.27, 1.22, 0.18, 0x725538);
-        box(X, Y, 2 + H / 2, 1.15, 1.1, H, 0xffcd8b, tin);
-        for (const dy of [-0.39, 0.39]) box(X, Y + dy, 2 + H / 2, 1.17, 0.053, H + 0.016, ink);
-        for (const h of [2.05, 1.95 + H]) box(X, Y, h, 1.198, 1.118, 0.093, 0x98653b);
+        // Four-way timber skid with tine openings, tongue-and-groove sides
+        // and two tension straps. Retain the crane's original lifting eyes.
+        for (const dy of [-.456, 0, .456]) {
+          box(X,Y+dy,1.834,1.247,.138,.028,0x79553a);
+          for (const dx of [-.521,0,.521]) box(X+dx,Y+dy,1.904,.14,.138,.112,0x906c43);
+        }
+        for(let j=-3;j<=3;j++)box(X+j*.174,Y,1.98,.166,1.17,.04,j%2?0x986d42:0x7f5a3f);
+        box(X,Y,2+H/2,1.14,1.095,H,0xfac491,planks,0,0,0,.51,.38);
+        for(const dx of [-.548,.548])for(const dy of [-.529,.529]) {
+          box(X+dx,Y+dy,2+H/2,.075,.071,H,0xad7c50);
+          for (const z of [2.05,1.95+H]) box(X+dx*1.097,Y+dy,z,.013,.019,.019,zinc);
+        }
+        for (const h of [2.05, 1.95 + H]) box(X, Y, h, 1.198, 1.118, .093, 0x98653b);
+        for (const dy of [-.39,.39]) {
+          for(const dx of [-.606,.606]) box(X+dx,Y+dy,2+H/2,.012,.039,H+.023,gasket);
+          box(X,Y+dy,2.008+H,1.216,.039,.016,ink);
+          box(X,Y+dy,2.019+H,.071,.061,.016,zinc);
+        }
         for(const dx of [-.48,.48])for(const dy of [-.39,.39]){
           box(X+dx,Y+dy,2.014+H,.118,.112,.028,zinc);
           ring(X+dx,Y+dy,2.046+H,.047,.013,ink,steel,PI/2);
@@ -905,9 +1036,47 @@
       for (let i = 0; i < 4; i++) {
         const X = 28.73 - (i % 2) * 0.64,
           Y = -36.34 - Math.floor(i / 2) * 0.65;
-        cyl(X, Y, 2.285, 0.284, 0.92, i % 2 ? 0xcd5729 : 0x175d76);
-        for (let z of [1.85, 2.14, 2.45, 2.73]) cyl(X, Y, z, 0.297, 0.044, z === 2.45 ? ivory : ink);
+        cyl(X, Y, 2.285, .284, .92, i % 2 ? 0xcd5729 : 0x175d76, enamel,.284,36);
+        for (const h of [1.842, 2.14, 2.45, 2.738])
+          cyl(X,Y,h,.296,h===2.45?.044:.025,h===2.45?ivory:ink,steel,.296,36);
+        cyl(X,Y,2.749,.275,.014, i % 2 ? 0xb75131 : 0x344d5e,steel,.275,36);
+        for(const s of [-1,1]) {
+          cyl(X+s*.185,Y+.036*s,2.764,s>0?.04:.027,.019,gasket);
+          cyl(X+s*.185,Y+.036*s,2.775,s>0?.034:.021,.012,alloy,steel,s>0?.034:.021,6);
+        }
+        box(X,Y+.282,2.295,.124,.008,.136,ivory);
+        for (let j=0;j<4;j++)box(X,Y+.288,2.332-.02*j,.077,.008,.007,ink);
       }
+      finish(pier);
+      // Contact occlusion on the apron and under the drip edges. One small
+      // texture and one non-shadow-casting batch for every fixed footprint.
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=96;
+      const mask=tile.getContext('2d');
+      for(let i=0;i<16;i++){
+        mask.fillStyle='rgba(0,0,0,.055)';
+        mask.fillRect(i,i,96-2*i,96-2*i);
+      }
+      const occlusion=new T.MeshBasicMaterial({
+        map:new T.CanvasTexture(tile), transparent:true, opacity:.82, depthWrite:false,
+        polygonOffset:true, polygonOffsetFactor:-1, color:0x08151b
+      });
+      function shade(x,y,z,w,d,vertical=0){
+        const face=new T.PlaneGeometry(w,d);
+        if(vertical)face.rotateX(PI/2).rotateZ(vertical);
+        emit(face.translate(x,y,z),0xffffff,occlusion);
+      }
+      shade(x,y,1.824,7.05,8.17);
+      shade(23.586,-40.383,1.824,1.16,1.911);
+      shade(28.432,-36.668,1.824,1.719,1.67);
+      shade(x,-38.882,5.172,5.458,1.064,PI);
+      shade(23.944,y,5.353,6.745,.662,-PI/2);
+      for(const yy of [-44.56,-42.56]) {
+        shade(23.949,yy,4.861,2.499,.726,-PI/2);
+        shade(23.949,yy,3.207,2.319,.412,-PI/2);
+      }
+      shade(23.948,-44.974,2.777,1.411,.984,-PI/2);
+      finish(joint(pier,'PIER 02 contact shadows'),false);
     }
     function hoist() {
       const X = 24.37,
@@ -1043,115 +1212,405 @@
     workshop();
     hoist();
 
-    // Offshore turbine. The nacelle faces NW. The rotor spins about its own slightly inclined shaft.
+    // WT-01 • 32.3 m upwind rotor. World ENU, hub forward along nacelle +X.
+    // Compact geared layout after the V27 general arrangement, scaled to this
+    // station. The apron height, ladder pitch and transfer path belong to G1.
     function turbine() {
-      const tower = new T.Group();
+      const tower = joint(root, 'WT-01 Transition piece');
       tower.position.set(11, -78, 0);
-      root.add(tower);
+      tower.updateWorldMatrix(true, false);
       mooring(11, -78, 1.21);
       env._shadow(11, -78, 5, 4, 0.93);
-      cyl(0, 0, -7.54, 2.5, 1.62, 0x9ba49e, concrete, 2.05, 36);
-      cyl(0, 0, -2.59, 1.215, 10.61, 0x59584c, wet, 1.05, 40);
-      cyl(0, 0, 2.83, 1.143, 5.5, gold, wet, 1.02, 48);
-      cyl(0, 0, 16.71, 1.03, 22.39, 0xf6f6f2, steel, 0.534, 56);
-      for (const z of [5.5, 12.53, 20.7, 27.54]) {
-        const r = 1.07 - 0.022 * (z - 5.5);
-        cyl(0, 0, z, r, 0.079, alloy, steel, r, 48);
+      const enamel = 0xf2f4ee, yellow = 0xffb422, collar = 0xc0cacf, gasket = 0x354550;
+      const datum = env.seabedZ(11, -78);
+      const sole = Math.min(-1.8, datum - 0.4);
+      cyl(0, 0, sole, 2.5, 1.62, 0x9ba49e, concrete, 2.05, 36);
+      cyl(0, 0, (sole + 2.72) / 2, 1.215, 2.72 - sole, 0x59584c, wet, 1.05, 40);
+      cyl(0, 0, 2.83, 1.143, 5.5, yellow, wet, 1.02, 48);
+      for (const z of [-.83, 1.94, 3.69]) {
+        const r = 1.145 - (z + .1) * .022;
+        cyl(0, 0, z, r, .088, 0xd38413, wet, r, 48);
       }
-      for (let h of [-0.83, 1.94, 3.69]) cyl(0, 0, h, 1.19, 0.131, ink, wet);
-      cyl(0, 0, 4.91, 2.05, 0.24, zinc, steel, 2.05, 40);
-      cyl(0, 0, 4.97, 2.069, 0.109, gold, steel, 2.069, 40);
+      // A continuous tapered mast. Narrow joint lines, no protruding rings
+      // through the access door or through the rotating bedplate.
+      cyl(0, 0, 16.485, 1.03, 21.95, enamel, steel, .534, 64);
+      for (const z of [12.53, 20.7]) {
+        const r = 1.035 - .0226 * (z - 5.51);
+        cyl(0, 0, z, r, .026, collar, steel, r, 64);
+      }
+      // yaw bearing / service collar
+      cyl(0, 0, 27.452, .594, .066, alloy, steel, .604, 40);
+      cyl(0, 0, 27.514, .563, .069, gasket, steel, .563, 40);
+      cyl(0, 0, 27.553, .603, .046, zinc, steel, .603, 40);
+      finish(tower);
+
+      // Keep the landing independent of the mast's much higher LOD centre.
+      const landing = joint(tower, 'WT-01 Boat landing');
+      landing.updateWorldMatrix(true, false);
+      // Mipmapped grating pattern over the dark support frame.
+      const grid = document.createElement('canvas');
+      grid.width = grid.height = 64;
+      const ctx = grid.getContext('2d');
+      ctx.fillStyle = '#25323c';
+      ctx.fillRect(0, 0, 64, 64);
+      ctx.fillStyle = '#83949c';
+      ctx.fillRect(0, 0, 13, 64);
+      ctx.fillRect(0, 0, 64, 6);
+      ctx.fillStyle = '#b7c6ca';
+      ctx.fillRect(0, 0, 8, 64);
+      ctx.fillRect(0, 0, 64, 3);
+      const grating = new T.CanvasTexture(grid);
+      grating.wrapS = grating.wrapT = T.RepeatWrapping;
+      grating.repeat.set(96, 44);
+      grating.encoding = T.sRGBEncoding;
+      grating.anisotropy = 4;
+      emit(new T.RingGeometry(1.02, 2.037, 80).translate(0, 0, 5.03), 0xffffff, paint({ map: grating }));
+      cyl(0, 0, 4.932, 2.045, .126, 0x536570, steel, 2.045, 64);
+      cyl(0, 0, 4.87, 2.069, .047, 0xd58611, steel, 2.069, 64);
+      // West edge opening: clear the fixed x=-2.05 ladder and the step through.
+      emit(new T.CylinderGeometry(2.055, 2.055, .26, 80, 1, true, PI * 1.5 + .22, tau - .44)
+        .rotateX(PI / 2).translate(0, 0, 5.016), yellow, paint({ side: T.DoubleSide }));
       for (let i = 0; i < 20; i++) {
         const a = (tau * i) / 20,
-          X = Math.cos(a),
-          Y = Math.sin(a);
-        if (i !== 10) cyl(1.935 * X, 1.935 * Y, 5.54, 0.034, 1.1, gold);
-        if (i % 2 === 0) line([X, Y, 3.54], [1.91 * X, 1.91 * Y, 4.84], 0.079, gold);
+          X = Math.cos(a), Y = Math.sin(a);
+        if (i !== 10) {
+          cyl(1.935 * X, 1.935 * Y, 5.54, .027, 1.1, yellow, steel, .027, 10);
+          cyl(1.935 * X, 1.935 * Y, 5.071, .063, .082, zinc, steel, .054, 8);
+        }
+        if (i % 2 === 0) {
+          line([X, Y, 3.54], [1.93 * X, 1.93 * Y, 4.86], .073, yellow, wet);
+          line([1.06 * X, 1.06 * Y, 5.029], [2 * X, 2 * Y, 5.029], .022, collar, steel, .01);
+        }
       }
-      for (let h of [5.59, 6.09]) ring(0, 0, h, 1.94, 0.038, gold, steel, 0, 0, tau - 0.53, PI + 0.265);
-      box(-1.05, 0, 6.5, 0.145, 0.91, 1.91, 0x304455);
-      ladder(-2.05, 0, -0.79, 5.04);
-      for (let s of [-1, 1]) {
-        line([-1.67, s * 0.66, -0.8], [-1.67, s * 0.66, 4.85], 0.11, gold, wet);
-        for (let h of [0.62, 2.32, 3.8]) line([-0.8, s * 0.66, h], [-1.67, s * 0.66, h], 0.086, ink);
+      for (const [z, r, w] of [[5.15, 2.052, .014], [5.59, 1.937, .03], [6.09, 1.937, .032]]) {
+        emit(new T.TorusGeometry(r, w, 6, 80, tau - .46).rotateZ(PI + .23).translate(0, 0, z), yellow);
       }
-      lifeRing(-1.39, 1.4, 5.57, false);
-      finish(tower);
-      const yaw = new T.Group();
+      // Weathertight access door, coaming, dogs, lamp and drop cable.
+      box(-1.005, 0, 6.057, .165, .938, 2.014, 0x83939a);
+      box(-1.093, 0, 6.057, .032, .84, 1.937, gasket);
+      box(-1.116, 0, 6.057, .029, .804, 1.891, 0xdee4df);
+      box(-1.088, 0, 7.092, .201, 1.036, .046, zinc);
+      box(-1.113, 0, 7.151, .16, .345, .086, 0xffefca, light);
+      box(-1.131, 0, 6.312, .012, .246, .201, 0xf0b120);
+      box(-1.141, 0, 6.34, .012, .195, .042, ink);
+      box(-1.141, 0, 6.266, .012, .195, .026, ink);
+      for (const z of [5.358, 6.696]) {
+        cyl(-1.132, .408, z, .024, .136, zinc);
+        box(-1.142, .337, z, .023, .114, .061, alloy);
+      }
+      for (const z of [5.89, 6.084]) line([-1.12, -.312, z], [-1.19, -.312, z], .016, zinc);
+      line([-1.19, -.312, 5.89], [-1.19, -.312, 6.084], .017, zinc);
+      line([-.876, .55, 5.05], [-.876, .55, 7.154], .019, zinc);
+      line([-.876, .55, 7.154], [-1.1, .145, 7.154], .019, zinc);
+      ladder(-2.05, 0, -.79, 5.04);
+      for (const s of [-1, 1]) {
+        const y = s * .657;
+        line([-1.71, .28*s, -.39], [-1.71, .28*s, 4.88], .032, zinc, wet);
+        // Two rubber-clad contact piles project beyond the boarding ladder.
+        cyl(-2.126, y, 1.945, .095, 5.67, yellow, wet);
+        for (let k = 0; k < 3; k++) {
+          const z = -.271 + k * 1.226;
+          cyl(-2.126, y, z, .143, 1.148, 0x293039, rubber);
+          for (const dz of [-.518, .518]) cyl(-2.126, y, z + dz, .15, .049, 0x141d24, rubber);
+        }
+        for (const z of [.62, 2.32, 3.8]) {
+          line([-.816, y, z], [-2.113, y, z], .065, yellow, wet);
+          line([-1.174, y, z], [-2.1, y, z + .592], .038, yellow, wet);
+          line([-1.71, y, z], [-1.71, .28*s, z], .034, zinc, wet);
+        }
+        line([-2.126, y, 4.74], [-1.761, y, 4.873], .095, yellow, wet);
+        emit(new T.SphereGeometry(.096, 12, 8).translate(-2.126, y, 4.74), yellow, wet);
+        line([-1.93, s * .447, 5.05], [-1.886, s * .442, 6.09], .032, yellow);
+      }
+      // Face the buoy outwards, tangent to the rail and clear of the G1 path.
+      function buoy(r, tube, color, span = tau, turn = 0) {
+        emit(new T.TorusGeometry(r, tube, 10, Math.ceil(48 * span / tau), span)
+          .rotateZ(turn).rotateX(PI / 2).rotateZ(-PI * .75).translate(-1.5, 1.5, 5.61), color);
+      }
+      buoy(.316, .082, vermilion);
+      for (let i = 0; i < 4; i++) buoy(.316, .086, ivory, .31, i * PI / 2 + .65);
+      buoy(.424, .009, ivory);
+      for (const d of [-.216, .216]) {
+        line([-1.37 + d, 1.37 + d, 5.59], [-1.479 + d, 1.479 + d, 5.49], .024, zinc);
+        line([-1.461 + d, 1.461 + d, 5.48], [-1.531 + d, 1.531 + d, 5.48], .024, zinc);
+        line([-1.531 + d, 1.531 + d, 5.48], [-1.549 + d, 1.549 + d, 5.601], .024, zinc);
+      }
+      finish(landing);
+
+      const yaw = joint(tower, 'WT-01 Nacelle');
       yaw.rotation.z = 2.39;
       yaw.position.z = 28;
-      tower.add(yaw);
-      box(-0.54, 0, 0.18, 3.87, 1.69, 1.46, 0xeff1ee);
-      box(-0.52, 0, 0.91, 3.95, 1.77, 0.195, 0xa5b3b9);
-      box(-0.52, 0, -0.48, 3.69, 1.71, 0.13, 0x1d8486);
-      for (let i = 0; i < 8; i++) box(-2.481, 0, -0.22 + i * 0.117, 0.048, 1.11, 0.047, ink);
-      for (let i of [-0.56, 0.56]) {
-        cyl(-1.94, i, 1.44, 0.03, 0.93, zinc);
-        cyl(-1.94, i, 1.955, 0.073, 0.122, vermilion);
+      yaw.updateWorldMatrix(true, false);
+      const tilt = .052, shaftZ = .23 - 2.29 * Math.tan(tilt);
+      const axis = joint(yaw, 'WT-01 Drivetrain axis');
+      axis.position.z = shaftZ;
+      axis.rotation.y = -tilt;
+
+      // Loft transverse Y/Z stations, varying the corner radius as the shell
+      // transitions from a soft rectangle to a circular forward fairing.
+      function fairing(rows, color, segments = 48) {
+        const pts = [], ids = [];
+        rows.forEach(([x, ry, rz, z, exponent = 1], i) => {
+          const corner = t => Math.sign(t) * Math.abs(t) ** exponent;
+          for (let j = 0; j < segments; j++) {
+            const a = j * tau / segments;
+            pts.push(x, ry * corner(Math.cos(a)), z + rz * corner(Math.sin(a)));
+            if (i) {
+              const u = i * segments + j, v = i * segments + (j + 1) % segments;
+              ids.push(u - segments, v - segments, u, v - segments, v, u);
+            }
+          }
+        });
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+        g.setIndex(ids);
+        g.computeVertexNormals();
+        emit(g, color);
       }
-      line([1.15, 0, 0.17], [2.53, 0, 0.24], 0.591, alloy);
+      function axle(x, z, r, length, color, sides = 28, y = 0) {
+        emit(new T.CylinderGeometry(r, r, length, sides).rotateZ(-PI / 2).translate(x, y, z), color);
+      }
+      function boltCircle(x, z, r, count, color, size = .014) {
+        for (let i = 0; i < count; i++) {
+          const a = tau * (i + .5) / count;
+          axle(x, z + r * Math.cos(a), size, .028, color, 6, r * Math.sin(a));
+        }
+      }
+      // The underside stays on the yaw bearing even with the cowl lifted.
+      fairing([
+        [-2.41, .001, .001, -.42], [-2.37, .572, .077, -.42, .38],
+        [-2.21, .744, .091, -.42, .3], [-1.94, .785, .095, -.417, .29],
+        [-.54, .785, .076, -.39, .29], [.545, .782, .104, -.357, .29],
+        [1.08, .694, .095, -.332, .32], [1.27, .554, .072, -.304, .34],
+        [1.34, .001, .001, -.29]
+      ], 0x256a74);
       finish(yaw);
-      const rotor = (this.rotor = new T.Group());
-      const shaft = new T.Group();
-      shaft.position.set(2.29, 0, 0.23);
-      shaft.rotation.y = -0.052;
-      yaw.add(shaft);
-      shaft.add(rotor);
-      emit(new T.SphereGeometry(0.97, 32, 16).scale(1.43, 1, 1).translate(0.26, 0, 0), ivory);
-      // Airfoil stations: span, chord, twist (rad), thickness ratio, aft sweep.
+      const cowl = joint(yaw, 'WT-01 Removable composite cowl');
+      const coverSections = [
+        [-2.514, .002, .002, .265], [-2.51, .594, .484, .265, .29],
+        [-2.485, .681, .562, .268, .30], [-2.411, .765, .622, .27, .32],
+        [-2.251, .833, .655, .273, .327], [-1.84, .865, .668, .279, .33],
+        [.38, .865, .681, .29, .33], [.741, .849, .676, .286, .37],
+        [.982, .801, .659, .265, .48], [1.193, .718, .616, .229, .65],
+        [1.382, .61, .553, .197, .86], [1.488, .526, .508, .188],
+        [1.514, .49, .49, .189], [1.52, .002, .002, .189]
+      ];
+      fairing(coverSections, enamel, 64);
+      // Flush louvres at the rear, side intake and composite seam trim.
+      const badge = document.createElement('canvas');
+      badge.width = 512; badge.height = 128;
+      const stencil = badge.getContext('2d');
+      stencil.fillStyle = '#214956';
+      stencil.textBaseline = 'middle';
+      stencil.font = 'bold 86px Arial';
+      stencil.fillText('WT–01', 155, 67);
+      stencil.fillStyle = '#247b81';
+      stencil.transform(1, 0, -.4, 1, 57, 0);
+      for (let i = 0; i < 3; i++) stencil.fillRect(32*i, 27 + 12*i, 24, 75 - 12*i);
+      const badgeMap = new T.CanvasTexture(badge);
+      badgeMap.encoding = T.sRGBEncoding;
+      badgeMap.anisotropy = 4;
+      const marking = paint({ map:badgeMap, alphaTest:.48 });
+      box(-2.52, 0, .262, .027, 1.092, .716, gasket);
+      for (let i = 0; i < 11; i++) box(-2.547, 0, -.048 + .062 * i, .058, 1.038, .024, alloy, steel, 0, -.31);
+      for (const side of [-1, 1]) {
+        const y = .865 * side;
+        emit(new T.PlaneGeometry(1.076, .269).rotateX(PI/2).rotateZ(side > 0 ? PI : 0)
+          .translate(.055, side * .868, .345), 0xffffff, marking);
+        box(-1.382, y, .326, .623, .019, .371, gasket);
+        for (let i = 0; i < 6; i++) box(-1.382, y + side * .018, .18 + i * .057, .601, .042, .018, collar, steel, side * .28);
+        box(-.589, y * .992, .024, 2.578, .018, .014, zinc);
+        for (const x of [-1.766, -.89, .049, .641]) {
+          box(x, y * .999, .056, .068, .018, .062, collar);
+          box(x, y * 1.009, .046, .046, .015, .032, gasket);
+        }
+      }
+      // Roof service hatch, grab rails, wind vane, cups and obstacle beacon.
+      box(-.397, 0, .963, .944, .826, .04, zinc);
+      box(-.397, 0, .992, .967, .85, .052, enamel);
+      for (const s of [-1, 1]) {
+        const y = .523 * s;
+        for (const x of [-1.034, .182]) cyl(x, y, 1.016, .019, .175, zinc);
+        line([-1.034, y, 1.1], [.182, y, 1.1], .019, alloy);
+        cyl(-1.852, y, .94, .073, .079, gasket);
+        cyl(-1.852, y, 1.383, .024, .858, alloy);
+        cyl(-1.852, y, 1.841, .035, .124, zinc);
+      }
+      line([-2.11, -.523, 1.883], [-1.611, -.523, 1.883], .014, gasket);
+      box(-2.069, -.523, 1.907, .145, .012, .129, zinc);
+      for (let i = 0; i < 3; i++) {
+        const a = i * tau / 3, x = .133 * Math.cos(a), y = .133 * Math.sin(a);
+        line([-1.852, .523, 1.866], [-1.852 + x, .523 + y, 1.866], .009, gasket);
+        emit(new T.SphereGeometry(.044, 10, 6).scale(1, .7, 1).rotateZ(a)
+          .translate(-1.852 + x, .523 + y, 1.866), ink);
+      }
+      cyl(.51, 0, 1.016, .084, .114, gasket);
+      cyl(.51, 0, 1.121, .069, .115, vermilion, light, .061);
+      cowl.updateWorldMatrix(true, false);
+      finish(cowl);
+
+      // The fixed labyrinth seal spans the gap left by removing the cover.
+      axle(1.371, 0, .426, .421, zinc);
+      axle(1.513, 0, .47, .079, collar);
+      axle(1.592, 0, .448, .113, gasket);
+      finish(axis, true, true);
+      const rotor = station.rotor = joint(axis, 'WT-01 Rotor');
+      rotor.position.x = 2.29 / Math.cos(tilt);
+      fairing([
+        [-.68, .45, .45, 0], [-.642, .533, .533, 0], [-.55, .628, .628, 0],
+        [-.369, .739, .739, 0], [-.106, .815, .815, 0], [.17, .821, .821, 0],
+        [.434, .777, .777, 0], [.722, .694, .694, 0], [.997, .562, .562, 0],
+        [1.219, .415, .415, 0], [1.385, .248, .248, 0], [1.458, .126, .126, 0],
+        [1.482, .001, .001, 0]
+      ], enamel);
+      ring(.438, 0, 0, .774, .009, 0x82979e, steel, 0, PI / 2);
+      // Span, chord, pitch, thickness ratio, aft sweep and circular-root blend.
+      // +Y is the leading edge at the top of the clockwise rotor.
       const profiles = [
-        [0.62, 0.78, 0, 1, 0],
-        [1.27, 0.77, 0.38, 0.9, 0],
-        [2.26, 1.08, 0.4, 0.44, 0.06],
-        [3.68, 1.38, 0.32, 0.26, 0.12],
-        [5.6, 1.29, 0.23, 0.194, 0.11],
-        [9.4, 0.95, 0.135, 0.16, 0.04],
-        [13.33, 0.615, 0.074, 0.13, -0.16],
-        [14.34, 0.513, 0.038, 0.115, -0.29],
-        [15.26, 0.408, 0.026, 0.12, -0.45],
-        [15.96, 0.252, 0, 0.15, -0.61],
-        [16.15, 0.028, 0, 0.19, -0.69]
+        [.977, .71, .44, 1, 0, 1], [1.26, .706, .44, 1, 0, 1],
+        [1.57, .753, .43, .862, -.012, .77], [1.94, .914, .412, .63, -.034, .43],
+        [2.26, 1.083, .4, .44, -.056, .17], [2.89, 1.273, .36, .303, -.094, .025],
+        [3.68, 1.38, .32, .26, -.12, 0], [4.62, 1.373, .27, .222, -.124, 0],
+        [5.6, 1.29, .23, .194, -.11, 0], [7.48, 1.118, .18, .17, -.07, 0],
+        [9.4, .95, .135, .16, -.04, 0], [11.46, .762, .104, .144, -.065, 0],
+        [13.33, .615, .074, .13, -.16, 0], [14.34, .513, .038, .115, -.29, 0],
+        [15.26, .408, .026, .12, -.45, 0], [15.96, .252, 0, .15, -.61, 0],
+        [16.09, .18, 0, .16, -.656, 0], [16.15, .012, 0, .19, -.69, 0]
       ];
       for (let i = 0; i < 3; i++) {
-        const a = (i * tau) / 3;
-        for (const [start, end, color] of [
-          [0, 6, 0xfaf9f2],
-          [6, 7, 0xe2472a],
-          [7, 8, ivory],
-          [8, 10, 0xe2472a]
-        ]) {
-          const pts = [],
-            idx = [];
+        const angle = i * tau / 3;
+        for (const [z, h, base, tip, color] of [[.774,.29,.475,.393,enamel],[.932,.036,.394,.394,gasket],
+          [.978,.058,.392,.371,collar],[1.036,.062,.371,.355,enamel]]) {
+          emit(new T.CylinderGeometry(tip, base, h, 32).rotateX(PI / 2).translate(0, 0, z).rotateX(angle), color);
+        }
+        for (const [start, end, color] of [[0,12,enamel],[12,13,0xe6472c],[13,14,enamel],[14,17,0xe6472c]]) {
+          const pts = [], idx = [], count = 28;
           for (let k = start; k <= end; k++) {
-            const [r, w, tw, thick, sweep] = profiles[k];
-            for (let j = 0; j < 24; j++) {
-              const phase = (j * tau) / 24,
-                t = (1 - Math.cos(phase)) / 2;
-              const side = w * (t - 0.41),
-                depth = w * thick * 0.5 * Math.sin(phase) * (1.25 - 0.5 * t);
-              pts.push(
-                depth * Math.cos(tw) + side * Math.sin(tw) + r * 0.032,
-                side * Math.cos(tw) - depth * Math.sin(tw) + sweep,
-                r
-              );
+            const [r, w, pitch, thickness, sweep, root] = profiles[k];
+            for (let j = 0; j < count; j++) {
+              const a = j * tau / count, t = (1 - Math.cos(a)) * .5;
+              const chord = w * (.4 + .1 * root - t);
+              const foil = 5 * (.2969 * Math.sqrt(t) - .126 * t - .3516 * t*t + .2843 * t**3 - .1036 * t**4);
+              const normal = w * thickness * (root * .5 * Math.sin(a) + (1-root) * Math.sign(Math.sin(a)) * foil);
+              pts.push(normal * Math.cos(pitch) + chord * Math.sin(pitch) + (r-1) * .032,
+                chord * Math.cos(pitch) - normal * Math.sin(pitch) + sweep, r);
               if (k > start) {
-                const m = (k - start) * 24 + j,
-                  n = (k - start) * 24 + ((j + 1) % 24);
-                idx.push(m - 24, n - 24, m, n - 24, n, m);
+                const m = (k-start) * count + j, n = (k-start) * count + (j+1) % count;
+                idx.push(m-count, m, n-count, n-count, m, n);
               }
             }
           }
-          const geo = new T.BufferGeometry();
-          geo.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
-          geo.setIndex(idx);
-          geo.computeVertexNormals();
-          geo.rotateX(a);
-          emit(geo, color);
+          const g = new T.BufferGeometry();
+          g.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+          g.setIndex(idx);
+          g.computeVertexNormals();
+          emit(g.rotateX(angle), color);
         }
       }
       finish(rotor, false);
+
+      // Build the inspection model once on demand. No hidden machinery is
+      // submitted or allocated in ordinary navigation and mirror passes.
+      let equipment, spindle, coupling;
+      function installDrive() {
+        equipment = joint(axis, 'WT-01 Main bearings • gearbox • generator');
+        const cast = 0x43626a, machined = 0xc9d3d3, enamelBlue = 0x276286;
+        // Bedplate, flanges and torque stays.
+        for (const s of [-1, 1]) {
+          const y = s * .457;
+          box(-.512, y, -.345, 3.46, .059, .109, gasket);
+          box(-.512, y, -.303, 3.46, .157, .036, zinc);
+          box(-.512, y, -.398, 3.46, .146, .028, ink);
+          for (let i = 0; i < 13; i++) cyl(-2.126 + .268 * i, y, -.273, .022, .027, collar, steel, .022, 6);
+        }
+        for (const x of [-1.97, -1.304, -.32, .46, .976]) box(x, 0, -.365, .185, .905, .117, zinc);
+        for (const x of [.46, .976]) {
+          box(x, 0, -.266, .256, .83, .079, cast);
+          box(x, 0, -.153, .212, .531, .179, cast);
+          axle(x, 0, .263, .22, cast);
+          for (const s of [-1,1]) {
+            axle(x + .112*s, 0, .227, .023, machined);
+            axle(x + .13*s, 0, .174, .022, gasket);
+            boltCircle(x+.125*s, 0, .206, 12, zinc, .012);
+            box(x, s*.245, 0, .235, .113, .061, cast);
+            for (const dx of [-.069, .069]) cyl(x + dx, s*.257, .046, .021, .042, machined, steel, .021, 6);
+          }
+          cyl(x, 0, .278, .023, .051, 0xb38140);
+        }
+        // Two-stage reducer and service covers. Offset high speed shaft.
+        axle(-.121, 0, .372, .579, cast);
+        axle(-.391, .134, .274, .493, cast);
+        for (const x of [.169, -.393]) {
+          axle(x, 0, .388, .041, zinc);
+          boltCircle(x + (x > 0 ? .03 : -.03), 0, .351, 18, machined);
+        }
+        for (let k = 0; k < 6; k++) axle(.097 - .082*k, 0, .382, .016, 0x658086);
+        axle(-.639, .134, .287, .039, alloy);
+        boltCircle(-.665, .134, .253, 14, gasket);
+        axle(-.666, .134, .188, .043, gasket);
+        for (const s of [-1,1]) {
+          box(-.159, s*.36, -.133, .332, .281, .089, cast);
+          cyl(-.159, s*.448, -.231, .061, .162, gasket);
+          cyl(-.159, s*.448, -.076, .045, .037, machined, steel, .045, 6);
+        }
+        box(-.344, 0, .401, .295, .209, .04, alloy);
+        cyl(-.295, 0, .46, .04, .095, ink);
+        cyl(-.295, 0, .521, .05, .043, 0xc38f42);
+        // Spring brake and flexible, split coupling.
+        box(-.753, 0, .345, .12, .209, .082, 0xb44226);
+        box(-.752, .167, .316, .112, .147, .09, zinc);
+        spindle = joint(equipment, 'WT-01 Low speed shaft');
+        finish(equipment, true, true);
+        axle(.7, 0, .139, 1.012, machined);
+        axle(.24, 0, .19, .062, gasket);
+        boltCircle(.279, 0, .164, 12, alloy, .015);
+        finish(spindle, false);
+        coupling = joint(equipment, 'WT-01 High speed shaft');
+        coupling.position.z = .134;
+        axle(-.919, 0, .064, .52, zinc);
+        axle(-.75, 0, .201, .03, machined);
+        axle(-.941, 0, .132, .128, 0xe9a522);
+        for (const x of [-1.012, -.87]) {
+          axle(x, 0, .142, .035, gasket);
+          boltCircle(x + (x < -.9 ? -.025 : .025), 0, .109, 8, machined);
+        }
+        finish(coupling, false);
+        axle(-1.638, .134, .316, .984, enamelBlue);
+        for (let i = 0; i < 28; i++) {
+          const a = i * tau/28;
+          box(-1.62, Math.cos(a)*.332, .134 + Math.sin(a)*.332, .722, .049, .016, 0x437da0, steel, a);
+        }
+        for (const x of [-2.037, -1.212]) {
+          axle(x, .134, .353, .052, 0x234861);
+          boltCircle(x + (x < -1.5 ? -.03 : .03), .134, .321, 14, machined);
+          box(x, 0, -.245, .151, .757, .123, enamelBlue);
+          for (const s of [-1,1]) cyl(x, .341*s, -.175, .026, .052, alloy, steel, .026, 6);
+        }
+        axle(-2.155, .134, .298, .179, gasket);
+        for (let j=-4; j<=4; j++) box(-2.251, 0, .134+j*.052, .017, .516-.012*j*j, .012, zinc);
+        box(-1.632, 0, .53, .351, .28, .167, enamelBlue);
+        box(-1.632, 0, .621, .365, .299, .031, alloy);
+        for (const dy of [-.03, .03]) {
+          rope([[-1.647+dy, -.129,.525],[-1.647+dy,-.398,.415],[-1.515+dy,-.469,-.068],
+            [-.788,-.48,-.201+dy],[-.495,-.482,-.198+dy],[.043,-.288,-.249],[.012,-.168,-.413]], .018, coal);
+          rope([[-.4+dy,.076,.376],[-.48+dy,.298,.237],[-.666+dy,.363,.081],[-.755+dy,.197,.312]], .009, 0xb48548);
+        }
+        finish(equipment, true, true);
+      }
+      station.setTurbineCutaway = yaw.userData.setCutaway = (enabled = true) => {
+        if (enabled && !equipment) installDrive();
+        cowl.visible = !enabled;
+        if (equipment) equipment.visible = !!enabled;
+      };
+      return (t) => {
+        rotor.rotation.x = .27 - .93 * t;
+        if (equipment?.visible) {
+          spindle.rotation.x = rotor.rotation.x;
+          coupling.rotation.x = rotor.rotation.x * 18;
+        }
+      };
     }
-    turbine.call(this);
+    const turnRotor = turbine();
 
     function solar() {
       const c = document.createElement('canvas');
@@ -1438,7 +1897,7 @@
 
     const floatSolar = solar();
     this.update = (field, t) => {
-      station.rotor.rotation.x = 0.27 - 0.93 * t;
+      turnRotor(t);
       floatSolar(field, t);
     };
     this.obstacles = [

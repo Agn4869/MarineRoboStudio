@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060f15">
+<link rel="icon" href="data:,">
+<title>MarineRoboStudio · 海上试航</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#73e8d5;--muted:#9bb5bf;--line:#20363e}
+body{margin:0;background:#060f15;color:#eff7fb;font:15px/1.4 "Segoe UI","Microsoft YaHei",sans-serif}
+main{margin:auto;width:min(94%,1520px);min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+header,footer,nav,.switch{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:20px;padding:16px 0}
+header{padding-top:max(16px,env(safe-area-inset-top))}
+.brand{display:flex;align-items:center;font-weight:650;font-size:20px;letter-spacing:-.6px}
+svg{width:32px;margin-right:10px}
+.brand b,a:hover,button:hover,button[aria-current=true]{color:var(--a)}
+a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer;white-space:nowrap}
+a{font-size:14px}
+button{background:none;border:0;padding:10px;color:var(--muted);border-radius:6px}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+figure{position:relative;margin:0;flex:1;display:grid;place-items:center;min-height:260px}
+video{position:absolute;max-width:100%;max-height:100%;aspect-ratio:16/9;width:100%;background:#03090e;object-fit:contain;border-radius:9px}
+video.portrait{aspect-ratio:9/16;width:auto;height:100%}
+nav{gap:clamp(0px,1.2vw,20px);overflow:auto;scrollbar-width:none}
+nav button{display:grid;gap:4px;text-align:left;padding:6px 2px;min-width:70px}
+time{font:12px/1.1 ui-monospace,Consolas,monospace;letter-spacing:.04em;opacity:.8}
+.switch{padding:3px;border:1px solid var(--line);border-radius:9px;background:#0a1a22}
+.switch button{padding:7px 15px;font-size:14px}
+.switch button[aria-pressed=true]{color:var(--a);background:#12363b}
+#failed{position:absolute;background:#0a1a22;padding:20px;border-radius:12px;text-align:center}
+footer{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+@media(max-width:760px){body{font-size:14px}.brand{font-size:17px}.brand svg{width:26px}main{width:96%}
+ header,footer{gap:12px;padding-inline:6px}
+ .switch button{padding:7px 10px}nav button{min-width:66px}video{border-radius:6px}}
+@media(max-height:520px){main{min-height:100svh}header,footer{padding-block:6px}figure{min-height:190px}nav time{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#73e8d5" d="M2 23 12 5l6 9 5-8 12 18-12-11-5 7-5-7zM2 26c12-10 19 8 33-2C24 37 14 24 2 26Z"/></svg>MarineRobo<b>Studio</b></div>
+<a href="/?scene=harbor">进入场站 ↗</a>
+</header>
+<figure><video controls playsinline preload="metadata" aria-label="海上试航 · 90 秒宣传片"></video>
+<div id="failed" hidden>视频暂时无法载入　<button id="retry">重新加载</button></div></figure>
+<footer>
+<nav aria-label="选择片段">
+<button data-at="0"><time>00:00</time>出航</button>
+<button data-at="10"><time>00:10</time>风浪</button>
+<button data-at="22"><time>00:22</time>巡飞</button>
+<button data-at="32"><time>00:32</time>编队</button>
+<button data-at="53.5"><time>00:53</time>靠泊</button>
+<button data-at="59.5"><time>00:59</time>水声通信</button>
+<button data-at="64.5"><time>01:04</time>沿管巡检</button>
+<button data-at="71.8"><time>01:11</time>双臂作业</button>
+<button data-at="81.5"><time>01:21</time>夜航</button>
+</nav>
+<div class="switch" role="group" aria-label="画幅">
+<button data-frame="landscape">横屏</button><button data-frame="portrait">竖屏</button>
+</div>
+</footer>
+</main>
+<script>
+const player=document.querySelector('video');
+const tabs=[...document.querySelectorAll('[data-frame]')];
+const shots=[...document.querySelectorAll('[data-at]')];
+const failed=document.getElementById('failed');
+const choice=new URLSearchParams(location.search).get('view');
+let frame='',current=null;
+function loadFilm(name){
+  if(frame===name)return;
+  const t=player.currentTime,play=!player.paused;
+  frame=name;
+  failed.hidden=true;
+  tabs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.frame===name));
+  player.classList.toggle('portrait',name==='portrait');
+  const base=name+'-v4';
+  player.poster=base+'.jpg';
+  player.src=base+'.mp4';
+  if(t>0)player.currentTime=t;
+  if(play)player.play().catch(()=>{});
+}
+tabs.forEach(b=>b.onclick=()=>loadFilm(b.dataset.frame));
+shots.forEach(b=>b.onclick=()=>{
+  player.currentTime=Number(b.dataset.at);
+  player.play().catch(()=>{});
+});
+player.ontimeupdate=()=>{
+  const active=shots.filter(b=>+b.dataset.at<=player.currentTime).pop();
+  if(active===current||!active)return;
+  if(current)current.removeAttribute('aria-current');
+  current=active;
+  active.setAttribute('aria-current','true');
+  active.scrollIntoView({block:'nearest',inline:'nearest'});
+};
+player.onerror=()=>failed.hidden=false;
+document.getElementById('retry').onclick=()=>{failed.hidden=true;player.load()};
+loadFilm(tabs.some(b=>b.dataset.frame===choice)?choice:matchMedia('(orientation: portrait)').matches?'portrait':'landscape');
+</script>
+</body></html>

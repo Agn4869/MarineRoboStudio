@@ -472,6 +472,7 @@
       <button id="apronView" data-site="apron" hidden>作业区</button
       ><button id="fenderView" data-site="fender" hidden>护舷</button
       ><button id="windView" data-site="wind" hidden>风机</button>
+      <button id="driveView" data-site="drive" hidden>风机传动舱</button>
       <button id="solarView" data-site="solar" hidden>光伏</button>
       <button id="pilesView" data-site="piles" hidden>桩基</button>
     </div>
@@ -530,7 +531,7 @@
     <script src="coast/gltf.min.js"></script>
     <script src="wave_dynamics.js"></script>
     <script src="coast/pier-crane.js"></script>
-    <script src="coast/offshore.js"></script>
+    <script src="coast/offshore.js?v=20261225.4"></script>
     <script src="coast/wildlife.js"></script>
     <script src="marine_env.js"></script>
     <script src="sensor_suite.js"></script>
@@ -538,8 +539,9 @@
     <script src="coast/survey-panel.js"></script>
     <script src="coast/navigation-guard.js"></script>
     <script src="coast/explore.js"></script>
-    <script src="coast/equipment.js"></script>
+    <script src="coast/equipment.js?v=20261225.4"></script>
     <script src="coast/launch.js"></script>
+    <script src="coast/daysailer.js?v=20261225.4"></script>
     <script src="coast/outboard.js"></script>
     <script src="coast/outboard-drive.js"></script>
     <script src="coast/tender.js"></script>
@@ -547,16 +549,16 @@
     <script src="coast/jet-wash.js"></script>
     <script src="coast/wake-track.js"></script>
     <script src="coast/subsea.js"></script>
-    <script src="coast/formation.js"></script>
+    <script src="coast/formation.js?v=20261225.4"></script>
     <script src="coast/encounter.js"></script>
     <script src="coast/otter-group.js"></script>
     <script src="coast/instruments.js"></script>
     <script src="coast/dock.js"></script>
-    <script src="coast/harbor-fleet.js"></script>
-    <script src="coast/captain-model.js"></script>
-    <script src="coast/light-station.js"></script>
+    <script src="coast/harbor-fleet.js?v=20261225.4"></script>
+    <script src="coast/captain-model.js?v=20261225.4"></script>
+    <script src="coast/light-station.js?v=20261225.4"></script>
     <script src="coast/shore-walk.js"></script>
-    <script src="coast/pier-room.js"></script>
+    <script src="coast/pier-room.js?v=20261225.4"></script>
     <script src="coast/pier-fishing.js"></script>
     <script src="coast/bubble-sub.js"></script>
     <script src="coast/expedition.js"></script>
@@ -1174,180 +1176,6 @@
         const equipment = window.createEquipment(T,
           name => loadOBJWithMTL(CLOUD_VEHICLES+name+'.obj',CLOUD_VEHICLES+name+'.mtl'),
           '../../ASV_project/gazebo/web/uvdms/');
-        function buildSailboatMesh() {
-          // Ported from ASV_project/gazebo/sailboat.py (15m sloop scaled to 5.0m)
-          const colors = {
-            topsides: [0.023, 0.1, 0.18],
-            bottom: [0.32, 0.07, 0.038],
-            ivory: [0.88, 0.88, 0.79],
-            oak: [0.47, 0.28, 0.135],
-            windows: [0.018, 0.073, 0.103],
-            aluminium: [0.48, 0.54, 0.56],
-            rig: [0.065, 0.085, 0.1],
-            canvas: [0.9, 0.86, 0.74],
-            jib: [0.74, 0.81, 0.83],
-            reef: [0.016, 0.265, 0.34],
-            seam: [0.565, 0.585, 0.54],
-            amber: [0.91, 0.27, 0.042]
-          };
-          const buckets = {};
-          const pushTri = (key, a, b, c) => {
-            const arr = buckets[key] || (buckets[key] = []);
-            arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-          };
-          const pushQuad = (key, q) => {
-            pushTri(key, q[0], q[1], q[2]);
-            pushTri(key, q[0], q[2], q[3]);
-          };
-          const join = (a, b, key, closed = true) => {
-            for (let i = closed ? 0 : 1; i < a.length; i++) {
-              const prev = (i - 1 + a.length) % a.length;
-              pushQuad(key, [a[prev], a[i], b[i], b[prev]]);
-            }
-          };
-          const spar = (a, b, r, key = 'aluminium', tip = null, n = 8) => {
-            const dx = b[0] - a[0],
-              dy = b[1] - a[1],
-              dz = b[2] - a[2];
-            const h = Math.hypot(dx, dy),
-              len = Math.hypot(dx, dy, dz);
-            if (len < 1e-6) return;
-            const u = h ? [-dy / h, dx / h, 0] : [1, 0, 0];
-            const v = [(-dz * u[1]) / len, (dz * u[0]) / len, (dx * u[1] - dy * u[0]) / len];
-            const ring = (p, w) =>
-              Array.from({ length: n }, (_, i) => {
-                const ang = (i * Math.PI * 2) / n,
-                  ca = Math.cos(ang),
-                  sa = Math.sin(ang);
-                return [
-                  p[0] + w * (u[0] * ca + v[0] * sa),
-                  p[1] + w * (u[1] * ca + v[1] * sa),
-                  p[2] + w * (u[2] * ca + v[2] * sa)
-                ];
-              });
-            join(ring(a, r), ring(b, tip ?? r), key, true);
-          };
-          const cabin = (x1, x2, hw, z1, z2, key, taper = 1) => {
-            const pl = (z, r) => [
-              [x1, -r, z],
-              [x2, -r, z],
-              [x2, r, z],
-              [x1, r, z]
-            ];
-            const base = pl(z1, hw),
-              top = pl(z2, hw * taper);
-            join(base, top, key, true);
-            pushQuad(key, top);
-          };
-
-          const stations = [
-            [-7.3, 1.52, 1.35],
-            [-6, 1.95, 1.28],
-            [-4, 2.24, 1.23],
-            [-1.5, 2.36, 1.2],
-            [1, 2.24, 1.22],
-            [3, 1.88, 1.29],
-            [5, 1.32, 1.39],
-            [6.4, 0.68, 1.49],
-            [7.55, 0.025, 1.62]
-          ];
-          const levels = [
-            [-1.06, 0.12],
-            [-0.73, 0.58],
-            [-0.23, 0.82],
-            [0.05, 0.9],
-            [0.16, 0.925],
-            [0.76, 0.98],
-            [0.82, 0.982],
-            [0.95, 1.0],
-            [1.0, 1.0]
-          ];
-          const strips = ['bottom', 'bottom', 'bottom', 'ivory', 'topsides', 'reef', 'topsides', 'ivory'];
-          const rows = stations.map(([x, w, z]) => {
-            const side = levels.map(([t, s]) => [x + Math.min(t, 0) * x * 0.095, w * s, t > 0 ? t * z : t]);
-            return side
-              .slice()
-              .reverse()
-              .map(([sx, sy, sz]) => [sx, -sy, sz])
-              .concat(side);
-          });
-          const stripKeys = strips.slice().reverse().concat(['bottom'], strips);
-          for (let k = 0; k < rows.length - 1; k++) {
-            const a = rows[k],
-              b = rows[k + 1];
-            for (let i = 0; i < stripKeys.length; i++) pushQuad(stripKeys[i], [a[i + 1], b[i + 1], b[i], a[i]]);
-            pushQuad('oak', [a[0], b[0], b[b.length - 1], a[a.length - 1]]);
-          }
-          cabin(-1.6, 0.35, 0.14, -3.15, -0.81, 'bottom');
-          spar([-1.9, 0, -3.12], [0.5, 0, -3.12], 0.24, 'bottom', 0.12);
-          cabin(-2.7, 3.7, 1.45, 1.2, 1.64, 'ivory', 0.91);
-          cabin(-2.58, 3.38, 1.315, 1.64, 2.02, 'windows', 0.83);
-          cabin(-2.7, 3.47, 1.19, 2.02, 2.12, 'ivory', 0.94);
-          cabin(-5.9, -3.0, 1.16, 1.27, 1.33, 'windows');
-          cabin(-5.7, -3.2, 0.95, 1.33, 1.37, 'oak');
-          for (const x of [-1.75, 2.5]) cabin(x - 0.44, x + 0.44, 0.46, 2.12, 2.19, 'windows');
-
-          spar([0.9, 0, 1.9], [0.9, 0, 19.25], 0.112, 'aluminium', 0.072);
-          spar([0.9, 0, 2.65], [-5.86, -0.54, 2.87], 0.092);
-          spar([0.9, 0, 18.95], [-7.16, 0, 1.45], 0.018, 'rig');
-          spar([0.9, 0, 18.55], [7.38, 0, 1.65], 0.022, 'rig');
-          for (const side of [-1, 1]) {
-            let last = [0.9, 0, 18.8];
-            for (const [z, w] of [
-              [13.75, 1.16],
-              [8.15, 1.73],
-              [1.25, 2.19]
-            ]) {
-              const p = [0.9, w * side, z];
-              if (z > 2) spar([0.9, 0, z], p, 0.045);
-              spar(last, p, 0.017, 'rig');
-              last = p;
-            }
-          }
-          for (const jib of [false, true]) {
-            let prev = null;
-            for (let i = 0; i < 33; i++) {
-              const t = i / 32,
-                row = [];
-              for (let j = 0; j < 13; j++) {
-                const s = j / 12;
-                const x = jib
-                  ? 0.97 + (1 - t) * (6.28 - 5.55 * s)
-                  : 0.76 - (6.28 * (1 - t) + 0.32 + 0.45 * Math.sin((t * Math.PI * 2) / 2)) * s;
-                const z = jib ? 1.78 + 16.38 * t + 1.25 * s * (1 - t) : 2.81 + 15.98 * t + 0.27 * s * (1 - t);
-                const y = jib
-                  ? -(0.62 * s + 1.13 * Math.sin(s * Math.PI)) * (1 - t)
-                  : -(0.54 * s + 1.03 * Math.sin(s * Math.PI)) * (1 - t);
-                row.push([x, y, z]);
-              }
-              if (prev) {
-                let key = jib ? 'jib' : 'canvas';
-                if (i === 1 || i === 24 || i === 25 || i === 26) key = 'reef';
-                if (i === 22) key = 'amber';
-                join(prev, row, key, false);
-              }
-              prev = row;
-            }
-          }
-          pushTri('amber', [0.9, 0, 19.18], [-0.97, -0.32, 18.99], [0.9, 0, 18.6]);
-
-          const group = new T.Group();
-          for (const [key, pos] of Object.entries(buckets)) {
-            const geo = new T.BufferGeometry();
-            geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-            geo.computeVertexNormals();
-            const [r, g, b] = colors[key];
-            const mat = new T.MeshPhongMaterial({
-              color: new T.Color(r, g, b),
-              shininess: key === 'windows' || key === 'aluminium' ? 60 : 18,
-              side: T.DoubleSide
-            });
-            group.add(new T.Mesh(geo, mat));
-          }
-          group.scale.setScalar(5.0 / 14.908);
-          return group;
-        }
-
         async function loadOtterBody(model) {
           const { scene: group } = await new window.CoastalGLTFLoader().loadAsync('coast/' + model + '.glb');
           group.rotation.x = Math.PI / 2;
@@ -1459,7 +1287,7 @@
             probeRadius: 0.1,
             couplerOpts: { length: 5.0, beam: 1.6, mass: 280.0, sailArea: 11.5 },
             async load() {
-              return { group: buildSailboatMesh() };
+              return window.createDaysailer(T, env, panorama);
             }
           },
           x500: {
@@ -1968,6 +1796,7 @@
           el('wakeView').classList.remove('active');
           el('jetView').classList.remove('active');
           const sub = activeSpec.mode === 'uuv';
+          if (siteView === 'drive') site.setTurbineCutaway(false);
           siteView = '';
           for (const b of teamViews) b.classList.remove('active');
           el('chaseView').classList.remove('active');
@@ -2043,6 +1872,7 @@
         function showSite(key) {
           view(false);
           siteView = key;
+          if (key === 'drive') site.setTurbineCutaway(true);
           detail = true;
           el('followCam').checked = false;
           el('homeView').classList.remove('active');
@@ -2849,6 +2679,9 @@
               }
             }
           }
+          if (activeKey === 'sailboat') {
+            modelCache.get('sailboat')?.setRig(simTime,dt,coupler,windSpeed,windDirDeg,rudderRad,moored || !!motoring);
+          }
           if (env.harborMode && !moored) marina.record(coupler);
           if (survey) surveyPanel.show(coupler,nowMs);
           if(flying)modelCache.get('x500')?.update(simTime);
@@ -3103,7 +2936,7 @@
             (jetClose && !teamMode ? shipVisual.scale.x : 1) *
             (teamMode && !wholeTeam && !wing ? leadScale : 1) *
             (wholeTeam && !teamViews[0].classList.contains('active')
-              ? Math.max(1, 1 + (coupler.length - 5) * 0.028, escort.active.mode === 'column' ? 1.31 : 1)
+              ? Math.max(1, 1 + (coupler.length - 5) * 0.028, escort.active.framingScale)
               : 1) *
             (profile && sub ? Math.max(1, 1.45 / Math.max(0.76, camera.aspect)) : 1) *
             (jetClose || launchFollow || otterFollow ? Math.max(1, 1.14 / camera.aspect) : 1) *
@@ -3138,6 +2971,11 @@
               camera.position.z - (tender ? 2.64 : 2.62));
           } else camera.lookAt(camTarget);
           explorer.update(nowMs);
+          if (siteView === 'drive' && (explorer.active || explorer.onFoot)) {
+            site.setTurbineCutaway(false);
+            siteView = '';
+            el('driveView').classList.remove('active');
+          }
           if (activeKey === 'launch')
             spray.update(
               pose,
@@ -3427,6 +3265,11 @@
           prevMs = performance.now();
           requestAnimationFrame((now) => {
             animate(now);
+            if (env.harborMode && url.get('walk') === 'keeper' && !initialView && !url.has('slip')) {
+              // Enter through the same walkable porch and interior as an F interaction.
+              if (coastContext.captain?.blink(-41.65,44.02))
+                coastContext.shore.light.enter('house',camera);
+            }
             if (initialView === 'explore') explorer.enter();
             if (initialView === 'chart') el('nav')?.click();
             status.remove();

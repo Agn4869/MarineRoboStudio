@@ -63,6 +63,8 @@
           i,
           lag,
           offset,
+          alongRate: 0,
+          acrossRate: 0,
           error: 0,
           track: [[east, north]],
           target: [east, north],
@@ -96,6 +98,14 @@
       const [, offset] = this.slot(i);
       return Array.from({ length: 161 }, (_, k) => lane((k * length) / 160, offset));
     }
+    // Zoom with actual fore-and-aft separation, not the selected button.
+    get framingScale() {
+      const a = this.members[0].boat;
+      const span = this.members.reduce((max, {boat:b}) => Math.max(max,
+        (a.east-b.east)*Math.sin(a.heading)+(a.north-b.north)*Math.cos(a.heading)), 0);
+      const t = Math.max(0, Math.min(1, (span - 7.5) / 6.3));
+      return 1 + .31 * t * t * (3 - 2 * t);
+    }
     advance(m, h) {
       const b = m.boat;
       if (!m.i) {
@@ -118,11 +128,19 @@
           if (!wing.i) return true;
           const [aft, side] = this.slot(wing.i);
           if (folding && Math.abs(wing.lag - aft) > 0.015) return false;
-          if (!folding && Math.abs(wing.offset) < Math.min(3.65, Math.abs(side))) return false;
+          if (!folding && Math.abs(wing.offset) < Math.min(3.65, Math.abs(side) - .015)) return false;
           return Math.hypot(wing.target[0] - wing.boat.east, wing.target[1] - wing.boat.north) < 0.63;
         });
-        if (folding || clear) m.lag += bound(lag - m.lag, h * 0.92);
-        if (!folding || clear) m.offset += bound(offset - m.offset, h * 0.69);
+        // Ramp relative speed in/out of each leg. On a new order, brake
+        // before reversing the translation of the moving waypoint.
+        const rate = (v, delta, allow, limit, accel) => {
+          const goal = allow ? bound(delta * 1.75, Math.min(limit, Math.sqrt(1.65*accel*Math.abs(delta)))) : 0;
+          return v + bound(goal - v, h * accel);
+        };
+        m.alongRate = rate(m.alongRate, lag - m.lag, folding || clear, .96, .66);
+        m.acrossRate = rate(m.acrossRate, offset - m.offset, !folding || clear, .76, .52);
+        m.lag += m.alongRate * h;
+        m.offset += m.acrossRate * h;
       }
       const [x, y, a] = lane(this.station + m.lag, m.offset);
       const vx = (x - m.target[0]) / h,
@@ -143,7 +161,9 @@
       }
       const speed = Math.min(5.2, Math.hypot(ux, uy));
       const yaw = wrap(Math.atan2(ux, uy) - b.heading);
-      b.r = bound(yaw / h, m.i ? 1.08 : 0.36);
+      // Bounded yaw acceleration keeps heading and the wake tangent continuous.
+      const turnRate = bound(yaw / .19, m.i ? .79 : .36);
+      b.r += bound(turnRate - b.r, (m.i ? 1.24 : .78) * h);
       b.heading = wrap(b.heading + b.r * h);
       b.u += bound(speed * Math.max(0.12, Math.cos(yaw)) - b.u, (m.i ? 1.9 : 0.62) * h);
       b.east += Math.sin(b.heading) * b.u * h;
@@ -157,7 +177,7 @@
       }
     }
     get settled() {
-      return this.members.every((m) => m.error < 0.45);
+      return this.members.every((m) => m.error < 0.45 && Math.hypot(m.alongRate, m.acrossRate) < .16);
     }
   }
   global.EscortFormation = Formation;

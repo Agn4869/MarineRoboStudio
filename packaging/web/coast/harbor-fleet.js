@@ -60,6 +60,7 @@
         if (r.pivot.visible && hull.parent !== r.pivot) {
           r.pivot.add(hull);
           const entry = cache.get(r.key);
+          entry.stow?.();
           entry.setJets?.(0,0);
           entry.setPose?.(0,0,0);
         }

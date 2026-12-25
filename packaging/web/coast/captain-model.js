@@ -21,6 +21,30 @@
     const finish=[10,34].map((shininess,i)=>new T.MeshPhongMaterial({
       vertexColors:true,shininess,specular:[0x07090a,0x262b30][i],side:T.DoubleSide
     }));
+    // One material on the original head batch. Paint the seam in link-local
+    // coordinates so it never floats off the rim or adds a solid to the face.
+    const graphite=finish[1].clone();
+    graphite.shininess=58;
+    graphite.specular.setHex(0x4c535e);
+    graphite.customProgramCacheKey=()=>'g1-graphite-1';
+    graphite.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 vShellMm;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\n vShellMm=position*1000.;');
+      shader.fragmentShader='varying vec3 vShellMm;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        vec3 pG1=vShellMm;
+        float yy=abs(pG1.y);
+        // Half-ellipse at the chin, blending into the rounded upper bezel.
+        float lower=(length(vec2(yy/45.,min(0.,pG1.z-80.)/71.))-1.)*45.;
+        vec2 top=vec2(yy-29.,pG1.z-94.);
+        float upper=length(max(top,vec2(0.)))+min(0.,max(top.x,top.y))-16.;
+        float seam=abs(max(lower,upper));
+        float aa=clamp(fwidth(seam)*.55,.3,4.);
+        float line=(1.-smoothstep(.55,1.9+aa,seam))*smoothstep(34.,42.,pG1.x);
+        float sheen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+        totalEmissiveRadiance+=vec3(.032,.045,.064)*sheen+vec3(.002,.16,.67)*line/(1.+aa*.55);
+      `);
+    };
     const parts=new Map();
     function add(g,geo,col,f=0){
       const arr=geo.attributes.position, normal=geo.attributes.normal;
@@ -57,8 +81,8 @@
       const path=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
       add(g,new T.TubeGeometry(path,Math.max(4,pts.length*3),r,7),c,f);
     }
-    const orange=0xff661c, vermilion=0xdf4110, tape=0xe4fcf9, web=0x1f3144, carbon=0x25313d;
-    const shell=0xd7e1e9, silver=0xa1afbd, pearl=0xf3f6f6;
+    const orange=0xff661c, vermilion=0xdf4110, tape=0xe4fcf9, web=0x1f3144, carbon=0x252932;
+    const shell=0xafb5be, silver=0x8d939c, crown=0x272b35;
     // PFD is sewn around the 20 cm torso. Narrow shoulders free both servos.
     function jacket(){
       loft(torso,vermilion,[[.051,.012,.052,-.061],[.062,.024,.074,-.068],
@@ -95,15 +119,40 @@
       loft(torso,web,[[.071,.012,.069,-.095,0,.54],[.09,.013,.073,-.096,0,.54]]);
       cord(torso,0xffbe29,.004,[[.12,-.068,.139],[.127,-.069,.121],[.126,-.064,.114]]);
     }
-    // A continuous inner wall closes the open STL behind the original rim.
-    // This is part of the head render batch. No face attachment or collider.
-    function neck(){
-      loft(head,silver,[[-.023,.03,.03,-.008],[.002,.035,.034,-.007],
-        [.022,.034,.034,-.006],[.043,.031,.036,-.007]],1,28);
-      loft(head,shell,[[.006,.035,.03,.004],[.016,.043,.036,.001,0,.79],
-        [.029,.048,.043,-.003,0,.7],[.048,.05,.049,-.007,0,.67],
-        [.074,.051,.053,-.01,0,.65],[.096,.052,.054,-.011,0,.67],
-        [.117,.046,.045,-.01,0,.75]],1,36);
+    // head_link supplies the crown, front frame and neck. The source mesh is
+    // open below the crown. Span its edges with two uncapped sheets in mm.
+    function headTrim(){
+      function sheet(color,rows,segments,point){
+        const verts=[],idx=[];
+        for(const row of rows){
+          const first=verts.length/3;
+          for(let j=0;j<=segments;j++){
+            const p=point(row,2*j/segments-1);
+            verts.push(p[0]*.001,p[1]*.001,p[2]*.001);
+            if(first && j){
+              const b=first+j, a=b-segments-1;
+              idx.push(a-1,a,b-1, a,b,b-1);
+            }
+          }
+        }
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+        g.setIndex(idx);g.computeVertexNormals();add(head,g,color,1);
+      }
+      // From the left cheek around the rear to the other edge of the frame.
+      sheet(0x303440,[
+        [9,19,23,-26],[15,27,28,-31],[22,32,34,-39],[29,35,37,-45],
+        [36,36,40,-50],[49,36,45,-55],[60,34,48,-58],[73,31,51,-61],
+        [81,26,52,-62],[88,22,53,-62],[98,16,53,-61]
+      ],36,([z,x,w,rear],t)=>{
+        const a=t*1.76;
+        return [rear+(x-rear)*(1-Math.cos(a)) / (1-Math.cos(1.76)), -w*Math.sin(a),z];
+      });
+      // Recessed surface behind the opening, entirely within the existing rim.
+      sheet(0x131924,[
+        [11,24,36],[17,30,39],[23,34,40],[30,37,40],[41,40,39],
+        [52,43,37],[62,45,35],[74,46,33],[81,46,31],[85,46,30]
+      ],24,([z,w,x],t)=>[x-4*t*t,w*t,z]);
     }
     function leg(s){
       const hip=joint(body,0,s*.06445,.6903),knee=joint(hip,0,s*.05415,-.3366);
@@ -146,6 +195,16 @@
         geo.setAttribute('position',new T.BufferAttribute(v,3));
         geo.setIndex(new T.BufferAttribute(idx,1));geo.computeVertexNormals();
         add(g,geo,c,1);
+        // The knee drive is the round end of the thigh link in the G1 export.
+        if(g===legL || g===legR){
+          const color=geo.attributes.color;
+          for(let j=0;j<n;j+=3){
+            const lateral=Math.abs(v[j+1]-s*.05415);
+            if(lateral>.028 && Math.hypot(v[j],v[j+2]+.3366)<.047){
+              color.setXYZ(j/3,.017,.02,.027);
+            }
+          }
+        }
       }
       // Joint translations below the pelvis are constant, even if loading starts mid-stride.
       link(body,carbon);link(body,shell);
@@ -154,14 +213,14 @@
         k=hips;link(h,carbon,s);link(h,silver,s);link(h,shell,s);
         link(h.userData.knee,shell,s);link(h.userData.foot,silver,s);link(h.userData.foot,carbon,s);
       }
-      link(body,carbon);link(body,silver);link(torso,shell);link(head,pearl);
+      link(body,carbon);link(body,silver);link(torso,shell);link(head,crown);
       const arms=k;
       for(const {pivot,fore,side:s} of [armL,armR]){
         k=arms;link(pivot,silver,s);link(pivot,shell,s);link(pivot,shell,s);
         link(fore,silver,s);link(fore,shell,s);link(fore,carbon,s);link(fore,silver,s);link(fore,carbon,s,true);
       }
       if(k!==words.length)throw Error('Invalid G1 mesh length');
-      jacket();neck();
+      jacket();headTrim();
       add(wheel,new T.TorusGeometry(.14,.011,10,44).rotateY(Math.PI/2),rib,1);
       for(let i=0;i<3;i++){
         const a=i*Math.PI*2/3;cord(wheel,silver,.009,[[0,0,0],[0,.132*Math.sin(a),.132*Math.cos(a)]],1);
@@ -186,7 +245,7 @@
         }
         const geo=new T.BufferGeometry();
         for(const key in attributes)geo.setAttribute(key,new T.Float32BufferAttribute(attributes[key],3));
-        geo.setIndex(index);const m=new T.Mesh(geo,finish[f]);m.receiveShadow=true;g.add(m);
+        geo.setIndex(index);const m=new T.Mesh(geo,g===head ? graphite : finish[f]);m.receiveShadow=true;g.add(m);
       });
       parts.clear();
       chassis.visible=true;

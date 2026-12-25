@@ -59,6 +59,16 @@ def build_coastal_site(out):
     for file in [*fleet.glob('*.obj'), *(out / 'coast').glob('*.mesh')]:
         file.with_name(file.name + '.gz').write_bytes(gzip.compress(file.read_bytes(), compresslevel=6, mtime=0))
 
+    # The two streaming encodes and their posters are release assets, kept out of Git.
+    film = out / 'film'
+    film.mkdir(exist_ok=True)
+    player = text(HERE / 'film.html')
+    if not all((film / (name + '-v4.' + ext)).is_file()
+               for name in ('portrait', 'landscape') for ext in ('mp4', 'jpg')):
+        # A source-only build can stream the released films without vendoring video.
+        player = player.replace("const base=name+", "const base='https://fmu.agncode.top/film/'+name+")
+    put(film / 'index.html', player)
+
     page = text(WEB / 'wave_demo.html')
     page = page.replace('../../ASV_project/gazebo/fleet/assets/', 'fleet/').replace('../../packaging/cloud/vehicles/', 'fleet/')
     page = page.replace('../../ASV_project/gazebo/web/uvdms/', 'uvdms/')
