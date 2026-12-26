@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23042939'/%3E%3Cpath d='M3 21L12 7l5 8 4-5 8 11-9-5-5 5-4-6zM3 23Q17 26 29 22Q20 32 3 23Z' fill='%2379e9d6'/%3E%3C/svg%3E">
+<title>蓝境 · 珊瑚海漫游 | MarineRoboStudio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#021926;color:#eafcff;font-family:"Microsoft YaHei",system-ui,sans-serif}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,#welcome{position:fixed;z-index:2;inset-inline:0;display:flex;align-items:center;gap:8px;pointer-events:none}
+body:has(#welcome:not(.rolling)) header button{display:none}header{top:0;padding:22px 3%;background:linear-gradient(#0016278c,transparent)}
+a,button{color:inherit;text-decoration:none;outline-offset:3px;font-weight:500;line-height:1.3;font-family:inherit;font-size:13px;min-height:37px;padding:8px 14px;background:#041e2fc7;backdrop-filter:blur(12px);border:1px solid #b6eef436;border-radius:10px;cursor:pointer;pointer-events:auto}
+button:hover,a:hover{background-color:#113344}button[aria-pressed=true]{color:#88f6e3;border-color:#88f6e36b}
+#depth{margin-right:auto;font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums;padding-left:9px;text-shadow:1px 1px 4px #082736}
+footer{bottom:0;justify-content:center;flex-direction:column;background:linear-gradient(transparent,#03131ed6);padding:24px 16px 18px}
+footer p{margin:0;font-size:12px;letter-spacing:.06em;color:#d3ecf1;text-shadow:0 1px 3px #052938}
+nav{display:flex;justify-content:center;gap:3px;background:#041b2dd1;border-radius:13px;padding:4px;border:1px solid #bfecf535;pointer-events:auto}
+nav button{border:0;background:none;backdrop-filter:none;color:#c4dce6}nav [aria-current=true]{background:#235054;color:#96ffeb}
+#welcome{inset:0;align-items:flex-end;justify-content:flex-start;padding:0 7vw 12vh;background:linear-gradient(30deg,#001522e6,transparent 60%);text-align:left;transition:opacity .6s}
+#welcome div{filter:drop-shadow(0 3px 12px #03243782)}h1{letter-spacing:.21em;font-size:clamp(27px,5vw,59px);font-weight:500;margin:.2em 0 .55em}#welcome small{font:500 11px/1.7 system-ui;letter-spacing:.32em;color:#e2f7f9;text-transform:uppercase}
+#enter{background:#abfae6;color:#032531;font-weight:700;padding:13px 23px;border-radius:24px}
+#silent{border:0;background:transparent;text-decoration:underline;text-underline-offset:4px}
+#welcome.rolling,body.still header,body.still footer{opacity:0;visibility:hidden}
+[hidden]{display:none!important}.touch{display:none}body:not(.free) .swim{display:none}
+@media(max-width:750px){header{gap:4px;padding:12px 8px}a,button{font-size:12px;padding:7px 9px}#depth{padding:0;font-size:10px}#view{display:none}nav{max-width:100%;flex-wrap:wrap}footer{padding:16px 8px}footer p{font-size:10px}#welcome small{font-size:9px}#welcome{padding:0 6vw 9vh}h1{font-size:38px}}
+@media(pointer:coarse){.touch{display:flex;gap:8px}.desktop{display:none}}
+</style>
+</head><body>
+<header><a href="./?scene=harbor" aria-label="返回海上场站">‹ 海上场站</a><span id="depth"></span><button id="sound" aria-pressed="false">水声</button><button id="score" aria-pressed="false">配乐</button><button id="view" title="按 H 恢复，或点画面">净景</button></header>
+<div id="welcome"><div><small>MarineRoboStudio &nbsp; / &nbsp; 60 SEC</small><h1>珊瑚海</h1><span id="loading">正在构建浅海礁群…</span><span id="launch" hidden><button id="enter">开启声音 · 潜入</button><button id="silent">静音观看</button></span></div></div>
+<footer hidden><div class="touch swim"><button data-key="KeyW">前进</button><button data-key="KeyS">退后</button><button data-key="KeyQ">下潜</button><button data-key="KeyE">上浮</button></div>
+<p class="desktop">拖动环顾 · WASD 自由游动 · Q / E 下潜上浮 · 空格暂停 · H 净景</p>
+<nav><button id="play">暂停</button><button data-t="0">海龟</button><button data-t="15">珊瑚</button><button data-t="26">蝠鲼</button><button data-t="39">鱼群</button><button data-t="45">鲸鲨</button><button id="free">自由潜水</button></nav></footer>
+<audio id="music" preload="none" src="coast/reef-score.mp3"></audio>
+<script src="three.min.js"></script><script src="coast/hydrophone.js?v=31"></script><script src="coast/reef-optics.js?v=31"></script><script src="coast/reef-fauna.js?v=31"></script><script src="coast/reef-garden.js?v=31"></script><script src="coast/reef-schools.js?v=31"></script><script defer src="coast/reef.js?v=31"></script></body></html>

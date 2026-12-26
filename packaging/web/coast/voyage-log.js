@@ -70,10 +70,29 @@
     function visits(){
       return places.map(([name])=>{try{return storage?.getItem('marine.harbor.visit.'+name)==='1';}catch{return false;}});
     }
+    // The reef is a separate dive, outside the four-location passport.
+    const reefEntry=`<a class="reefEntry" href="reef.html">
+      <svg class="reefScene" viewBox="0 0 368 98" aria-hidden="true" focusable="false">
+        <path fill="#b0ffed" opacity=".1" d="M133 0H180L60 98H0ZM194 0h9L94 98H72Zm16 0h32l-72 98h-52ZM260 0h13l-28 98h-43Z"/>
+        <g transform="translate(166 44) rotate(-12)" stroke="#acf8e7" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path fill="#0f4f66" d="M-11-12q-8-3-10-10-5 7 0 13C-38-7-55 1-86-5c9 9 33 18 53 21q13 2 24 12l9-4 9 4q11-10 24-12C53 13 77 4 86-5 55 1 38-7 21-9q5-6 0-13-2 7-10 10Q0-16-11-12Z"/>
+          <path fill="none" d="M0 24Q4 46 39 51t55 18M-26-3q11 5 15 20M26-3q-11 5-15 20M-6-6q6-2 12 0"/>
+          <path fill="none" stroke-width="3" stroke-dasharray=".3 6" opacity=".75" d="M-51 3l21 6M51 3 30 9M-8 5h16M-5 12h10"/>
+        </g>
+        <g fill="#b3f9ef" opacity=".7">
+          <path id="reefMinnow" d="M275 31q7-6 14-1l5-3-1 4 1 4-5-3q-7 5-14-1Z"/>
+          <use href="#reefMinnow" transform="translate(16 11)"/><use href="#reefMinnow" transform="translate(-11 17)"/>
+          <circle cx="75" cy="24" r="1.7"/><circle cx="118" cy="61" r="1.3"/><circle cx="252" cy="14" r="2"/>
+        </g>
+        <path stroke="#0c4558" stroke-width="5" opacity=".7" fill="none" stroke-linecap="round" d="M246 102q-1-18 4-38m-3 23q-13-5-15-16m16 9q12-4 15-23m-4 12 13-5m-25 32q19-4 26-18M73 102Q63 88 67 75m2 19q15-6 18-19M350 100q-9-21-4-35m1 26q11-4 14-15"/>
+      </svg>
+      <span><b>珊瑚海 · 水下漫游</b><small>跟随 60 秒导览，或自由潜游</small></span>
+      <svg class="reefArrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>`;
     function display(tab){
       const seals=tab==='seals',seen=visits(),count=seen.filter(Boolean).length;
       atlas.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
-      atlas.querySelector('h2').textContent=seals?(earned===special.size?'八枚印记已集齐':'海上的八枚印记'):(count===4?'四境领航员':'四处海岸与湖泊');
+      atlas.querySelector('h2').textContent=seals?(earned===special.size?'八枚印记已集齐':'海上的八枚印记'):(count===4?'四境领航员':'海岸、湖泊与珊瑚海');
       let html='';
       if(seals){
         html='<div class="atlasBlurb">每枚印记对应一张可上场的卡。<b>'+earned+' / '+special.size+'</b></div><div class="sealList">';
@@ -85,7 +104,7 @@
         }
         html+='</div>';
       }else{
-        html='<div class="atlasBlurb">'+(count===4?'四处都留下了足迹，已获得四境领航员徽章。':'选一处出发，观景 3 秒留下足迹。')+'<b>'+count+' / 4</b></div><div class="travelGrid">';
+        html=reefEntry+'<div class="atlasBlurb">'+(count===4?'四处足迹已集齐，获得四境领航员徽章。':'在下方实景停留 3 秒即可留下足迹。')+'<b>'+count+' / 4</b></div><div class="travelGrid">';
         places.forEach(([id,name,area,label],i)=>{
           html+='<a href="locations.html?place='+id+'&amp;tour=1"><img alt="" src="coast/visit-'+id+'.jpg"><span class="region">'+area+'</span>'+(seen[i]?'<em>✓ 已到访</em>':'')+'<span class="travelInfo"><b>'+name+'</b><small>'+label+'</small></span></a>';
         });
@@ -109,7 +128,7 @@
       const original=menu.querySelector('a[href*="locations.html"]');
       const link=original||document.createElement('a');
       link.href='locations.html?place=hongkong&tour=1';
-      link.innerHTML='实景漫游<span>香港 · 布特岛 · 喻家湖 · 醉晚亭</span>';
+      link.innerHTML='实景漫游<span>珊瑚海 · 香港 · 布特岛 · 武汉</span>';
       if(!original)menu.appendChild(link);
       link.onclick=e=>{
         if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;

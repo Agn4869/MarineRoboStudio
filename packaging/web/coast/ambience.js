@@ -12,6 +12,8 @@
   window.bindMaritimeAmbience = (options) => {
     ctx = options;
     T = options.T;
+    // Wildlife keeps this transform even when its detailed skin is culled.
+    whale = ctx.scene?.getObjectByName('Humpback');
     // Keep light counts stable. Adding four lights on first nightfall forces
     // every visible material to compile a second program on the same frame.
     if (ctx.scene && T?.SpotLight) ensureNightRig(T,ctx.scene);
@@ -21,7 +23,7 @@
   const actions = $('actions');
   const audioBtn = document.createElement('button');
   audioBtn.id = 'ambienceAudio';
-  audioBtn.title = '开启或静音海事环境音效（海浪、船机、声呐与鲸鸣）';
+  audioBtn.title = '开启或静音海事环境音效（海浪、船机、水下气泡与鲸鸣）';
   audioBtn.setAttribute('aria-pressed', 'false');
   audioBtn.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg><span>音效</span>';
@@ -48,9 +50,16 @@
     engSub = null,
     engGain = null,
     engFilter = null,
+    whale = null,
+    whaleGain = null,
+    hydrophone = null,
     audioOn = false,
-    nextSonar = 0,
+    audible = false,
+    submerged = false,
+    sonarAt = null,
     nextWhale = 0;
+  const tones = new Set();
+  const track = { ms: 0, x: 0, y: 0, z: 0, mode: null };
 
   function initAudio() {
     if (ac) return;
@@ -60,6 +69,9 @@
     master = ac.createGain();
     master.gain.value = 0;
     master.connect(ac.destination);
+    whaleGain = ac.createGain();
+    whaleGain.gain.value = 0;
+    whaleGain.connect(master);
 
     // Pink-ish noise buffer for ocean surf
     const len = ac.sampleRate * 3;
@@ -80,7 +92,7 @@
     surfFilter.type = 'lowpass';
     surfFilter.frequency.value = 480;
     surfGain = ac.createGain();
-    surfGain.gain.value = 0.16;
+    surfGain.gain.value = 0;
     surf.connect(surfFilter).connect(surfGain).connect(master);
     surf.start();
 
@@ -103,79 +115,119 @@
     engSub.start();
   }
 
-  function playSonar() {
-    if (!ac || !audioOn) return;
+  function playTone(bus, start, end, level, attack, duration) {
     const now = ac.currentTime;
     const o = ac.createOscillator();
     const g = ac.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(1180, now);
-    o.frequency.exponentialRampToValueAtTime(1140, now + 0.35);
+    o.frequency.setValueAtTime(start, now);
+    o.frequency.exponentialRampToValueAtTime(end, now + duration);
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.055, now + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-    o.connect(g).connect(master);
+    g.gain.linearRampToValueAtTime(level, now + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    o.connect(g).connect(bus);
+    tones.add(o);
+    o.onended = () => { tones.delete(o); o.disconnect(); g.disconnect(); };
     o.start(now);
-    o.stop(now + 0.68);
+    o.stop(now + duration + .03);
   }
 
-  function playWhaleSong() {
-    if (!ac || !audioOn) return;
-    const now = ac.currentTime;
-    const o = ac.createOscillator();
-    const g = ac.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(175, now);
-    o.frequency.exponentialRampToValueAtTime(108, now + 1.9);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.075, now + 0.35);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
-    o.connect(g).connect(master);
-    o.start(now);
-    o.stop(now + 2.25);
+  function leaveWater() {
+    if (!submerged) return;
+    submerged = false;
+    track.mode = null;
+    hydrophone?.(0, 0, 100, false);
+    for (const tone of tones) tone.stop();
+    tones.clear();
   }
+
+  function syncAudio() {
+    const live = audioOn && !document.hidden && !ctx?.isPaused?.() && !document.body.classList.contains('paused');
+    if (live === audible) return;
+    audible = live;
+    const t = ac.currentTime;
+    master.gain.cancelScheduledValues(t);
+    if (live) master.gain.setTargetAtTime(.55, t, .11);
+    else {
+      master.gain.setValueAtTime(0, t);
+      leaveWater();
+    }
+  }
+  document.addEventListener('visibilitychange', syncAudio);
 
   audioBtn.onclick = () => {
     initAudio();
     if (!ac) return;
-    if (ac.state === 'suspended') ac.resume();
     audioOn = !audioOn;
+    if (audioOn && ac.state === 'suspended') ac.resume();
     audioBtn.classList.toggle('active', audioOn);
     audioBtn.setAttribute('aria-pressed', String(audioOn));
-    master.gain.setTargetAtTime(audioOn ? 0.55 : 0, ac.currentTime, 0.18);
+    syncAudio();
   };
+
+  function listenBelow(nowMs, boat, spec, depth) {
+    // G1 and the sightseeing sub have their own world fix. Orbiting them
+    // should not produce a rush of water from the parked surface vessel.
+    const fix = ctx.captain?.fix;
+    const mode = fix ? (ctx.trips?.depthZ != null ? 'sub' : 'swim')
+      : !ctx.freeView?.() && spec?.mode === 'uuv' ? 'auv' : 'free';
+    const p = fix || cam.position;
+    const dt = (nowMs - track.ms) * .001;
+    let speed = 0;
+    if (mode === 'auv') speed = Math.abs(boat?.u || 0);
+    else if (track.mode === mode && dt > 0 && dt < .5) {
+      speed = Math.hypot(p.x - track.x, p.y - track.y, p.z - track.z) / dt;
+      if (speed > 8) speed = 0; // camera cut
+    }
+    track.ms = nowMs; track.mode = mode;
+    track.x = p.x; track.y = p.y; track.z = p.z;
+    submerged = true;
+    const range = whale?.visible && whale.parent?.visible !== false ? cam.position.distanceTo(whale.position) : 100;
+    hydrophone?.(depth, speed, range, true);
+    const t = ac.currentTime;
+    const wet = Math.min(1, depth * 1.6);
+    whaleGain.gain.setTargetAtTime(wet * Math.max(0, 1 - range / 46), t, .14);
+    if (range < 46 && t >= nextWhale) {
+      playTone(whaleGain, 175, 108, .073, .35, 2.2);
+      nextWhale = t + 15 + Math.random() * 11;
+    }
+    // One quiet acknowledgement per sustained vehicle dive. No ping loop
+    // during free swimming, whale encounters or a pause/resume cycle.
+    if (mode !== 'sub' && mode !== 'auv') sonarAt = null;
+    else if (sonarAt === null) sonarAt = t + 2;
+    else if (t >= sonarAt) {
+      if (range >= 46 && depth > .35) playTone(master, 950, 886, .018, .023, .59);
+      sonarAt = Infinity;
+    }
+  }
 
   function updateAudio(nowMs, boat, spec, underwater) {
     if (!ac || !audioOn) return;
+    syncAudio();
+    if (!audible) return;
     const t = ac.currentTime;
-    const paused = document.body.classList.contains('paused');
+    const depth = underwater ? -cam.position.z : 0;
+    if (underwater) {
+      if (!hydrophone && ac.createStereoPanner && window.createHydrophone)
+        hydrophone = window.createHydrophone(ac, master);
+      listenBelow(nowMs, boat, spec, depth);
+    } else {
+      leaveWater();
+      sonarAt = null;
+    }
     const hs = Number($('hs')?.value || 0.55);
     const swash=ctx?.sand?.active ? ctx.sand.surf : null;
     const waveMod = swash !== null ? .047+.19*swash : 0.08 + Math.min(0.28, hs * 0.15) + 0.03 * Math.sin(nowMs * 0.0011);
     surfFilter.frequency.setTargetAtTime(underwater ? 180 : swash !== null ? 350+610*swash : 420 + hs * 260, t, 0.15);
-    surfGain.gain.setTargetAtTime(paused ? 0.04 : waveMod, t, 0.15);
+    const wet = Math.min(1, depth * 1.6);
+    surfGain.gain.setTargetAtTime(waveMod * (1 - wet * (hydrophone ? .96 : .55)), t, .15);
 
-    const motor = swash === null && boat && spec && spec.mode !== 'uuv' && spec.mode !== 'sailboat' && !paused;
+    const motor = !underwater && swash === null && boat && spec && spec.mode !== 'uuv' && spec.mode !== 'sailboat';
     const spd = motor ? Math.min(8, Math.abs(boat.u || 0)) : 0;
     engOsc.frequency.setTargetAtTime(38 + spd * 7.5, t, 0.12);
     engSub.frequency.setTargetAtTime(19 + spd * 3.75, t, 0.12);
     engFilter.frequency.setTargetAtTime(underwater ? 90 : 110 + spd * 28, t, 0.12);
     engGain.gain.setTargetAtTime(motor && spd > 0.15 ? Math.min(0.11, 0.015 + spd * 0.014) : 0, t, 0.12);
-
-    if (!paused && underwater) {
-      if (nowMs > nextSonar) {
-        nextSonar = nowMs + 3400;
-        playSonar();
-      }
-      const whale = ctx?.scene?.getObjectByName('Humpback');
-      if (whale && cam && nowMs > nextWhale) {
-        const d = cam.position.distanceTo(whale.position);
-        if (d < 46) {
-          nextWhale = nowMs + 6800;
-          playWhaleSong();
-        }
-      }
-    }
   }
 
   // ---------- 2. Circling Seagulls (Lighthouse & Above Whale) ----------
@@ -559,7 +611,10 @@
     if (blocked) storyCard.style.display = 'none';
     else storyCard.style.display = '';
   }
-  new MutationObserver(syncStoryVisibility).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => {
+    syncStoryVisibility();
+    syncAudio(); // The render loop can be throttled immediately after a pause.
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   syncStoryVisibility();
 
   // ---------- hook into animation loop via createExplorer ----------

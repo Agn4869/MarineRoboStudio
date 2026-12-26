@@ -60,6 +60,19 @@ body:not(.teamMode,.clean,.chart-open,.instruments):has(#storyIntroCard:not([hid
 #voyageAtlas .atlasSheet{padding:0 30px 22px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#75b9bc66 transparent}
 #voyageAtlas .atlasBlurb{color:#bcd1d3;font-size:13px;padding:16px 0;gap:9px}
 #voyageAtlas .atlasBlurb b{margin-left:auto;color:#f4cd93;white-space:nowrap;font-variant-numeric:tabular-nums}
+#voyageAtlas:has(.reefEntry){height:min(744px,92dvh)}
+#voyageAtlas .reefEntry{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;isolation:isolate;overflow:hidden;
+  box-sizing:border-box;min-height:94px;margin-top:16px;padding:13px 18px;border:1px solid #83e7dd55;border-radius:13px;
+  text-decoration:none;color:#f3fffc;background:radial-gradient(ellipse at 75% -28%,#58bdbcaf,transparent 54%),linear-gradient(115deg,#103d56,#125f74 62%,#0b4559)
+}
+#voyageAtlas .reefEntry b{font-size:19px;letter-spacing:.03em}
+#voyageAtlas .reefEntry small{display:block;margin-top:5px;font-size:13px;color:#c2efef}
+#voyageAtlas .reefScene{position:absolute;z-index:-1;right:5%;height:100%;width:auto;pointer-events:none}
+#voyageAtlas .reefArrow{flex:none;width:22px;height:22px;padding:5px;box-sizing:content-box;color:#a9ffeb;border:1px solid #b8fff655;background:#0836467d;border-radius:50%}
+#voyageAtlas .reefEntry:is(:hover,:focus-visible){border-color:#a1f8e6}
+#voyageAtlas .reefEntry:is(:hover,:focus-visible) .reefArrow{background:#a1f8e6;color:#0d3447}
+#voyageAtlas :is(.reefEntry,.travelGrid a):focus-visible{outline:2px solid #a1f8e6;outline-offset:2px}
 #voyageAtlas :is(.sealList,.travelGrid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 #voyageAtlas :is(.sealRow,.travelGrid a){background:#aad8ed0a;border:1px solid #c1e7e824;border-radius:13px;overflow:hidden;transition:background .16s}
 #voyageAtlas .earned{background:linear-gradient(110deg,#30514b,#253940);border-color:#eac78a70}
@@ -74,7 +87,7 @@ body:not(.teamMode,.clean,.chart-open,.instruments):has(#storyIntroCard:not([hid
 #voyageAtlas .earned :is(i,b){color:#ffe1a7}
 #voyageAtlas .sealText{border-top:1px solid #b5d4d626;padding:12px 16px;color:#daeaec;font-size:13px}
 #voyageAtlas .sealRow:hover{background-color:#a6e3ea17}
-#voyageAtlas .travelGrid a{min-height:166px;aspect-ratio:1.78;position:relative;text-decoration:none;color:white;display:block;isolation:isolate}
+#voyageAtlas .travelGrid a{min-height:clamp(156px,calc(46dvh - 168px),201px);position:relative;text-decoration:none;color:white;display:block;isolation:isolate}
 #voyageAtlas .travelGrid img,#voyageAtlas .travelGrid a:before{width:100%;height:100%;position:absolute;inset:0;z-index:-2;object-fit:cover;transition:transform .33s}
 #voyageAtlas .travelGrid a:before{content:"";background:linear-gradient(#0212243d,transparent 30%,#041826f2);z-index:-1}
 #voyageAtlas .travelGrid a:hover img{transform:scale(1.05)}
@@ -96,8 +109,22 @@ body #logAward.discovered{display:flex;align-items:center;gap:13px;text-align:le
  #voyageAtlas h2{font-size:20px}
  #voyageAtlas .sealArt{width:48px;height:48px}
  #voyageAtlas summary{gap:10px;padding:10px}
- #voyageAtlas .travelGrid a{min-height:145px}
+ #voyageAtlas .reefEntry{min-height:78px;margin-top:12px;padding:12px}
+ #voyageAtlas .reefEntry b{font-size:16px}
+ #voyageAtlas .reefEntry small{font-size:12px;margin-top:3px}
+ #voyageAtlas .reefScene{right:13px;max-width:50%}
+ #voyageAtlas .reefArrow{width:18px;height:18px}
+ #voyageAtlas .travelGrid a{width:100%;min-height:148px;aspect-ratio:2;box-sizing:border-box}
 }
+@media(min-width:570px) and (max-width:680px){
+ #voyageAtlas .travelGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #voyageAtlas .travelGrid a{aspect-ratio:1.8}
+}
+@media(max-width:390px){
+ #voyageAtlas .reefScene{opacity:.85;right:12px;max-width:47%}
+ #voyageAtlas .atlasBlurb{font-size:12px}
+}
+@media(max-width:350px){#voyageAtlas .reefScene{opacity:.55;right:0;max-width:43%}}
 @media(max-height:530px){
  #voyageAtlas .atlasTop{padding-block:8px}
  #voyageAtlas h2{font-size:17px}

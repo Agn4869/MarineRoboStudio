@@ -92,7 +92,8 @@ def build_coastal_site(out):
 
     for name in ('three.min.js', 'THREE-LICENSE.txt', 'wave_dynamics.js', 'sensor_suite.js'):
         shutil.copy2(WEB / name, out / name)
-    shutil.copy2(WEB / 'locations.html',out / 'locations.html')
+    for name in ('locations.html', 'reef.html'):
+        shutil.copy2(WEB / name, out / name)
     shutil.copytree(WEB / 'coast', out / 'coast', dirs_exist_ok=True)
     for name in ('chart.js', 'chart.css'):
         shutil.copy2(HERE / name, out / 'coast' / name)
