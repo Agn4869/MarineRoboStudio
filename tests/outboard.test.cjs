@@ -11,7 +11,7 @@ for (const file of ['wave_dynamics.js', 'marine_env.js', 'coast/formation.js', '
 }
 const { createOutboardDrive, MarineEnvironment, EscortFormation, WaveDynamics } = scope.window;
 const { VesselWaveCoupler: Boat, WaveField } = WaveDynamics;
-const hull = { length: 5, beam: 2.20, draft: .32, mass: 1280, u: 0, heading: 0 };
+const hull = { length: 6.5, beam: 2.20, draft: .385, mass: 1650, u: 0, heading: 0 };
 const flat = new WaveField({ hs: 0 });
 const rough = new WaveField({ hs: 1.4, tp: 4.5, dirDeg: 65 });
 const manual = { outboard: true, force: 20, rudder: 0 };
@@ -52,7 +52,7 @@ test('steering is rate limited, mirrored and reverses its yaw moment in sternway
     assert.ok(right.boat.heading * force > 0);
     close(left.boat.heading, -right.boat.heading);
     close(left.boat.east, -right.boat.east);
-    close(right.drive.n, -2.666 * right.drive.fy);
+    close(right.drive.n, -3.416 * right.drive.fy);
     close(right.drive.fy, -Math.tan(.4) * right.drive.fx);
   }
   const { boat, drive } = create();
@@ -133,7 +133,7 @@ test('chart pose overrides manual thrust and animates steering across the headin
   close(drive.fx, 0);
 });
 
-test('the 5 m lead and both 175s follow their assigned stations through a turn', () => {
+test('the 6.5 m lead and both 175s follow their assigned stations through a turn', () => {
   const { drive, boat } = create();
   const wing = { length: 1.75, beam: .47, draft: .224, mass: 30.51 };
   const formation = new EscortFormation([boat, new Boat(wing), new Boat(wing)]);

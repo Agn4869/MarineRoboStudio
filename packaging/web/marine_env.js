@@ -124,7 +124,12 @@
       this.shoreReady = Promise.allSettled(this.shoreTasks);
       this._buildBuoys();
       this._buildKelp();
-      this._buildPipeline();
+      this.ao.value.needsUpdate = true;
+      this.viewBatches = new WeakMap();
+    }
+
+    _buildPlankton() {
+      const THREE=this.T;
       const rnd = seededRandom(99),
         dust = [];
       for (let i = 0; i < 4500; i++) dust.push(30 * rnd() - 15, 30 * rnd() - 15, -rnd() * 7.5);
@@ -405,6 +410,11 @@
             outgoingLight *= mix(vec3(1.),vec3(.49,.57,.61),moisture);
             outgoingLight *= mix(vec3(1.),vec3(.57,.77,.42),algae*.84);
             outgoingLight += reflectedLight.directSpecular*moisture*.56;
+            // The upper splash zone is dotted with ochre and pale lichens.
+            vec3 qlichen=waterPos*vec3(5.1,5.4,10.2);
+            float spores=sin(qlichen.x+qlichen.z)+sin(qlichen.y*1.9)+.48*cos(dot(qlichen,vec3(3.1,-2.3,1.7)));
+            float lichenMask=smoothstep(1.55,2.32,spores+.43*sin(26.*grain)+.16*cos(89.*grain));
+            outgoingLight*=mix(vec3(1.),vec3(1.55,1.23,.76),lichenMask*smoothstep(.38,1.21,waterPos.z));
           `
               : ''
           }
@@ -635,38 +645,56 @@
       this.benthic.add(shortGravel);
       this.shortGravel = shortGravel;
       this.localFloor = localFloor;
-      let lastProjection = 0, lastFov = 0;
+      let lastProjection = 0, lastFov = 0, lastZoom = 0, lastShift = 0;
+      const liveTiles = new Uint8Array(256);
       this._selectFloorPatch = (camera) => {
         const p = camera.position;
         camera.getWorldDirection(dir);
         // Refresh immediately when crossing the surface or changing projection.
         if (p.distanceToSquared(eye) < 2.25 && dir.dot(forward) > .999 &&
-            (p.z < 0) === (eye.z < 0) && camera.aspect === lastProjection && camera.fov === lastFov) return;
+            (p.z < 0) === (eye.z < 0) && camera.aspect === lastProjection && camera.fov === lastFov &&
+            camera.zoom === lastZoom && camera.projectionMatrix.elements[8] === lastShift) return;
+        lastZoom = camera.zoom;
+        lastShift = camera.projectionMatrix.elements[8];
         lastProjection = camera.aspect;
         lastFov = camera.fov;
         eye.copy(p);
         forward.copy(dir);
         frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         const under = p.z < 0;
-        if (under) {
-          const source = geo.index.array, stride = 6 * (count - 1);
-          let size = 0;
-          // At 50 m even the weakest underwater fog transmits below 0.2%. Leave
-          // generous overlap for the near camera's translation and rotation.
-          for (let y = 0; y < 480; y += 30) {
-            for (let x = 0; x < 480; x += 30) {
-              tile.center.set(.4*x-90, 90-.4*y, -7);
-              if (tile.center.distanceToSquared(p) > 62*62 || !frustum.intersectsSphere(tile)) continue;
-              for (let j = 0; j < 30; j++) {
-                const first = (y+j)*stride + x*6;
-                subset.array.set(source.subarray(first, first + 180), size);
-                size += 180;
+        // Omit tiles behind the camera in both passes. At the surface, keep
+        // a wider margin for fast panning and only discard beyond the last
+        // transparent water fragment. Reuse the GPU index buffer until the
+        // set of visible tiles changes. Physics always samples the full DEM.
+        tile.radius=under ? 17 : 21;
+        let changed=false;
+        for(let row=0;row<16;row++){
+          for(let col=0;col<16;col++){
+            tile.center.set(12*col-90,90-12*row,-7);
+            const visible=Number(tile.center.distanceToSquared(p)<=(under ? 62*62 : 108*108) &&
+              frustum.intersectsSphere(tile));
+            const i=row*16+col;
+            if(liveTiles[i]!==visible){liveTiles[i]=visible;changed=true;}
+          }
+        }
+        if(changed || localFloor.drawRange.count===Infinity){
+          const source=geo.index.array, stride=6*(count-1);
+          let size=0;
+          for(let row=0;row<16;row++){
+            for(let col=0;col<16;){
+              if(!liveTiles[row*16+col]){col++;continue;}
+              const start=col;
+              while(col<16 && liveTiles[row*16+col])col++;
+              const width=(col-start)*180;
+              for(let j=0;j<30;j++){
+                const first=(row*30+j)*stride+start*180;
+                subset.array.set(source.subarray(first,first+width),size);
+                size+=width;
               }
             }
           }
           localFloor.setDrawRange(0,size);
-          subset.updateRange.count = size;
-          subset.needsUpdate = true;
+          if(size){subset.updateRange.count=size;subset.needsUpdate=true;}
         }
         // Surface transmission falls to zero at a grazing view or at 83 m.
         // Pad the cutoff for camera movement, waves and the height of the stones.
@@ -1086,22 +1114,56 @@
       return mesh;
     }
 
-    selectDetail(camera, mini = false) {
+    // Only the render copy is compacted. Walking, sand contacts and deferred
+    // reef loads always use the source transforms in their original order.
+    _cullBatch(source, shadow, padding=0) {
+      if (!global.MarineViewBatch) return;
+      let batch=this.viewBatches.get(source);
+      if (!batch) {
+        if(!source.geometry.boundingSphere)source.geometry.computeBoundingSphere();
+        const bound=source.geometry.boundingSphere.clone();
+        bound.radius+=padding;
+        source.updateWorldMatrix(true,false);
+        batch=new global.MarineViewBatch(this.T,source,bound);
+        source.parent.add(batch.subset);
+        this.viewBatches.set(source,batch);
+      }
+      source.visible=shadow;
+      batch.subset.visible=false;
+      if(shadow)return;
+      batch.subset.receiveShadow=source.receiveShadow;
+      batch.select(this.islandFrustum);
+      batch.subset.visible=batch.subset.count>0;
+    }
+
+    selectDetail(camera, mini = false, sheltered = false, shadow = false) {
       const p = camera.position,
         under = p.z < 0;
       // Keep the real bottom in both passes. Reduce small objects when looking
       // through a long column of water or through the thumbnail's few pixels.
       camera.updateMatrixWorld();
+      this.islandFrustum.setFromProjectionMatrix(
+        this.islandVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      );
+      if(under){
+        if(!this.plankton)this._buildPlankton();
+        const time=this.time.value;
+        this.plankton.position.set(p.x+.15*Math.sin(time),p.y+.10*Math.cos(time),.09*Math.sin(.72*time));
+      }
+      if(this.plankton)this.plankton.visible=under;
       const grazing = camera.matrixWorld.elements[10] + Math.sin((camera.fov * Math.PI) / 360) < 0.61;
       const landing=!mini && Math.hypot(p.x+42,p.y-33)<25 && p.z<17;
-      const near = under || landing || (!mini && !grazing && p.z < 15 && this._clearance(p.x, p.y) < 19);
-      const local = under && !mini;
-      const visibleDepth = under || (!mini && !grazing && p.z < 32);
+      const near = under || (!sheltered && (landing || (!mini && !grazing && p.z < 15 && this._clearance(p.x, p.y) < 19)));
+      const local = near && !mini;
+      const visibleDepth = under || (!mini && !sheltered && !grazing && p.z < 32);
       const compact = visibleDepth && !mini;
-      if (compact) this._selectFloorPatch(camera);
+      if (compact || local) this._selectFloorPatch(camera);
       this.bottomMesh.geometry = local ? this.localFloor : near ? this.bottomFull : this.bottomLow;
       this.bottomMesh.material = near ? this.bottomMaterial : this.sandPreview;
       const survey = under || (visibleDepth && this._clearance(p.x, p.y) < 22);
+      // The survey path is always available to guidance. Defer its mesh,
+      // collars and concrete textures until a camera can see the corridor.
+      if(survey&&!this.pipeMesh)this._buildPipeline();
       for (const m of this.benthic.children) {
         if (m === this.bottomMesh || m === this.plankton) continue;
         if (m === this.shortGravel) {
@@ -1112,7 +1174,8 @@
           m.geometry = under ? this.stoneFull : this.stoneLow;
         } else if (m === this.pipeMesh || m.isGroup || m === this.encrustations) {
           m.visible =
-            survey && (m === this.pipeMesh || m === this.encrustations || p.distanceToSquared(m.position) < 625);
+            survey && (m === this.pipeMesh || m === this.encrustations ||
+              (p.distanceToSquared(m.position)<625 && this.islandFrustum.intersectsSphere(m.userData.pipeBound)));
         } else if (m.isInstancedMesh) {
           m.visible = under || (visibleDepth && p.distanceToSquared(m.position) < 484);
         } else {
@@ -1129,17 +1192,14 @@
         p.z < 15 &&
         (this.reefs.some((r) => Math.hypot(p.x - r.x, p.y - r.y) < r.r + 11) ||
           this.islands.some((i) => Math.hypot(p.x - i.x, p.y - i.y) < Math.max(i.rx, i.ry) + 12));
-      this.rockFootings.geometry = close ? this.footingFull : this.footingLow;
-      if (!under) this.selectShoreLOD(camera, mini);
+      this.rockFootings.geometry = close && !sheltered ? this.footingFull : this.footingLow;
+      this._cullBatch(this.rockFootings,shadow);
+      if (!under) this.selectShoreLOD(camera, mini, shadow);
     }
 
-    selectShoreLOD(camera, smallView = false) {
-      camera.updateMatrixWorld();
-      this.islandFrustum.setFromProjectionMatrix(
-        this.islandVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-      );
-      for (const { g, plants, area, meadow, twigs, crowns } of this.groves) {
-        plants.visible = this.islandFrustum.intersectsSphere(area);
+    selectShoreLOD(camera, smallView = false, shadow = false) {
+      for (const { g, plants, area, meadow, twigs, crowns, sources } of this.groves) {
+        plants.visible = shadow || this.islandFrustum.intersectsSphere(area);
         if (!plants.visible) continue;
         const d = g.position.distanceTo(camera.position) * (smallView ? 4 : 1);
         for (const { mesh, full, low } of crowns) {
@@ -1149,10 +1209,13 @@
           mesh.material.userData.spread.value = Math.min(1.92, Math.pow(density, -0.31));
         }
         meadow.visible = d < 57;
-        for (const grass of meadow.children) {
-          grass.count = Math.floor(grass.instanceMatrix.count * this.T.MathUtils.clamp(29 / d, 0.2, 1));
-        }
         twigs.visible = d < 48;
+        for(const {source,padding} of sources){
+          if(!source.parent.visible)continue;
+          if(source.parent===meadow)
+            source.count=Math.floor(source.instanceMatrix.count*this.T.MathUtils.clamp(29/d,.2,1));
+          this._cullBatch(source,shadow,padding);
+        }
       }
       this.shingle.visible=!smallView && camera.position.distanceToSquared(this.towerTarget)<46**2;
       if (this.shingle.visible) {
@@ -1341,13 +1404,49 @@
           if (isl.lighthouse) {
             for (const [x, y, z, a, w, h, tilt] of [
               [-5.18, -5.91, 2.31, -0.3, 1.08, 1.01, 0.22],
-              [-1.87, -7.42, 2.49, 0.16, 1.22, 1.06, 0.33],
-              [1.76, -6.82, 3.4, 0.38, 0.94, 1.25, 0.3],
+              [-2.03, -7.35, 2.02, 0.21, .77, .69, 0.21],
+              [4.84, -7.14, 2.54, 0.55, 0.79, .95, 0.24],
               [7.56, -4.42, 3.04, 0.86, .87, .88, .24],
               [8.5, -2.3, 2.67, 1.15, 1.29, .92, .23],
               [-9, -0.4, 3.03, -1.32, 1.5, 1.25, 0.25]
             ])
               place(ledge, isl.x + x, isl.y + y, z, a, w, w * 0.88, h, tilt);
+          } else if (outcrops.length===3) {
+            // Short dipping strata emerge above the older intertidal apron.
+            // The crossing is kept open. Register with the normal shoreline
+            // batch so walking, spray and the foam pass see the same stones.
+            for(const [x,y,z,k,a,w,d,h] of [
+              [44.65,-31.14,-.51,2,-2.48,.67,.61,.64],
+              [48.46,-30.59,.52,0,-2.78,.82,.71,.88],
+              [54.77,-29.54,.29,2,-3.05,.86,.65,.79],
+              [59.64,-30.61,.16,0,2.58,.97,.76,.86],
+              [65.92,-35.27,.61,2,1.85,.82,.61,.83],
+              [65.13,-43.24,.13,0,1.13,.88,.64,.74],
+              [60.41,-46.28,.51,2,.61,.95,.71,.95],
+              [51.74,-46.65,.33,0,-.08,.78,.63,.82],
+              [47.36,-45.03,-.42,2,-.36,.84,.54,.76]
+            ])if(outcrops[k])place(outcrops[k],x,y,z,a,w,d,h,.04);
+            // Low sea stacks on the two exposed sides, below the walkway.
+            for(const [x,y,a,s] of [[40,-34.4,-1.2,1.37],[44,-28.9,-2.2,1.16],
+              [53.1,-50,.24,1.23],[39.2,-42.3,-1.03,1.43],[44.9,-46.84,-.41,1.07]])
+              place(ledge,x,y,-.54,a,s,s*.87,1.39*s,.14);
+          }
+          if (!isl.lighthouse) {
+            // Low, overlapping boulder toes on both banks of the timber bridge.
+            // Keep the sides of each scan embedded in turf or below low tide.
+            // A full cliff panel here used to cut through the deck and rails.
+            for(const [x,y,z,angle,w,d,h,tilt] of [
+              [40.18,-34.97,-.69, .82,1.12,.93,1.46,-.13],
+              [41.32,-34.14,-.38,2.13,1.18,1.05,1.81,.17],
+              [42.83,-34.26, .32,-.82,1.25,1.18,1.62,.09],
+              [41.98,-32.17,-.42,-.23,1.31,1.28,1.31,.16],
+              [38.51,-35.45,-.61,2.12,.89,.79,.97,-.34],
+              [39.48,-41.12,-.61,-.44,1.13,1.08,1.24,.07],
+              [41.01,-41.77,-.48,1.63,1.41,.89,1.87,.13],
+              [42.34,-41.53,.06,2.8,1.29,.97,1.83,-.19],
+              [43.54,-43.19,-.55,2.17,1.52,1.21,1.79,.21],
+              [41.69,-43.85,-.68,.11,.76,.89,1.06,-.06]
+            ]) place(block,x,y,z,angle,w,d,h,tilt);
           }
           // Local -Y faces the waves and the rounded +Y flank seats into the bank.
           const profiles = isl.lighthouse
@@ -1370,28 +1469,32 @@
             const eastStep = isl.lighthouse && j === 9;
             const width = 1.08 + rnd() * .15;
             const yawBank = axis + .06 * Math.sin(j);
-            if (westStep && scan) {
-              place(scan, x-2.69, y-.29, -.38, axis-.69, width, 1.13, 1.18, -.09);
+            const abutment = !isl.lighthouse && (j === 5 || j === 6);
+            if (abutment) {
+              // Only the submerged foot and the bank stones belong here.
+            } else if (westStep && scan) {
+              place(outcrops[2] || scan, x-3.24, y+.26, -.45, axis-.23, width*.97, .85, .81, -.035);
             } else if (eastStep && scan) {
-              place(scan, x+.58, y-.74, -.44, yawBank, width, 1.13, .91, -.09);
+              place(scan, x+.83, y-.56, -.57, yawBank-.08, width*.96, .96, .82, -.045);
             } else {
               place(scan || cliff, x, y, -.78, yawBank, width, 1.13, j === 0 ? height*.65 : height, -.09);
             }
             const X = isl.x + isl.rx * ca,
               Y = isl.y + isl.ry * sa;
-            if (j % 2 === 0) place(bed, X, Y, -0.38, angle, 1, 0.97, 0.94);
+            if (j % 2 === 0 && !westStep) place(bed, X, Y, -0.38, angle, 1, 0.97, 0.94);
             const w = 0.48 + rnd() * 0.56;
             const yaw = axis + rnd();
             if ((eastStep || westStep) && outcrops[0] && outcrops[1]) {
               // Talus at the foot of the wall, sunk into the sand.
               if (eastStep) {
-                place(outcrops[1], -37.56, 34.48, .04, .42, .48, .44, .39, -.18);
-                place(outcrops[1], -36.13, 33.46, -.18, 2.92, .38, .36, .25);
-                place(outcrops[1], -35, 32.95, -.32, .93, .33, .28, .21);
+                place(outcrops[1], -38.87, 35.05, -.13, .45, .48, .48, .42, -.14);
+                place(outcrops[1], -36.44, 33.74, -.23, 2.71, .43, .42, .27);
               } else {
-                place(outcrops[0], -46.62, 34.47, -.51, -.14, .84, .77, .76);
-                place(outcrops[1], -46.49, 33.5, -.01, -.41, .48, .44, .36, -.26);
-                place(outcrops[1], -47.86, 32.26, -.25, 2.54, .36, .32, .29);
+                // The original upright slab exposed the flat cut face of a
+                // scan. Use a lower dipping toe seated under the bank.
+                place(outcrops[1], -45.74, 35.05, -.23, .38, .48, .52, .43, -.12);
+                place(block, -44.22, 34.76, .30, .78, .42, .55, .58, -.16);
+                place(outcrops[1], -46.54, 33.56, -.23, 2.47, .41, .35, .32);
                 place(block, -49.6, 34.16, -.49, 1.54, .92, 1.07, .97, .26);
                 place(outcrops[1], -50.67, 35.55, -.56, -.99, .42, .45, .66);
               }
@@ -1406,8 +1509,8 @@
         }
         // Soft contact at the two talus fans, with a clear strip at the stairs.
         for (const [x,y,w,d,a] of [
-          [-37.6,34.43,3.52,1.6,.31],[-36.2,33.5,2.7,1.25,.07],[-35,33,1.8,.96,1.0],
-          [-46.5,34.2,4.1,2.6,-.14],[-46.5,33.55,2.9,1.48,-.6],[-47.8,32.4,2.15,1.15,-.65]
+          [-38.87,35.05,2.9,1.84,.45],[-36.44,33.74,2.54,1.43,-.32],
+          [-45.57,35.37,3.1,2.26,-.13],[-46.54,33.56,2.53,1.46,-.63]
         ]) this._shadow(x,y,w,d,.67,a);
         this.ao.value.needsUpdate = true;
         // Retain the submerged foundation. Lower the temporary caps under the scanned skin.
@@ -1415,7 +1518,10 @@
           const m = new T.Matrix4();
           this.rockFootings.getMatrixAt(index, m);
           const nearSteps = Math.abs(m.elements[12]+42)<14 && Math.abs(m.elements[13]-35)<9;
-          m.elements[14] -= shelves && nearSteps ? 2.14 : 1.44;
+          // Keep the low-poly emergency foundation below the sand once
+          // the scanned aprons arrive. Tall cap rocks used to protrude here.
+          const onBeach=Math.abs(m.elements[12]+42)<7.3 && Math.abs(m.elements[13]-36)<3.5;
+          m.elements[14] -= shelves && nearSteps ? (onBeach ? 3.72 : 2.14) : 1.44;
           this.rockFootings.setMatrixAt(index, m);
         }
         this.rockFootings.instanceMatrix.needsUpdate = true;
@@ -1456,12 +1562,21 @@
       const sites = [];
       const shadeGrass = grass.onBeforeCompile;
       grass.customProgramCacheKey = () => 'headland';
+      // A different physical scale for each layer suppresses the repeating
+      // grass grid. The gravel track and patches of rock use metre coordinates,
+      // including on the vertical parts of the foreshore.
+      const heath = this._texture('coast/rocky_terrain_02_diff_1k.jpg');
+      const loam = this._texture('coast/forrest_ground_01_diff_1k.jpg');
+      const bedrock = this._texture('coast/rock_Diffuse.jpg');
       const station = this.islands.find((i) => i.lighthouse);
       grass.onBeforeCompile = (shader) => {
         shadeGrass(shader);
         shader.uniforms.keeperSite = { value: new T.Vector2(station.x, station.y) };
+        shader.uniforms.heath = { value: heath };
+        shader.uniforms.loam = { value: loam };
+        shader.uniforms.bedrock = { value: bedrock };
         shader.fragmentShader =
-          'uniform vec2 keeperSite;\n' +
+          'uniform vec2 keeperSite;uniform sampler2D heath,loam,bedrock;\n' +
           shader.fragmentShader.replace(
             '#include <color_fragment>',
             `
@@ -1472,7 +1587,36 @@
           float roughness=sin(21.*p.x+12.*p.y)*sin(23.*p.y+sin(31.*p.x));
           float wear=abs(p.x-track)+.12*roughness+.04*sin(p.y*10.);
           float trail=(1.-smoothstep(.19,.69,wear))*smoothstep(-.6,.02,d)*(1.-smoothstep(2.9,4.6,d));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.204,.145,.084)*(.73+diffuseColor.g*2.+.15*roughness),trail*.91);
+          vec2 q=waterPos.xy-vec2(54.,-38.);
+          vec2 t=mat2(.871,.491,-.491,.871)*waterPos.xy;
+          vec3 n=abs(normalize(cross(dFdx(waterPos),dFdy(waterPos))));
+          vec2 bank=t*.104+waterPos.z*vec2(.047,.075);
+          vec3 grassland=texture2D(heath,bank).rgb;
+          vec3 earth=texture2D(loam,waterPos.xy*.377+waterPos.z*.135).rgb;
+          float soil=dot(earth,vec3(.31,.56,.13));
+          float walk=abs(q.y-.127*sin(q.x*1.15)-.21*smoothstep(-7.,-1.,q.x))+.41*(soil-.13)+.034*roughness;
+          float approach=smoothstep(-12.,-8.88,q.x)*(1.-smoothstep(-.8,1.38,q.x));
+          float middle=1.-smoothstep(.06,.43,walk);
+          float ruts=1.-smoothstep(.09,.263,abs(walk-.49));
+          trail=max(trail,(1.-smoothstep(.58,.94,walk))*(.79+.21*ruts-.13*middle)*approach);
+          vec2 stair=waterPos.xy-vec2(-42.,40.16);
+          float ledge=1.-smoothstep(.2,.79,abs(stair.x)+.08*roughness);
+          trail=max(trail,ledge*smoothstep(-1.,-.1,stair.y)*(1.-smoothstep(2.25,3.1,stair.y)));
+          vec3 col=diffuseColor.rgb;
+          float roughMix=smoothstep(.003,.19,grassland.g+.35*earth.r);
+          float cover=(.55+.21*sin(t.x*1.15+.36*t.y)+.16*sin(t.y*2.09+1.34*t.x));
+          vec3 roughGrass=grassland*vec3(1.51,1.95,2.48)+earth*vec3(.14,.21,.14);
+          col=mix(col*vec3(.92,.89,1.14),roughGrass,clamp(.43+.27*cover+.2*roughMix,.3,.87));
+          float scree=max(1.-smoothstep(.45,.89,n.z+.52*soil),1.-smoothstep(.74,3.15,waterPos.z+2.23*grassland.g));
+          vec2 cliffUV=vec2(t.x+.57*t.y,waterPos.z-.26*t.x+.31*t.y)*.244;
+          vec3 cliff=texture2D(bedrock,cliffUV).rgb;
+          float vein=.5+.5*sin(19.*cliffUV.y+.8*sin(3.71*cliffUV.x)+3.1*soil);
+          cliff*=mix(vec3(.74,.8,.84),vec3(1.14,1.04,.94),vein);
+          col=mix(col,cliff,scree);
+          vec3 gravel=texture2D(bedrock,waterPos.xy*.53).rgb;
+          vec3 tread=mix(earth*vec3(1.49,1.38,1.04),gravel*vec3(1.46,1.21,.91),.43+.23*ruts);
+          float shade=(1.-smoothstep(.41,1.39,abs(stair.x)))*smoothstep(-6.5,-4.75,stair.y)*(1.-smoothstep(-.14,.33,stair.y));
+          diffuseColor.rgb=mix(col,tread,trail)*(1.-.52*shade);
         `
           );
       };
@@ -1562,15 +1706,34 @@
         const naturalHeight = (r, a) =>
           isl.h * (0.96 - 0.32 * r - 0.54 * r ** 4) +
           r * (Math.sin(3 * a + r) * 0.76 + 0.43 * Math.cos(a * 7 - r) + 0.19 * Math.cos(17 * a + r * 4));
+        // Seat the lighthouse stair in the actual turf triangles used for
+        // walking. Extend the same grade through the buried rings so the
+        // transition to sand is solid even with the coarse shoreline LOD.
+        const bank = (r,a,h) => {
+          const d=radius(a,r)*r;
+          const y=isl.y+Math.sin(a)*d*isl.ry;
+          if(y<32 || y>41.68)return h;
+          const x=isl.x+Math.cos(a)*d*isl.rx+42;
+          const side=Math.abs(x), smooth=T.MathUtils.smoothstep;
+          const mix=(1-smooth(side,1.88,5.28))*(1-smooth(y,40.42,41.68));
+          if(mix===0)return h;
+          const rise=.585+(y-32.38)*(.184/.274);
+          const relief=(.154*Math.sin(2.25*x+.92*y)+.11*Math.sin(2.13*y-1.91*x))*smooth(side,.62,1.96);
+          const crest=Math.min(5.319,rise-.63+.095*Math.sin(1.73*y-2.4*x)+relief-.106*side);
+          const seat=T.MathUtils.lerp(crest,5.314,smooth(y,38.99,40.091)*(1-smooth(side,.84,2.5)));
+          const slope=T.MathUtils.lerp(seat,Math.min(.016,seat),smooth(r,1.037,1.265));
+          const base=r>1?Math.max(h,-.18):h;
+          return T.MathUtils.lerp(h,T.MathUtils.lerp(base,slope,mix),smooth(mix,0,.21));
+        };
         const terrain = (r, a) => {
           const h=naturalHeight(r,a), smooth=T.MathUtils.smoothstep;
-          if(isl.lighthouse)return T.MathUtils.lerp(5.32+.085*Math.sin(6*a)*r,h,smooth(r,.47,.83));
+          if(isl.lighthouse)return bank(r,a,T.MathUtils.lerp(5.32+.085*Math.sin(6*a)*r,h,smooth(r,.47,.83)));
           // Grade the top of the bank to the existing 15 m timber gangway.
           // Both grass placement and foot sampling use this same surface.
           const d=radius(a,r)*r, x=isl.x+Math.cos(a)*d*isl.rx, y=Math.sin(a)*d*isl.ry;
-          const blend=smooth(x,42.3,44.72)*(1-smooth(x,46.1,49.65))*(1-smooth(Math.abs(y),1.46,2.84));
+          const blend=smooth(x,41.63,44.59)*(1-smooth(x,46.1,49.65))*(1-smooth(Math.abs(y),1.46,2.84));
           const lip=1.82+15*Math.tan(.177)-.022;
-          return T.MathUtils.lerp(h,lip+Math.min(0,x-45)*.235,blend);
+          return T.MathUtils.lerp(h,lip+Math.min(0,x-45)*.32,blend);
         };
         const radius = (a, r = 0) =>
           1 +
@@ -1589,7 +1752,9 @@
               x = Math.cos(a) * radius(a, r) * r,
               y = Math.sin(a) * radius(a, r) * r;
             const k = pos.length / 3;
-            pos.push(x * isl.rx, y * isl.ry, j <= 21 ? terrain(r, a) : terrain(1, a) - (j - 21) * 1.05);
+            let z=j<=21 ? terrain(r,a) : terrain(1,a)-(j-21)*1.05;
+            if(isl.lighthouse && j>21)z=bank(r,a,z);
+            pos.push(x * isl.rx, y * isl.ry, z);
             uv.push(x * 0.5 + 0.5, y * 0.5 + 0.5);
             const px = x * isl.rx,
               py = y * isl.ry;
@@ -1804,7 +1969,7 @@
         }
         geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
       }
-      for (const { g, isl, radius, terrain, trunks } of sites) {
+      for (const { g, isl, radius, terrain, trunks, turf } of sites) {
         const rng = seededRandom(isl.lighthouse ? 71356 : 8149);
         const batches = names.map(() => []);
         const add = (k, x, y, z, s, w, h, angle, c) => {
@@ -1815,7 +1980,27 @@
           obj.updateMatrix();
           batches[k].push([obj.matrix, c]);
         };
-        // Invert the same polar outline used to build the terrain, including its sloping rim.
+        // Interpolate the actual rendered triangles. Inverting the smooth
+        // generator left grass clumps floating on steep parts of the brow.
+        const points=turf.geometry.attributes.position.array;
+        function elevation(x,y,a,r){
+          const sector=Math.min(111,Math.floor((a<0?a+2*Math.PI:a)*56/Math.PI));
+          for(let j=Math.max(0,Math.floor(r*21)-2);j<Math.min(21,Math.ceil(r*21)+3);j++){
+            const low=j*113+sector;
+            for(let face=0;face<2;face++){
+              const A=low*3,B=(low+(face?114:113))*3,C=(low+(face?1:114))*3;
+              const dx=x-points[A],dy=y-points[A+1];
+              const ex=points[B]-points[A],ey=points[B+1]-points[A+1];
+              const fx=points[C]-points[A],fy=points[C+1]-points[A+1];
+              const det=ex*fy-ey*fx;
+              if(Math.abs(det)<1e-8)continue;
+              const b=(dx*fy-dy*fx)/det,c=(dy*ex-dx*ey)/det;
+              if(b>=-.0001&&c>=-.0001&&b+c<=1.0001)
+                return (1-b-c)*points[A+2]+b*points[B+2]+c*points[C+2];
+            }
+          }
+          return terrain(r,a);
+        }
         function ground(x, y) {
           const u = x / isl.rx,
             v = y / isl.ry,
@@ -1823,7 +2008,7 @@
             d = Math.hypot(u, v);
           let r = d / radius(a);
           for (let i = 0; i < 3; i++) r = d / radius(a, r);
-          return [r, terrain(r, a)];
+          return [r, elevation(x,y,a,r)];
         }
         function tree(id, x, y, s, angle) {
           const [r, z] = ground(x, y);
@@ -1844,7 +2029,8 @@
               w,
               h,
               angle,
-              k < 4 ? new T.Color(1, 1, 1) : new T.Color(green * 0.71, green, green * 1.38)
+              k < 4 ? new T.Color(.82, .78, .72) :
+                new T.Color(green*(.79+.18*Math.sin(y)),green*(1+.13*Math.cos(x)),green*(1.34+.39*Math.sin(x)))
             );
         }
         if (isl.lighthouse) {
@@ -1883,6 +2069,7 @@
               const u = (x + 0.55) * 0.929 + (y + 0.4) * 0.371,
                 v = -(x + 0.55) * 0.371 + (y + 0.4) * 0.929;
               if (
+                (y< -3.4 && Math.abs(x-2)<1.08) ||
                 Math.hypot((u - 0.7) / 5.08, v / 3.54) < 1 ||
                 (y < -2.8 && Math.abs(x - this._pathX(y)) < 0.48 + rng() * 0.17)
               )
@@ -1903,10 +2090,89 @@
             );
           }
         }
+        // Wind-pruned heather, dry stalks and embedded path gravel.
+        // Only three draws per near island. Grass on the dropoffs is sparse.
+        const rand=seededRandom(isl.lighthouse?4847:6208);
+        const scrub=[],stones=[];
+        function keepClear(x,y){
+          if(!isl.lighthouse)return x<1.85&&Math.abs(y)<1.24;
+          const u=(x+.55)*.929+(y+.4)*.371,v=-(x+.55)*.371+(y+.4)*.929;
+          return Math.hypot((u-.7)/5.52,v/3.93)<1 || (y< -2.7&&Math.abs(x-this._pathX(y))<1.08)
+            || (y<-5&&Math.abs(x-2)<2.15);
+        }
+        for(let i=0;i<157;i++){
+          const a=i*2.399963,d=.48+.34*rand(),x=Math.cos(a)*d*isl.rx,y=Math.sin(a)*d*isl.ry;
+          if(keepClear.call(this,x,y))continue;
+          const [r,z]=ground(x,y);
+          if(r>.847||z<1.67||Math.sin(x*.94+y*.6)<-.51)continue;
+          const w=.57+.7*rand(),h=.41+.54*rand(),colour=rand();
+          scrub.push([x,y,z-.167,a,w,h,colour]);
+          for(let j=0;j<5;j++){
+            const X=x+(rand()-.5)*w*1.87,Y=y+(rand()-.5)*w*1.07;
+            const [rr,H]=ground(X,Y);
+            if(rr>.91||H<.94)continue;
+            const s=1.73+1.52*rand();
+            add(7,X,Y,H-.056,s,s,s*1.23,rand()*6.28,new T.Color(1.92,1.61,1.18));
+          }
+        }
+        for(let i=0;i<106;i++){
+          const d=rand(),side=i%2?1:-1;
+          const py=isl.lighthouse?-3.43-d*3.7:side*(.71+rand()*.29);
+          const px=isl.lighthouse?this._pathX(py)+side*(.49+rand()*.25):-8.68+8.53*d;
+          for(let j=0;j<4;j++){
+            const x=px+(rand()-.5)*.55,y=py+(rand()-.5)*.33;
+            const [r,z]=ground(x,y);
+            if(r>.78||z<2.31)continue;
+            stones.push([x,y,z-.012,rand()*6.28,.016+rand()**3*.089,.43+rand()*.42]);
+          }
+        }
+        if(isl.lighthouse){
+          // Small isolated patches along the two shoulders. The actual
+          // triangulation, including the submerged rings, seats every tuft.
+          const bankRandom=seededRandom(8048);
+          for(let i=0;i<39;i++){
+            const x=2+(i%2?1:-1)*(1.19+bankRandom()*2.6);
+            const y=-9.44+bankRandom()*3.78;
+            const [r,z]=ground(x,y);
+            if(r>.959||z<1.07)continue;
+            const size=.32+bankRandom()*.56;
+            scrub.push([x,y,z-.13,bankRandom()*6.28,size,.24+size*.37,bankRandom()]);
+            for(let j=0;j<4;j++){
+              const u=x+(bankRandom()-.5)*size,v=y+(bankRandom()-.5)*size;
+              stones.push([u,v,ground(u,v)[1]-.073,bankRandom()*6.28,.063+.178*bankRandom(),.46+bankRandom()*.35]);
+            }
+          }
+        }
         const plants = new T.Group(),
           meadow = new T.Group(),
           twigs = new T.Group(),
           crowns = [];
+        const chips=new T.InstancedMesh(this.footingLow,this.rockFootings.material,stones.length);
+        const tmp=new T.Object3D();
+        stones.forEach(([x,y,z,a,w,c],i)=>{
+          tmp.position.set(x,y,z);tmp.rotation.set(.13,.16,a);tmp.scale.set(w,w*.71,w*.54);
+          tmp.updateMatrix();chips.setMatrixAt(i,tmp.matrix);
+          chips.setColorAt(i,new T.Color(c*1.46,c*1.34,c*1.21));
+        });
+        chips.name='Path-side gravel';chips.receiveShadow=true;
+        twigs.add(chips);
+        // Small overlapping fans, denser in the lee of outcrops. The same
+        // blade atlas is reused with a low, spreading growth habit.
+        const brush=new T.InstancedMesh(shapes[7],blades,scrub.length*24);
+        brush.name='Sea heath';brush.receiveShadow=true;
+        scrub.forEach(([x,y,z,a,w,h,col],i)=>{
+          for(let k=0;k<24;k++){
+            const r=Math.sqrt((k+.5)/24),theta=a+k*2.399963;
+            const u=x+w*r*.38*Math.cos(theta),v=y+w*r*.33*Math.sin(theta);
+            tmp.position.set(u,v,ground(u,v)[1]-.144);
+            tmp.rotation.set(.41*r,0,theta);
+            tmp.scale.set(3.66*w,3.67*w,(3.7+4.33*h)*(1-.46*r));
+            tmp.updateMatrix();brush.setMatrixAt(i*24+k,tmp.matrix);
+            const light=.81+rand()*.39;
+            brush.setColorAt(i*24+k,new T.Color(col>.83?2.03:1.06,1.47,col>.83?1.34:.97).multiplyScalar(light));
+          }
+        });
+        twigs.add(brush);
         const leaves = foliage('island_tree_01_leaves', false);
         for (let k = 0; k < names.length; k++) {
           const batch = batches[k],
@@ -1929,8 +2195,19 @@
           (k >= 6 ? meadow : k === 2 || k === 3 ? twigs : plants).add(mesh);
         }
         const area = new T.Sphere(g.position.clone().setZ(5), isl.rx + 2);
-        this.groves.push({ g, plants, area, meadow, twigs, crowns });
         plants.add(meadow, twigs);
+        const sources=[];
+        plants.traverse(m=>{
+          if(!m.isInstancedMesh||!m.count)return;
+          const geo=m.geometry;
+          if(!geo.boundingSphere)geo.computeBoundingSphere();
+          // Conservative GPU wind/displaced-leaf margin, in mesh coordinates.
+          const r=geo.boundingSphere;
+          const padding=m.material===blades ? .48*(Math.abs(r.center.z)+r.radius) :
+            m.material===leaves ? .12*r.radius+.26 : 0;
+          sources.push({source:m,padding});
+        });
+        this.groves.push({ g, plants, area, meadow, twigs, crowns, sources });
         g.add(plants);
       }
       this.islandShadowsDirty = true;
@@ -2373,6 +2650,18 @@
       });
     }
 
+    // Compile the textured variant with no pixels, tube or fixtures allocated.
+    prepareJacket() {
+      if(!this.jacket){
+        const T=this.T,slot=new T.Texture();
+        this.jacket=this.submerged(new T.MeshPhongMaterial({
+          color:0xbaa47e,shininess:9,specular:0x242c31,
+          map:slot,normalMap:slot,normalScale:new T.Vector2(.85,.85)
+        }));
+      }
+      return this.jacket;
+    }
+
     _buildPipeline() {
       const T = this.T,
         route = this.route,
@@ -2388,8 +2677,11 @@
             ...(rough ? { map: concrete, normalMap: normal, normalScale: new T.Vector2(0.85, 0.85) } : {})
           })
         );
-      const jacket = finish(0xbaa47e, 9, true),
-        joint = finish(0x383936, 17, true);
+      const jacket=this.prepareJacket();
+      jacket.map=concrete;
+      jacket.normalMap=normal;
+      jacket.needsUpdate=true;
+      const joint = finish(0x383936, 17, true);
       const steel = finish(0x768184, 35, true),
         zinc = finish(0xc2c5b9, 26, true);
       const base = finish(0x949588, 5, true),
@@ -2410,6 +2702,7 @@
           z = new T.Vector3().crossVectors(x, y);
         obj.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
         obj.position.copy(route.getPointAt(t));
+        obj.userData.pipeBound=new T.Sphere(obj.position,2.8);
         this.benthic.add(obj);
         return obj;
       };
@@ -2550,6 +2843,10 @@
       }
       this.encrustations = shells;
       this.benthic.add(shells);
+      for(const part of this.benthic.children){
+        if(part.userData.pipeBound || part===this.pipeMesh || part===shells)
+          part.traverse(child=>{if(child.isMesh)child.receiveShadow=true;});
+      }
       this.ao.value.needsUpdate = true;
     }
 

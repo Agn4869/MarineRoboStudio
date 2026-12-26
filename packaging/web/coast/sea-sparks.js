@@ -116,7 +116,8 @@
       let reward = null;
       if (dt>0 && !site.crane?.active && (!ctx.trips?.active || (ctx.trips.depthZ!=null && ctx.trips.depthZ>-.3))) {
         const index = live.findIndex(p=>fix
-          ? ((!!fix.swimming || ctx.trips?.depthZ!=null)===p.wet && distance(fix,p)<1.45)
+          ? ((!!fix.swimming || ctx.trips?.depthZ!=null)===p.wet && distance(fix,p)<1.45 &&
+             (!p.wet || ctx.trips?.depthZ!=null || fix.z>=ctx.waterAt(fix.x,fix.y).z-.30))
           : aboard(p,boat));
         if (index>=0) {
           reward = ctx.fishDeck.treasure();

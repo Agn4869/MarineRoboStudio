@@ -46,9 +46,27 @@
     }
   };
   class Formation {
-    constructor(boats, mode = 'wedge', spacing = 4.8, speed = 2.4) {
+    // Signed slot coordinates are along the reference course and to port.
+    // Protect the 10.8 m lead and its reversing buckets even if it is scaled
+    // up during a run. Inboard tracks must trail, with staggered stern slots.
+    static check(slots) {
+      if (!Array.isArray(slots) || slots.length!==2) return '请设置两艘伴航艇的位置';
+      for (const [i,slot] of slots.entries()) {
+        if (!Array.isArray(slot) || slot.length!==2 || !slot.every(Number.isFinite)) return '请填写完整的偏移量';
+        const [lag,y]=slot, side=i ? -y : y;
+        const id=i ? '175-B' : '175-A';
+        if (lag < -15 || lag > 8 || side<0 || side>6) return id + ' 前后范围为 −15 至 8 米，侧距为 0 至 6 米';
+        if (side<3.8 && lag> -9.5) return id+' 距母船过近，请侧移至 3.8 米以外或落后至少 9.5 米';
+      }
+      if (slots[0][1]-slots[1][1]<3.8 && Math.abs(slots[0][0]-slots[1][0])<4)
+        return '伴航艇过近，请将两艇前后错开至少 4 米，或横向隔开 3.8 米';
+      return '';
+    }
+    constructor(boats, mode = 'wedge', spacing = 4.8, speed = 2.4, slots) {
       this.station = 27;
-      this.mode = Object.hasOwn(modes, mode) ? mode : 'wedge';
+      this.via = [];
+      this.setMode(mode,slots);
+      this.mode ??= 'wedge';
       this.spacing = spacing;
       this.speed = speed;
       this.cruise = speed;
@@ -75,17 +93,42 @@
         return member;
       });
     }
+    setMode(mode,slots) {
+      if (mode === 'custom') {
+        if (Formation.check(slots)) return false;
+        this.slots=slots.map(slot=>slot.slice());
+      } else if (!Object.hasOwn(modes,mode)) return false;
+      const route = this.mode==='custom' || mode==='custom' || this.via.length;
+      this.mode=mode;
+      this.via.length=0;
+      if (!route || !this.members) return true;
+      // Expand to two independent lanes before passing, then reach each
+      // assigned station before closing in. Re-plan from the moving slots
+      // on interrupted edits, never by overwriting actual vessel poses.
+      const wings=this.members.slice(1);
+      const wide=wings.map((m,i)=>Math.max(4,Math.abs(m.offset),Math.abs(this.slot(m.i)[1]))*(i?-1:1));
+      if (wings.some(m=>Math.abs(m.offset)<3.8))
+        this.via.push(wings.map((m,i)=>[m.lag,wide[i]]));
+      if (wings.some(m=>Math.abs(this.slot(m.i)[1])<3.8))
+        this.via.push(wings.map((m,i)=>[this.slot(m.i)[0],wide[i]]));
+      return true;
+    }
     get title() {
-      return modes[this.mode].title;
+      return this.mode==='custom' ? '自定义编队' : modes[this.mode].title;
     }
     slot(i) {
       if (!i) return [0, 0];
+      if (this.mode==='custom') return this.slots[i-1];
       const [lag, d] = modes[this.mode].slots[i - 1];
       const step = this.spacing - 4.8;
       return [lag - (this.mode === 'column' ? i * step : 0), d * this.spacing];
     }
     role(i) {
       if (!i) return '领航';
+      if (this.mode==='custom') {
+        const [,side]=this.slot(i);
+        return side===0 ? '尾随' : (side>0 ? '左偏 ' : '右偏 ')+Math.abs(side).toFixed(1)+' m';
+      }
       return (
         this.mode === 'column'
           ? ['一号跟随', '二号跟随']
@@ -109,6 +152,11 @@
     advance(m, h) {
       const b = m.boat;
       if (!m.i) {
+        const leg=this.via[0];
+        if (leg && this.members.every(w=>!w.i || (
+          Math.hypot(w.lag-leg[w.i-1][0],w.offset-leg[w.i-1][1])<.03 &&
+          Math.hypot(w.target[0]-w.boat.east,w.target[1]-w.boat.north)<.6
+        ))) this.via.shift();
         // Keep the shared reference within the lead hull's acceleration budget.
         this.cruise += bound(this.speed - this.cruise, 0.46 * h);
         this.station += this.cruise * h;
@@ -118,13 +166,14 @@
       }
       // A formation change moves the assigned slots continuously. Limit closing
       // rates so craft keep steerage even when transitioning into single file.
-      const [lag, offset] = this.slot(m.i);
+      const destination=this.slot(m.i);
+      const [lag, offset] = this.via[0]?.[m.i-1] ?? destination;
       // Clear the stern before folding either wing in. In the reverse
       // direction, clear both sides before overtaking. Evaluate the current
       // slots each step so a second order can safely interrupt the first.
       if (m.i) {
         const folding = this.mode === 'column';
-        const clear = this.members.every((wing) => {
+        const clear = this.via.length>0 || this.members.every((wing) => {
           if (!wing.i) return true;
           const [aft, side] = this.slot(wing.i);
           if (folding && Math.abs(wing.lag - aft) > 0.015) return false;
@@ -168,7 +217,7 @@
       b.u += bound(speed * Math.max(0.12, Math.cos(yaw)) - b.u, (m.i ? 1.9 : 0.62) * h);
       b.east += Math.sin(b.heading) * b.u * h;
       b.north += Math.cos(b.heading) * b.u * h;
-      const dest = lane(this.station + lag, offset);
+      const dest = lane(this.station + destination[0], destination[1]);
       m.error = Math.hypot(dest[0] - b.east, dest[1] - b.north);
       const prev = m.track[m.track.length - 1];
       if (Math.hypot(b.east - prev[0], b.north - prev[1]) > 0.22) {
@@ -177,7 +226,7 @@
       }
     }
     get settled() {
-      return this.members.every((m) => m.error < 0.45 && Math.hypot(m.alongRate, m.acrossRate) < .16);
+      return !this.via.length && this.members.every((m) => m.error < 0.45 && Math.hypot(m.alongRate, m.acrossRate) < .16);
     }
   }
   global.EscortFormation = Formation;
@@ -190,12 +239,19 @@
     const rows = [0, 1, 2].map((i) => el('teamRow' + i));
     const temp = new T.Vector3();
     const modeButtons = [...document.querySelectorAll('#formationMode button')];
-    function configure(mode) {
-      if (!Object.hasOwn(modes, mode)) return;
-      if (mission) mission.mode = mode;
+    let selected=modeButtons.find(b=>b.getAttribute('aria-pressed')==='true')?.dataset.mode || 'wedge', custom;
+    function configure(mode,slots=custom) {
+      if (mode==='custom') {
+        if (Formation.check(slots)) return false;
+        custom=slots.map(slot=>slot.slice());
+      } else if (!Object.hasOwn(modes,mode)) return false;
+      selected=mode;
+      if (mission) mission.setMode(mode,custom);
       for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
-      el('teamMode').textContent = modes[mode].title;
+      el('teamMode').textContent = mode==='custom' ? '自定义编队' : modes[mode].title;
       el('teamSpacingLabel').textContent = mode === 'column' ? '跟艇间距 (m)' : '横向间距 (m)';
+      el('teamSpacing').closest('.row').hidden=mode==='custom';
+      return true;
     }
     for (const b of modeButtons) b.onclick = () => configure(b.dataset.mode);
     for (const k of ['teamSpacing', 'teamSpeed']) {
@@ -208,11 +264,11 @@
     function begin(lead) {
       mission = new Formation(
         [lead, new Boat(spec), new Boat(spec)],
-        modeButtons.find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.mode,
+        selected,
         +el('teamSpacing').value,
-        +el('teamSpeed').value
+        +el('teamSpeed').value,custom
       );
-      configure(mission.mode);
+      el('teamMode').textContent=mission.title;
       lastRead = -1;
       if (rigs.length) for (const r of rigs) r.visible = true;
       return mission;
@@ -307,6 +363,8 @@
       }
     }
     return {
+      get selected(){return selected;},
+      get custom(){return custom?.map(slot=>slot.slice());},
       get active() {
         return mission;
       },

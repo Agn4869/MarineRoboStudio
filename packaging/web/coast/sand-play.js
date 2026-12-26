@@ -402,7 +402,7 @@
         return;
       }
       patch.remember();get('undo').disabled=false;
-      if(kind()==='word'){stroke(x,y,0);return;}
+      if(kind()==='word'){stroke(x,y,0);ctx.fishDeck.discover('sandmark');return;}
       canvas.setPointerCapture(e.pointerId);
       brush={x,y,id:e.pointerId};stroke(x,y,.078);
     }
@@ -425,6 +425,9 @@
       if(brush.gap){brush.x=x;brush.y=y;brush.gap=false;return;}
       if(tool==='pen'){
         patch.draw({x,y,r:toolSize(),from:{x:brush.x,y:brush.y}});
+        const old=brush.ink||0;
+        brush.ink=old+Math.hypot(x-brush.x,y-brush.y);
+        if(old<.36&&brush.ink>=.36)ctx.fishDeck.discover('sandmark');
         brush.x=x;brush.y=y;return;
       }
       const steps=Math.floor(Math.hypot(x-brush.x,y-brush.y)/(toolSize()*.24));

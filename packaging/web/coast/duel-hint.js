@@ -95,10 +95,10 @@
       const text='用海星治疗'+(friend?.name||'G1')+'，可恢复 '+Math.min(3,friend?friend.maxHealth-friend.health:20-me.hp)+' 点生命。';
       return g.healing?{action:'pick',i:j,text}:{action:'play',i,text,target:['pick',j]};
     }
-    const bonus=u.id===3&&me.field.some(v=>v.id<4);
-    const reason=u.taunt?'用嘲讽保护 G1':u.rush&&bot.field.length?'突袭可立即攻击随从':
+    const bonus=u.id===3&&me.field.some(v=>v.id<4||v.id===9||v.id===11);
+    const reason=u.discovery?u.effect.replace('法术 · ',''):u.taunt?'用嘲讽保护 G1':u.rush&&bot.field.length?'突袭可立即攻击随从':
       u.id===7&&bot.field.length?'巨浪能伤害并冰封对方随从':bonus?'结群可额外获得 +1/+1':
-      u.id===6?'补充两张手牌':'用 '+u.cost+' 点潮能部署 '+u.attack+'/'+u.health+' 随从';
+      u.id===6?'补充两张手牌':u.id===9?'部署随从并抽一张牌':u.id===10?'攻击所有敌方随从':u.id===12?'为己方随从强化攻防':u.id===13?'后续攻击可恢复生命':'用 '+u.cost+' 点潮能部署 '+u.attack+'/'+u.health+' 随从';
     return {action:'play',i,text:head+'打出'+u.name+'，'+reason+'。'};
   }
 

@@ -1,10 +1,30 @@
-// Five-metre coastal workboat. ENU metres, bow +X, port +Y, z=0 at the waterline.
+// 6.50 m coastal workboat. ENU metres, bow +X, port +Y, z=0 at the waterline.
 // Keep the outboard independent. All fixed fittings share four material batches.
 (function (global) {
   'use strict';
-  // Exporters get a single, uninstanced articulated model by default. Use
-  // {detail:'full'} to request that same hierarchy when supplying a sky map.
+  // The fixed shell is a sibling of the motor LOD, never a child of a
+  // particular detail level. Keep the synchronous fallback until it loads.
   global.createTender = function (T, panorama, { detail = panorama?.isTexture ? 'auto' : 'full' } = {}) {
+    const rig = buildRig(T, panorama, detail);
+    if (typeof global.MarineRefit?.mount !== 'function') return rig;
+    const group = new T.Group();
+    group.name = rig.group.name;
+    group.add(rig.group);
+    global.MarineRefit.mount(T, group, 'tender-refit', () => {
+      const legacy = [];
+      rig.group.traverse(node => {
+        if (node.name === 'Tender fallback') legacy.push(node);
+      });
+      for (const shell of legacy) {
+        shell.parent.remove(shell);
+        shell.geometry.dispose();
+        shell.material.dispose();
+      }
+    });
+    return { group, setPose: rig.setPose };
+  };
+
+  function buildRig(T, panorama, detail) {
     if (detail === 'full' || !T.InstancedMesh) return buildTender(T, panorama, false, false);
     const cruise = buildTender(T, panorama, true, true);
     if (detail === 'medium') return cruise;
@@ -23,12 +43,12 @@
         cruise.setPose(...args);
       }
     };
-  };
+  }
 
   function buildTender(T, panorama, cruising, instanceMotors) {
     const group = new T.Group(),
       V = (...a) => new T.Vector3(...a);
-    group.name = 'Coastal tender 5.0';
+    group.name = 'Coastal tender 6.5';
     const coat = (shininess, specular) =>
       new T.MeshPhongMaterial({ vertexColors: true, side: T.DoubleSide, shininess, specular });
     const paint = coat(33, 0x161b1c),
@@ -602,7 +622,20 @@
       ])
         g.setAttribute(name, new T.Float32BufferAttribute(values, 3));
       g.setIndex(b.idx);
+      // Preserve the clamp and cable coordinates, stretching the cockpit
+      // between the splashwell and door instead. Match the refit's sill.
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; ++i) {
+        const x = p.getX(i), z = p.getZ(i);
+        const fore = x <= -1.94 ? x - .75 :
+          x <= -.505 ? -.65 + (x + .505) * 2.04 / 1.435 :
+          x <= 1.353 ? -.65 + (x + .505) * 2.102 / 1.858 :
+          1.452 + (x - 1.353) * 1.798 / 1.147;
+        p.setX(i, fore);
+        if (z > .977) p.setZ(i, z + .12 * Math.min(1, (z - .977) / .613));
+      }
       const mesh = new T.Mesh(g, material);
+      mesh.name = 'Tender fallback';
       if(material===windowPane)mesh.renderOrder=14;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -610,7 +643,7 @@
     const motors = offsets.map((y, i) => {
       const motor = global.createOutboard(T, panorama, { detail: cruising ? 'medium' : 'full' });
       motor.group.name = ['Starboard 40', 'Centre 40', 'Port 40'][i];
-      motor.group.position.set(-2.5, y, 0);
+      motor.group.position.set(-3.25, y, 0);
       if (!instanceMotors) group.add(motor.group);
       return motor;
     });

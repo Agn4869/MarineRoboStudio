@@ -1,4 +1,4 @@
-// Three synchronised, steerable 40 hp outboards for the 5 m launch. The MMG body axes
+// Three synchronised, steerable 40 hp outboards for the 6.5 m launch. The MMG body axes
 // are forward, starboard and clockwise yaw. Angles in radians, time in s.
 (function (global) {
   'use strict';

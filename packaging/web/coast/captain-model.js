@@ -119,41 +119,7 @@
       loft(torso,web,[[.071,.012,.069,-.095,0,.54],[.09,.013,.073,-.096,0,.54]]);
       cord(torso,0xffbe29,.004,[[.12,-.068,.139],[.127,-.069,.121],[.126,-.064,.114]]);
     }
-    // head_link supplies the crown, front frame and neck. The source mesh is
-    // open below the crown. Span its edges with two uncapped sheets in mm.
-    function headTrim(){
-      function sheet(color,rows,segments,point){
-        const verts=[],idx=[];
-        for(const row of rows){
-          const first=verts.length/3;
-          for(let j=0;j<=segments;j++){
-            const p=point(row,2*j/segments-1);
-            verts.push(p[0]*.001,p[1]*.001,p[2]*.001);
-            if(first && j){
-              const b=first+j, a=b-segments-1;
-              idx.push(a-1,a,b-1, a,b,b-1);
-            }
-          }
-        }
-        const g=new T.BufferGeometry();
-        g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
-        g.setIndex(idx);g.computeVertexNormals();add(head,g,color,1);
-      }
-      // From the left cheek around the rear to the other edge of the frame.
-      sheet(0x303440,[
-        [9,19,23,-26],[15,27,28,-31],[22,32,34,-39],[29,35,37,-45],
-        [36,36,40,-50],[49,36,45,-55],[60,34,48,-58],[73,31,51,-61],
-        [81,26,52,-62],[88,22,53,-62],[98,16,53,-61]
-      ],36,([z,x,w,rear],t)=>{
-        const a=t*1.76;
-        return [rear+(x-rear)*(1-Math.cos(a)) / (1-Math.cos(1.76)), -w*Math.sin(a),z];
-      });
-      // Recessed surface behind the opening, entirely within the existing rim.
-      sheet(0x131924,[
-        [11,24,36],[17,30,39],[23,34,40],[30,37,40],[41,40,39],
-        [52,43,37],[62,45,35],[74,46,33],[81,46,31],[85,46,30]
-      ],24,([z,w,x],t)=>[x-4*t*t,w*t,z]);
-    }
+    // Keep Unitree's open crown, neck and front rim. No visor insert or rear shell.
     function leg(s){
       const hip=joint(body,0,s*.06445,.6903),knee=joint(hip,0,s*.05415,-.3366);
       const foot=joint(knee,0,0,-.30);
@@ -220,7 +186,7 @@
         link(fore,silver,s);link(fore,shell,s);link(fore,carbon,s);link(fore,silver,s);link(fore,carbon,s,true);
       }
       if(k!==words.length)throw Error('Invalid G1 mesh length');
-      jacket();headTrim();
+      jacket();
       add(wheel,new T.TorusGeometry(.14,.011,10,44).rotateY(Math.PI/2),rib,1);
       for(let i=0;i<3;i++){
         const a=i*Math.PI*2/3;cord(wheel,silver,.009,[[0,0,0],[0,.132*Math.sin(a),.132*Math.cos(a)]],1);
@@ -275,70 +241,157 @@
       wrist.addScaledVector(elbow,-bicep).normalize().applyQuaternion(inv.copy(a.pivot.quaternion).invert());
       a.fore.quaternion.setFromUnitVectors(a.hand,wrist);
     }
+    const limbs=[[armL,legL],[armR,legR]];
+    const joints=[body,torso,head,armL.pivot,armL.fore,armR.pivot,armR.fore];
+    for(const [,leg] of limbs)joints.push(leg,leg.userData.knee,leg.userData.foot);
+    const bind=joints.map(j=>j.position.clone());
+    const source=joints.map(()=>new T.Quaternion()),origin=new T.Vector3();
+    let last='',blend=0,span=0,landing=0,impact=0;
+    // A map jump or dismount is discontinuous. Discard the previous IK solution,
+    // including all Euler axes introduced by a deep knee bend on the ladder.
+    function resetPose(){
+      last='';blend=span=landing=impact=0;
+      for(let i=0;i<joints.length;i++){
+        joints[i].rotation.set(0,0,0);
+        joints[i].position.copy(bind[i]);
+      }
+      helm.visible=post.visible=false;
+      rig.scale.setScalar(1);
+      wheel.rotation.x=0;
+    }
+    function transition(next,dt){
+      if(dt==null){last='';span=landing=impact=0;return;}
+      if(next!==last){
+        if(next==='walk'&&last==='jump')landing=.24;
+        else landing=0;
+        span=!last ? 0 : (next==='swim'||last==='swim') ? .30 : next==='walk' ? .112 : .09;
+        if(span){
+          for(let i=0;i<joints.length;i++)source[i].copy(joints[i].quaternion);
+          // Swimmers are anchored at the collar; everyone else at the soles.
+          origin.copy(body.position);
+          origin.z+=Number(last==='swim')-Number(next==='swim');
+        }
+        blend=0;last=next;
+      }
+      blend+=dt;
+    }
+    function finishPose(){
+      if(blend>=span)return;
+      const a=1-T.MathUtils.smoothstep(blend,0,span);
+      for(let i=0;i<joints.length;i++)joints[i].quaternion.slerp(source[i],a);
+      body.position.lerp(origin,a);
+    }
     // The ankle keeps the foot level, and the lower sole determines pelvis height.
     function stride(h,pitch,knee,lift=0){
-      h.rotation.y=pitch;
-      h.userData.knee.rotation.y=knee;
-      h.userData.foot.rotation.y=-pitch-knee-lift;
+      h.rotation.set(0,pitch,0);
+      h.userData.knee.rotation.set(0,knee,0);
+      h.userData.foot.rotation.set(0,-pitch-knee-lift,0);
       return .3366*(Math.cos(pitch)-1)+.30*(Math.cos(pitch+knee)-1);
     }
-    // Put the flotation collar just above the local waterline. The legs trail
-    // the chest; a slower scull keeps the head above water when stationary.
     const strokeAxis=new T.Vector3();
-    function swim(t,phase,speed){
-      const u=Math.min(1,speed/1.65);
-      const tilt=.38+.69*u+.04*Math.sin(phase);
-      const centre=.958-.018*Math.sin(phase*2);
+    function swim(t,phase,speed,immersed=0,diveRate=0,dt,clearance=2){
+      transition('swim',dt);
+      const u=Math.min(1,speed/1.65),slope=Math.tanh(.8*diveRate);
+      const f=Math.cos(phase),sweep=Math.sin(phase);
+      const effort=Math.max(u,immersed*(.42+.45*Math.abs(slope)));
+      // Stand up progressively over a shoaling bed, before changing to walking.
+      const free=Math.max(immersed,T.MathUtils.smoothstep(clearance,1,1.43));
+      const tilt=free*(.36+.72*u+.04*f+immersed*(.88-.57*u+.44*slope));
+      const centre=1.023-free*(.065+.017*Math.sin(phase*2));
       helm.visible=post.visible=false;
-      body.rotation.y=tilt;
+      body.rotation.set(0,tilt,0);
       body.position.set(-centre*Math.sin(tilt),0,-centre*Math.cos(tilt)+.022);
-      torso.rotation.set(.025*Math.sin(phase),.035,.13*u*Math.sin(phase));
-      head.rotation.set(0,-tilt*.86,.09*Math.sin(.91*t));
-      for(const [a,h] of [[armL,legL],[armR,legR]]){
+      torso.rotation.set(.044*effort*sweep,.035,.08*effort*sweep);
+      head.rotation.set(0,-tilt*.84+.43*immersed*slope,.075*Math.sin(.91*t));
+      for(const [a,h] of limbs){
         const s=a.side;
-        const kick=.24*s*Math.cos(phase*2)*u;
-        stride(h,kick-.17,.35+.17*s*Math.sin(phase*2),-.68);
-        const f=Math.cos(phase),sweep=Math.sin(phase);
-        strokeAxis.set(.33+.58*sweep*u,s*(.85-.42*f*u),.19+.82*u*f).normalize();
+        // Kick from the hip, letting knee and ankle follow a little later.
+        const kick=phase*2+(s<0?Math.PI:0), power=.25+.75*effort;
+        const knee=.09+free*(.25-.09*effort+.20*power*Math.sin(kick-.7));
+        stride(h,-.045+free*(-.125+.28*power*Math.sin(kick)),knee,-free*(.51+.15*Math.sin(kick-1.1)));
+        // Scull at rest. Moving forward, reach, pull wide, then recover with bent elbows.
+        const pull=.5-.5*f;
+        strokeAxis.set(.23+.26*effort*sweep,s*(.81-.38*effort*f+.10*sweep),
+          .04+.14*f+effort*(.79*f-.16)).normalize();
         a.pivot.quaternion.setFromUnitVectors(a.axis,strokeAxis);
-        strokeAxis.set(.77+.15*f,s*(.21-.34*f),.33+u*(.56*f-.22*sweep))
+        strokeAxis.set(.74-.48*effort+.18*pull,s*(.19+.25*sweep-.42*pull),
+          .03+.11*f+effort*(.35+.61*Math.cos(phase-.38)))
           .normalize().applyQuaternion(inv.copy(a.pivot.quaternion).invert());
         a.fore.quaternion.setFromUnitVectors(a.hand,strokeAxis);
       }
+      finishPose();
     }
-    function walk(t,phase,speed,turn){
-      body.rotation.y=0;
-      const u=Math.min(1,speed/2.1),step=Math.sin(phase),idle=1-u;
+    const steps=limbs.map(()=>({x:0,lift:0,toe:0}));
+    // Measure the blended sole in chassis space, without traversing the G1 mesh.
+    const contact=new T.Vector3();
+    function soleZ(h){
+      const {knee,foot}=h.userData;
+      contact.set(0,0,-.0529).applyQuaternion(foot.quaternion).add(foot.position)
+        .applyQuaternion(knee.quaternion).add(knee.position).applyQuaternion(h.quaternion).add(h.position)
+        .applyQuaternion(body.quaternion);
+      return contact.z+body.position.z;
+    }
+    function walk(t,phase,speed,turn,dt){
+      transition('walk',dt);
+      const u=Math.min(1,speed/2.15),run=T.MathUtils.clamp((speed-2.15)/2.25,0,1);
+      const step=Math.sin(phase),idle=1-u;
+      if(landing)landing=Math.max(0,landing-dt);
+      const absorb=landing?impact*Math.sin(Math.PI*landing/.24):0;
       helm.visible=post.visible=false;
-      torso.rotation.set(-.105*turn*u,.069*u+.009*Math.sin(1.98*t),-.139*step*u);
-      head.rotation.set(.014*Math.sin(t),.02+.02*Math.sin(1.8*t),.24*idle*Math.sin(.65*t)+.075*step*u);
-      let z=-1;
-      for(const [a,h] of [[armL,legL],[armR,legR]]){
-        const s=a.side, swing=Math.max(0,-s*Math.cos(phase))*u;
-        const knee=.09+.072*u+.70*swing;
-        z=Math.max(z,stride(h,.54*s*step*u-knee*.5,knee,.11*swing));
-        a.pivot.rotation.set(.14*s,-.42*step*s*u+.12,-.03*s);
-        a.fore.rotation.set(0,1.22-.31*u,0);
+      body.rotation.set(0,0,0);
+      torso.rotation.set(-.095*turn*u+.023*u*Math.cos(phase),.06*u+.11*run+.10*absorb+.009*Math.sin(1.98*t),-.116*step*u);
+      head.rotation.set(.014*Math.sin(t),.02+.018*Math.sin(1.8*t)-.085*run,.19*idle*Math.sin(.65*t)+.066*step*u);
+      // In the support phase the foot moves back exactly as far as the root
+      // advances. Solve the two links from the sole instead of swinging rods.
+      const cycle=2*Math.PI,stance=.50-.17*run;
+      const half=.5*stance*cycle*u/(4.6-1.6*run);
+      const beat=(phase/cycle+.25)%1;
+      const q=beat%.5;
+      // Leave reserve travel on BOTH knees, including late swing. Otherwise
+      // the forward foot can drive the knee into extension and back in a frame.
+      let bend=0;
+      const aerial=q>stance ? .046*run*Math.sin(Math.PI*(q-stance)/(.5-stance)):0;
+      for(let i=0;i<2;i++){
+        const ph=(beat+i*.5)%1;
+        const v=Math.max(0,(ph-stance)/(1-stance)),arc=Math.sin(Math.PI*v);
+        const x=ph<stance?half*(1-2*ph/stance):half*(2*v*v*(3-2*v)-1);
+        const lift=(.108+.122*run)*u*arc*arc*(1+.36*Math.cos(Math.PI*v));
+        const foot=steps[i];
+        foot.x=x;foot.lift=lift;foot.toe=-(.16+.22*run)*u*arc*arc;
+        bend=Math.max(bend,.6366-Math.sqrt(.6366**2-x*x)-lift);
       }
-      body.position.set(0,.013*u*step,z);
+      const drop=.002+.014*u*u+.044*absorb+bend;
+      body.position.set(0,.022*u*Math.cos(phase),aerial-drop);
+      for(let i=0;i<2;i++){
+        const [a,h]=limbs[i],s=a.side,{x,lift,toe}=steps[i];
+        const dz=.6366-drop-lift,L=.3366,R=.30;
+        const k=Math.acos(T.MathUtils.clamp((x*x+dz*dz-L*L-R*R)/(2*L*R),-1,1));
+        const hip=-Math.atan2(x,dz)-Math.atan2(R*Math.sin(k),L+R*Math.cos(k));
+        stride(h,hip,k,toe);
+        a.pivot.rotation.set(.13*s,.12-(.40+.18*run)*step*s*u,-.03*s);
+        a.fore.rotation.set(0,1.23-.28*u-.52*run+.09*s*u*Math.cos(phase),0);
+      }
+      finishPose();
+      if(blend<span)body.position.z-=Math.min(soleZ(legL),soleZ(legR));
     }
-    function jump(velocity){
-      const rise = Math.max(-1,Math.min(1,velocity/4));
-      const tuck = 1-rise*rise;
+    function jump(velocity,dt){
+      transition('jump',dt);
+      const rise=T.MathUtils.clamp(velocity/4,-1,1),tuck=1-rise*rise;
+      impact=Math.max(.4,-rise);
       helm.visible=post.visible=false;
-      body.rotation.y=0;
+      body.rotation.set(0,0,0);
       body.position.set(0,0,0);
-      torso.rotation.set(0,.11+.09*tuck,0);
+      torso.rotation.set(0,.09+.09*tuck,0);
       head.rotation.set(0,-.08*rise,0);
-      for(const [arm,leg] of [[armL,legL],[armR,legR]]){
-        const s=arm.side;
-        const knee=.25+.61*tuck+.21*s;
-        stride(leg,-knee*.58+.17*s,knee,-.19*rise);
-        arm.pivot.rotation.set(s*(.49+.26*tuck),.04-.39*rise*s,0);
-        arm.fore.rotation.set(0,.83-.24*rise,0);
+      for(const [arm,leg] of limbs){
+        const s=arm.side,knee=.28+.68*tuck+.18*s*tuck;
+        stride(leg,-knee*.58+.16*s*tuck,knee,-.21*Math.max(0,rise));
+        arm.pivot.rotation.set(s*(.22+.44*tuck),-.16-.36*rise+.19*s*tuck,0);
+        arm.fore.rotation.set(0,.90-.22*rise,0);
       }
+      finishPose();
     }
-    function steer(t,angle,roll,pitch,standing,atCrane=false){
+    function steer(t,angle,roll,pitch,standing,atCrane=false,consoleTilt=null){
       body.rotation.y=0;
       const crouch=standing?0:1;
       const knee=.17+1.42*crouch;
@@ -349,7 +402,10 @@
       head.rotation.set(0,-.06-.08*crouch,angle*.54+.052*Math.sin(.91*t));
       // At the pier the hands reach the two levers on the fixed console.
       helm.visible=post.visible=!atCrane;
-      helm.position.set(atCrane ? .40 : .32-.017*crouch,0,(atCrane ? .795 : .943)+z);
+      // Use the cabin's physical hub for the arms, independent of knee bend.
+      helm.rotation.y=consoleTilt ?? -.24;
+      if(consoleTilt!==null)helm.position.set(.32,0,.941);
+      else helm.position.set(atCrane ? .40 : .32-.017*crouch,0,(atCrane ? .795 : .943)+z);
       post.position.x=helm.position.x+.091;
       post.scale.z=helm.position.z/.943;
       wheel.rotation.x=angle*1.96;
@@ -376,22 +432,32 @@
     }
     // Solve in the same local space as the rod, including the reel's rotation.
     // A small shift of weight keeps both hands within reach through the cast.
-    function angling(t,pitch,load,wind){
+    function angling(t,pitch,load,wind,yaw=0,rise=0){
       helm.visible=post.visible=false;
       body.rotation.y=0;
-      const knee=.33+.16*load+.024*Math.sin(2*t);
-      const z=stride(legL,-.45*knee,knee);
-      stride(legR,-.55*knee,knee);
-      body.position.set(.028,0,z);
-      torso.rotation.set(-.028,.165-.041*load+.012*Math.sin(t*1.5),-.065);
-      head.rotation.set(.02,.041-.28*pitch,.04+.034*Math.sin(t));
+      // Fold at the hips over the 365 mm sling. As the knees straighten,
+      // move the pelvis over the planted ankles, keeping both soles level.
+      const lean=Math.sin(Math.PI*rise),hip=-1.382+1.337*rise;
+      const shin=.118-.073*rise+.24*lean,knee=shin-hip;
+      const drop=stride(legL,hip,knee);
+      stride(legR,hip,knee);
+      const shift=.3366*(Math.sin(hip)+Math.sin(1.382))+.30*(Math.sin(shin)-Math.sin(.118));
+      body.position.set(.028+shift,0,0);
+      torso.rotation.set(-.028-.10*yaw,.165-.041*load+.012*Math.sin(t*1.5)+.24*lean-.14*rise,yaw-.065);
+      head.rotation.set(.02,.041-.28*pitch-.15*lean,.04+.034*Math.sin(t));
       const c=Math.cos(pitch),s=Math.sin(pitch);
-      wrist.set(.347+.054*c,-.061,.943+.054*s);
+      const u=Math.cos(yaw),v=Math.sin(yaw),right=.347+.054*c;
+      wrist.set(shift+right*u+.061*v,right*v-.061*u,.943+.054*s);
+      if(rise)wrist.lerp(upper.set(shift+.078,-.205,.627),rise);
       reachFor(armR);
       const x=.002+.058*Math.sin(wind),h=-.108+.058*Math.cos(wind);
-      wrist.set(.347+c*x-s*h,.104,.943+s*x+c*h);
+      const left=.347+c*x-s*h;
+      wrist.set(shift+left*u-.104*v,left*v+.104*u,.943+s*x+c*h);
+      if(rise)wrist.lerp(upper.set(shift+.078,.205,.627),rise);
       reachFor(armL);
+      // The rod and G1 share this vertical translation in the pier scene.
+      return drop;
     }
-    return {root:rig,body,legL,legR,torso,armL,armR,head,helm,post,wheel,walk,swim,jump,steer,ride,angling,ready};
+    return {root:rig,body,legL,legR,torso,armL,armR,head,helm,post,wheel,resetPose,walk,swim,jump,steer,ride,angling,ready};
   };
 })(window);

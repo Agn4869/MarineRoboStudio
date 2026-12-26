@@ -1,73 +1,169 @@
 #fishBag[hidden],#catchNotice[hidden],#cardCabinet:not([open]){display:none!important}
 #fishBag{gap:6px}
 #catchNotice{position:fixed;top:20%;left:50%;transform:translateX(-50%);padding:12px 20px;z-index:14;pointer-events:none;font-size:14px;border-radius:12px;color:#ffe0a1;background:#071b2cf5;border:1px solid #eac57277;box-shadow:0 6px 24px #03172940;white-space:nowrap}
-#cardCabinet{--line:#d0faff29;--sea:#8bf5de;--muted:#b3cfd8;color:#effafd;background:radial-gradient(ellipse at 15% 0%,#134251,#0b2635 50%,#071d29);width:min(850px,96vw);padding:0;max-height:94dvh;overflow:auto;border:1px solid #76a6af80;border-radius:21px;box-shadow:0 26px 95px #02151fc9;font-size:14px;line-height:1.5;position:fixed;inset:0;margin:auto;user-select:none}
-#cardCabinet::backdrop{background:#03141f70;backdrop-filter:blur(7px)}
-#cardCabinet button{color:inherit;font:inherit;cursor:pointer;background:#a6e4fc0b;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-height:0;transition:background .16s,transform .16s,box-shadow .16s}
-#cardCabinet button:hover{background:#8ee9df21}
-#cardCabinet :is(.cardHead,.cardFoot){display:flex;gap:18px;padding:15px 23px;align-items:center;font-size:13px;color:var(--muted)}
-#cardCabinet .cardHead{border-bottom:1px solid var(--line)}
-#cardCabinet .cardFoot{border-top:1px solid var(--line);justify-content:space-between}
-#cardCabinet .cardHead h2{font-size:20px;color:white;margin:0;white-space:nowrap;letter-spacing:.04em;font-weight:600}
-#cardCabinet .cardHead button{margin-left:auto;line-height:20px;font-size:23px;padding:5px 9px}
-#cardCabinet .cardMain{background:#87f0d2;color:#062333;font-weight:700;white-space:nowrap;padding:10px 18px}
-#cardCabinet .cardMain:hover{background:#b3f9e6}
-#cardCabinet .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:18px 14px;max-height:55dvh;overflow:auto;padding:24px}
-#cardCabinet .noCatch{grid-column:1/-1;padding:14px;text-align:center;line-height:1.85;color:var(--muted)}
-#cardCabinet .noCatch b{display:block;margin:9px auto;color:#fff;font-size:17px}
-#cardCabinet .noCatch>div{width:194px;height:111px;margin:auto;mask-image:radial-gradient(ellipse,#000 49%,transparent 72%)}
-#cardCabinet .specimen{--rim:#799ca6;position:relative;display:flex;flex-flow:column;border:1px solid var(--rim);border-radius:13px;background:linear-gradient(150deg,#295263,#112e3b 60%);height:auto;min-width:0;overflow:hidden;box-shadow:0 5px 13px #03131e77;padding:4px;flex:0 1 146px;color:#fff}
-#cardCabinet .tier1{--rim:#76efd8}
-#cardCabinet .tier2{--rim:#f2bf6b;background:linear-gradient(135deg,#88613b,#523d24)}
-#cardCabinet .price{position:absolute;left:4px;top:4px;display:grid;place-items:center;background:#124777;border-radius:9px 2px 11px 2px;border:1px solid #a9d6ff9c;font-size:13px;width:22px;height:22px}
-#cardCabinet .cardImage{width:100%;aspect-ratio:1.64;overflow:hidden;border-radius:9px 9px 3px 3px}
-#cardCabinet .cardImage svg{width:100%;height:100%;display:block;stroke:none;fill:initial}
-#cardCabinet .facts{display:flex;align-items:center;justify-content:space-between;width:100%;padding:4px 4px 2px;font-size:13px;white-space:nowrap}
-#cardCabinet .facts strong,#cardCabinet .facts em{font:700 16px/1.1 ui-monospace,monospace;color:#ffd28b}
-#cardCabinet .facts em{color:#ff9e94}
-#cardCabinet .specimen small{font-size:11px;text-align:center;color:#dfedec;white-space:nowrap;padding:2px}
-#cardCabinet .cardField{background:radial-gradient(ellipse at 65% 46%,#41958449,transparent 75%)}
-#cardCabinet :is(.enemyLine,.playerLine){display:grid;grid-template-columns:130px 1fr;align-items:center;gap:10px;padding:9px 22px;min-height:clamp(94px,19dvh,148px)}
-#cardCabinet .enemyLine{border-bottom:1px dashed #b2d8ce40}
-#cardCabinet .opponent{color:#ffb6a2;background:#553738c9;text-align:center}
-#cardCabinet .playerLine>div:first-child{padding:0 16px;color:var(--sea);text-align:center}
-#cardCabinet .playerLine small{display:block;margin-top:5px}
-#cardCabinet .cardRow{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.5vw,15px);font-size:13px;color:var(--muted);min-width:0}
-#cardCabinet .cardField .specimen{flex-basis:clamp(86px,16dvh,132px)}
-#cardCabinet .hand{padding:0 16px 18px;min-height:66px}
-#cardCabinet button.specimen:hover{transform:translateY(-3px)}
-#cardCabinet .spent{opacity:.57;filter:saturate(.65)}
-#cardCabinet :is(.marked,.target){box-shadow:0 0 0 2px var(--sea),0 0 18px #90ffe247}
-#cardCabinet .verdict{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;backdrop-filter:blur(6px);background:#041c29c9}
-#cardCabinet .verdict>b{font-size:36px;color:#f7d99f;letter-spacing:.18em}
+#cardCabinet{
+ --gilt:#ecd097;--sea:#80ecdc;--muted:#abc7c7;
+ --serif:"STZhongsong","Songti SC",SimSun,serif;
+ --cw:min(18dvh,14vw,163px);
+ color:#f3ead2;background:#041427;width:min(1180px,96vw);height:min(872px,94dvh);
+ max-width:100vw;max-height:100dvh;padding:0;overflow:hidden;border:2px solid #ae8650;
+ border-radius:18px;box-shadow:0 0 0 3px #142339,0 0 0 4px #f1b87080,0 22px 95px #020817df;
+ font:14px/1.4 "Microsoft YaHei",sans-serif;position:fixed;inset:0;margin:auto;user-select:none;isolation:isolate
+}
+#cardCabinet::backdrop{background:#010e1c9e;backdrop-filter:blur(8px)}
+#cardCabinet *{box-sizing:border-box}
+#cardCabinet[open]{display:grid;grid-template-rows:8% 8% 1fr 10%}
+#cardCabinet.arena{grid-template-rows:8% 55% 9% 28%}
+#cardCabinet .ebbArt{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+#cardCabinet.catalog:before{content:"";position:absolute;inset:0;background:#041826b8;z-index:-1}
+#cardCabinet button{
+ color:inherit;font:inherit;cursor:pointer;background:#071c2eab;border:1px solid #b29b6a91;border-radius:7px;
+ padding:7px 15px;min-height:0;touch-action:manipulation
+}
+#cardCabinet button:focus-visible{outline:2px solid #8affeb;outline-offset:3px}
+#cardCabinet button:not(.specimen):hover{filter:brightness(1.27)}
+#cardCabinet button[aria-pressed=true]{border-color:#eac787;color:#ffdf9c;background:#74502552}
+#cardCabinet :is(.cardHead,.cardFoot,.tabs){display:flex;align-items:center;gap:13px;padding:0 3%;color:#e7dab9;min-width:0}
+#cardCabinet .cardHead{background:linear-gradient(180deg,#091523f9,#112e3d88);border-bottom:1px solid #b4965d83}
+#cardCabinet .cardHead h2{font:900 clamp(16px,2.6dvh,26px) var(--serif);color:#ffe1a4;letter-spacing:.12em;margin:0;white-space:nowrap;text-shadow:0 2px 0 #683d1b}
+#cardCabinet .cardHead h2:before{content:"✦";margin-right:10px;font-size:1.15em}
+#cardCabinet .cardHead span{margin-right:auto}
+#cardCabinet .cardHead button{font-size:13px;white-space:nowrap}
+#cardCabinet .cardHead .exitDuel{font:24px/1 Georgia;padding:3px 9px;color:#ffefcb;border-radius:50%}
+#cardCabinet .cardFoot{justify-content:space-between;font-size:clamp(12px,1.65dvh,15px);background:linear-gradient(90deg,#081c2e,#0b2639e8,#081c2e);border-block:1px solid #b6965d99;z-index:2}
+#cardCabinet .cardMain{font-weight:bold;color:#392710;white-space:nowrap;text-shadow:0 1px #ffe8ad;padding:10px 26px;border:2px ridge #fbd38b;border-radius:6px 17px;background:linear-gradient(175deg,#ffebaf,#d59547 78%,#e6b563);box-shadow:0 0 0 2px #392712,0 3px 0 #694925,0 5px 13px #010a15b5,inset 0 0 0 2px #77422077}
+#cardCabinet .tabs button{color:var(--muted);font-size:13px}
+#cardCabinet .seaMedal{margin-left:auto;color:var(--gilt)}
+#cardCabinet .shelf{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(130px,12vw,150px),1fr));grid-auto-rows:max-content;align-items:start;gap:24px 18px;padding:16px 4% 30px;align-content:start;scrollbar-color:#a18656 #081a28}
+#cardCabinet .noCatch{display:grid;justify-items:center;text-align:center;gap:14px;grid-column:1/-1;line-height:1.9;color:#d7e3d9;margin-top:5%}
+#cardCabinet .noCatch svg{max-width:205px;border-radius:50%;border:2px solid #daa95c}
+#cardCabinet .noCatch b{font:700 22px var(--serif);color:var(--gilt)}
+#cardCabinet .specimen{
+ --rim:#aabbbd;--flare:#f5eed3;--dark:#354858;
+ position:relative;display:flex;flex-direction:column;padding:4px;isolation:isolate;min-width:0;
+ border:0;background:linear-gradient(131deg,var(--flare),var(--rim) 13%,var(--dark) 30%,var(--rim) 54%,var(--flare) 71%,var(--dark) 91%,var(--rim));
+ border-radius:14px 14px 10px 10px;box-shadow:inset 0 0 0 1px #fff8d389,0 0 0 2px #071724,0 5px 0 #061220,0 12px 17px #0009;
+ color:#251e14;transition:transform .2s,box-shadow .2s,filter .2s;touch-action:none;outline:none
+}
+#cardCabinet .tier1{--rim:#42e0c7;--flare:#dbffe9;--dark:#145375}
+#cardCabinet :is(.tier2,.gilded){--rim:#ecad49;--flare:#fff4b4;--dark:#80391c}
+#cardCabinet .specimen:before{content:"";position:absolute;z-index:-1;inset:3px;border-radius:12px 12px 7px 7px;box-shadow:inset 0 0 0 1px #44301f,inset 0 -14px 14px #8b572d44;background:radial-gradient(ellipse,#ffefbe 10%,#d6b47c 96%)}
+#cardCabinet .specimen:after{content:"✦";position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);color:var(--rim);text-shadow:0 1px #1b1a0b,1px 0 #1b1a0b,-1px 0 #1b1a0b}
+#cardCabinet .cardImage{position:relative;overflow:hidden;border:2px solid #1c2630;box-shadow:0 0 0 1px var(--rim);border-radius:11px 11px 21% 21%/12px 12px 10% 10%;width:100%;aspect-ratio:1.5;pointer-events:none;flex:1;min-height:0;background:#164860}
+#cardCabinet .cardImage::after{
+ content:"";inset:0;position:absolute;border:1px solid #eac48673;border-radius:inherit;
+ box-shadow:inset 0 -8px 12px #02142471,inset 0 3px 5px #0718266b;
+ background:url("data:image/svg+xml,%3Csvg viewBox='0 0 168 110' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cg stroke='%23ebd399' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath opacity='.7' d='M5 28Q12 7 63 5L75 5L84 1L93 5Q157 4 163 28M2 77Q5 95 12 98Q19 101 23 96Q19 93 18 97Q25 106 55 106M166 77Q163 95 156 98Q149 101 145 96Q149 93 150 97Q143 106 113 106'/%3E%3Cpath d='M56 3H70L76 7L84 3L92 7L98 3H112M3 64L5 76L3 84M165 64L163 76L165 84'/%3E%3Cpath d='M84 1L80 7L84 12L88 7Z' fill='%23568b88'/%3E%3C/g%3E%3C/svg%3E") center/100% 100%;
+}
+#cardCabinet .price,#cardCabinet .facts :is(strong,em){
+ display:grid;place-items:center;height:1.69em;width:1.69em;color:white;text-shadow:0 2px 2px #112;
+ background:radial-gradient(circle at 38% 19%,#99fcff,#097acc 45%,#163775 76%);font:bold clamp(14px,2.1dvh,20px)/1 Georgia;
+ border-radius:50%;box-shadow:0 0 0 1px #47331d,0 2px 4px #16130acc,inset 0 0 0 2px #f2d291;position:absolute;left:-5px;top:-5px;z-index:2
+}
+#cardCabinet .facts{position:relative;width:100%;display:grid;place-items:center;min-height:24px;height:19%;max-height:35px;background:linear-gradient(#604b39,#2b221c 22%,#30221e 67%,#514332);color:#fce7ab;font:bold clamp(13px,1.94dvh,18px)/1 var(--serif);border-block:1px solid #debd80;border-radius:3px;margin-top:-3px;white-space:nowrap}
+#cardCabinet .facts b:before,#cardCabinet .facts b:after{content:"✥";font-size:.6em;color:var(--rim);margin-inline:5px;vertical-align:middle}
+#cardCabinet .facts :is(strong,em){top:50%;transform:translateY(-50%);left:-7px;background:radial-gradient(circle at 34% 17%,#ffd377,#b66522 57%,#562f11);font-size:.95em}
+#cardCabinet .facts em{left:auto;right:-7px;background:radial-gradient(circle at 35% 12%,#ff957b,#ad2836 52%,#5b1624)}
+#cardCabinet .spell{display:none}
+#cardCabinet .ability{position:absolute;right:4px;top:5px;padding:2px 6px;background:#071b2fdb;color:#f4dda4;border:1px solid var(--rim);border-radius:7px 7px 2px 7px;font:600 11px/1.45 sans-serif;letter-spacing:.04em}
+#cardCabinet .skillDesc{min-height:2.9em;text-align:center;display:grid;place-items:center;margin:3px 2px 1px;color:#47321a;font:600 clamp(10px,1.38dvh,12px)/1.28 sans-serif}
+#cardCabinet .shelf .specimen{width:100%;height:clamp(186px,17vw,219px);touch-action:pan-y}
+#cardCabinet .specimen small{font-size:11px;margin:1px auto 5px;color:#70461f}
+#cardCabinet .cardField{display:grid;grid-template-rows:1fr 1fr;min-height:0;padding:0 3%}
+#cardCabinet :is(.playerLine,.enemyLine){display:grid;grid-template-columns:19% 62% 19%;align-items:center;justify-items:center;min-height:0;position:relative}
+#cardCabinet .remaining:before{content:"✦";color:#ffe09d;position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:11px}
+#cardCabinet .remaining:after{content:"";position:absolute;inset:4px;border:1px solid #c8a86999;border-radius:40% 10%}
+#cardCabinet .remaining{position:relative}
+#cardCabinet .remaining small{color:#e4dac4}
+#cardCabinet .hero{display:grid;place-items:center;padding:0;border:0;background:none;position:relative;isolation:isolate;align-content:center}
+#cardCabinet .portrait{border-radius:50%;width:min(14dvh,11vw,126px);height:auto;aspect-ratio:1;overflow:hidden;padding:3px;background:linear-gradient(135deg,#fff5ae,#a26328,#fad480,#724024);box-shadow:0 0 0 2px #171316,0 0 0 4px #b18c50,0 8px 27px #000b}
+#cardCabinet .portrait svg{width:100%;height:100%;border-radius:50%}
+#cardCabinet .hero>span{padding:4px 21px;min-width:76px;letter-spacing:.12em;font:700 clamp(12px,1.85dvh,17px)/1 var(--serif);border:1px solid #d0a360;background:linear-gradient(#1e3b4c,#081d32);margin-top:-8px;border-radius:7px;box-shadow:0 4px #031422}
+#cardCabinet .hero b{position:absolute;right:-12px;bottom:17%;border:1px solid #ffb184;border-radius:18px;padding:2px 8px;font:bold clamp(12px,1.9dvh,17px) Georgia;background:linear-gradient(#ce4743,#7a1926);box-shadow:0 2px 4px #020f19}
+#cardCabinet .cardRow{display:flex;align-items:center;justify-content:center;gap:min(2vw,24px);position:relative;color:#b8dad9;min-height:0;min-width:0;width:100%;height:100%}
+#cardCabinet .berths{display:flex;position:absolute;inset:0;z-index:-1;justify-content:center;align-items:center;gap:min(2vw,24px)}
+#cardCabinet .berths i{display:grid;place-items:center;width:var(--cw);height:76%;max-height:155px;font:38px Georgia;color:#a4edea59;border:1px solid #b3ebcc46;border-radius:50% 50% 17% 17%/28% 28% 14% 14%;background:#02142328;box-shadow:0 0 0 4px #92dccc09,inset 0 0 24px #030f208a}
+#cardCabinet .onBoard{width:var(--cw);height:81%;max-height:165px}
+#cardCabinet .onBoard .facts{margin-bottom:2px}
+#cardCabinet .remaining{background:radial-gradient(circle at center,#0a2a40 0 34%,#bb905e 35% 36%,transparent 37%),repeating-conic-gradient(from 30deg,#436373 0 1deg,#13344a 1deg 15deg);width:min(6vw,8dvh);height:min(8vw,11dvh);box-shadow:2px 2px 0 1px #26343f,4px 4px 0 1px #ecbc71,6px 8px 6px #02151c;border:2px solid #dbbb78;display:grid;align-content:center;justify-items:center;transform:rotate(9deg);border-radius:6px;color:#ffeda5}
+#cardCabinet .remaining b{font:700 clamp(16px,2.5dvh,24px) Georgia}
+#cardCabinet .remaining small{font-size:11px}
+#cardCabinet .hand{gap:min(1.35vw,17px);padding:0 12px 5px;align-items:center;background:linear-gradient(transparent,#05152277)}
+#cardCabinet .hand .specimen{width:min(var(--cw),14.3%);height:88%;max-height:221px}
+#cardCabinet .hand .specimen:not(.playable){filter:brightness(.78) saturate(.77)}
+#cardCabinet .specimen.playable{box-shadow:0 0 0 2px #91ffe7,0 0 23px #38e1c58a,0 9px 11px #04131c}
+#cardCabinet .specimen.spent{filter:brightness(.71) saturate(.67)}
+#cardCabinet .specimen.icy{filter:hue-rotate(22deg) brightness(1.27)}
+#cardCabinet .specimen.marked,#cardCabinet .suggest{box-shadow:0 0 0 3px #f8df84,0 0 23px #ffcb53;transform:translateY(-4px)}
+#cardCabinet :is(.aimAt,.target,.landing),#cardCabinet.aiming .enemyLine .hero{filter:drop-shadow(0 0 8px #ffae4b)}
+#cardCabinet.dragging .playerLine,#cardCabinet.aiming .enemyLine{background:radial-gradient(ellipse,#48d7c733,transparent 74%);outline:1.5px dashed #7fe9dcaa;border-radius:25px}
+#cardCabinet .landing{box-shadow:inset 0 0 38px #ffc26e72;outline:2px solid #ffda99!important;border-radius:14px}
+#cardCabinet .carried{opacity:.38;filter:none}
+#cardCabinet .ghost{position:absolute;pointer-events:none;top:0;left:0;z-index:12;box-shadow:0 0 30px #b4ffe8,0 26px 27px #020915d9;transition:none}
+#cardCabinet .ghost *{pointer-events:none}
+#cardCabinet .advice{color:#ffe798}
+#cardCabinet .energy{font-weight:bold;color:#a1f7ea;white-space:nowrap}
+#cardCabinet .pips{display:flex;gap:6px;margin:5px 2px}
+#cardCabinet .pips i{width:9px;height:9px;transform:rotate(45deg);border:1px solid #68969d;background:#071b2d}
+#cardCabinet .pips i.spark{background:linear-gradient(135deg,#f8ffff,#08dffc 46%,#1d76cd);box-shadow:0 0 9px #13e6fa}
+#cardCabinet .pips i.empty{border-color:#1fc1db}
+#cardCabinet .verdict{position:absolute;inset:0;z-index:13;background:#03121eed;color:#f1e9d7;text-align:center;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:15px;padding:24px;overflow:auto;backdrop-filter:blur(7px)}
+#cardCabinet .verdict>b{font:bold 34px var(--serif);color:var(--gilt)}
+#cardCabinet .verdict p{max-width:490px;margin:0;line-height:1.8}
+#cardCabinet .guide p{text-align:left}
 #cardCabinet .verdict button{margin:6px}
-@media(max-width:650px){
- #cardCabinet :is(.cardHead,.cardFoot){padding:12px;gap:7px;font-size:11px}
- #cardCabinet .cardHead h2{font-size:16px}
- #cardCabinet .cardRow{gap:4px;font-size:11px}
- #cardCabinet .hand{justify-content:flex-start;padding:4px 8px 12px;overflow-x:auto}
- #cardCabinet .hand .specimen{flex:0 0 112px}
- #cardCabinet .shelf{padding:13px;gap:11px}
- #cardCabinet :is(.enemyLine,.playerLine){padding:5px;grid-template-columns:72px 1fr;gap:3px;font-size:12px;min-height:112px}
- #cardCabinet .opponent,#cardCabinet .playerLine>div:first-child{padding:5px 2px}
- #cardCabinet .facts{font-size:10px;padding:3px 0}
- #cardCabinet .facts strong,#cardCabinet .facts em{font-size:12px}
- #cardCabinet .price{font-size:10px;width:16px;height:17px}
+#cardCabinet :is(.prize,.detailArt){width:min(42dvh,67vw);border:2px solid #ccad74;border-radius:72% 72% 15px 15px /20% 20% 15px 15px;overflow:hidden}
+#cardCabinet .impact{position:absolute;z-index:14;pointer-events:none;font-size:24px;font-weight:bold;text-shadow:0 3px 5px #030710}
+#cardCabinet .impact b{display:block;animation:ebbRise .8s both}
+#cardCabinet .impact i{position:absolute;top:0;left:0;width:4px;height:17px;border-radius:50%;background:currentColor;animation:ebbLight .63s both}
+#cardCabinet .surge{position:absolute;z-index:4;background:linear-gradient(90deg,transparent,#051524f2,transparent);padding:10px 15%;left:50%;top:32%;font:700 24px var(--serif);color:#ffdf8d;pointer-events:none;white-space:nowrap;animation:ebbSurge 1.1s both}
+#cardCabinet.played .playerLine .specimen:last-of-type{animation:ebbDeal .37s both}
+#cardCabinet.invalid .cardFoot span{color:#ffc599}
+@keyframes ebbRise{from{transform:translate(-50%,-5px) scale(.48)}35%{transform:translate(-50%,-44px) scale(1.6)}to{opacity:0;transform:translate(-50%,-77px)}}
+@keyframes ebbDeal{from{opacity:.1;transform:translateY(15vh) scale(1.14) rotate(9deg)}to{opacity:1;transform:none}}
+@keyframes ebbLight{from{transform:rotate(var(--deg)) translateY(4px)}to{opacity:0;transform:rotate(var(--deg)) translateY(98px) scale(.5)}}
+@keyframes ebbSurge{0%,100%{opacity:0;transform:translate(-50%,12px)}20%,76%{opacity:1;transform:translate(-50%,0)}}
+@media(hover:hover){#cardCabinet .specimen:not(.carried):hover{transform:translateY(-5px);filter:brightness(1.09);z-index:3}#cardCabinet .hand .specimen:hover{transform:translateY(-14%) scale(1.13);z-index:6}}
+@media(max-width:720px){
+ #cardCabinet{width:99vw;height:97dvh;--cw:min(25vw,16dvh);font-size:12px}
+ #cardCabinet :is(.cardHead,.cardFoot,.tabs){padding:0 10px;gap:7px}
+ #cardCabinet .cardHead h2{letter-spacing:0}
+ #cardCabinet .cardHead h2:before{display:none}
+ #cardCabinet .cardHead button,#cardCabinet .tabs button{font-size:12px;padding:5px 8px}
+ #cardCabinet .cardMain{padding:7px 10px;font-size:12px}
+ #cardCabinet .shelf{grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:20px 16px;padding:12px}
+ #cardCabinet .remaining{display:none}
+ #cardCabinet .cardField{padding:0 1%}
+ #cardCabinet :is(.enemyLine,.playerLine){grid-template-columns:20% 80%}
+ #cardCabinet .portrait{width:min(15vw,12vh)}
+ #cardCabinet .hero>span{padding:4px 9px;min-width:0;font-size:12px}
+ #cardCabinet .hero b{font-size:11px;right:-6px;padding:2px 4px}
+ #cardCabinet .onBoard{height:min(25vw,15dvh)}
+ #cardCabinet .facts{font-size:12px}
+ #cardCabinet .facts b:before,#cardCabinet .facts b:after{display:none}
+ #cardCabinet .facts :is(em,strong){font-size:10px}
+ #cardCabinet .pips{gap:4px}
+ #cardCabinet .pips i{width:6px;height:6px}
+ #cardCabinet .hand{gap:6px;flex-wrap:wrap;align-content:center}
+ #cardCabinet .hand .specimen{height:min(37vw,20vh);width:27.8%}
+ #cardCabinet .hand:has(.specimen:nth-child(4)) .specimen{height:44%}
+ #cardCabinet .hand:has(.specimen:nth-child(4)) .skillDesc{display:none}
+ #cardCabinet .ability{font-size:10px}
+ #cardCabinet .cardFoot{font-size:11px}
  #fishBag span{display:none}
 }
-#cardCabinet .ability{position:absolute;top:6px;right:4px;font:600 10px/1.5 system-ui;font-style:normal;letter-spacing:.04em;color:#c0f4ec;border-radius:6px;padding:1px 5px;background:#0c2d39ed}
-#cardCabinet .skillDesc{margin:2px 2px 3px;padding:3px 5px;border-radius:6px;background:#071e29a8;font:400 10.5px/1.35 'Microsoft YaHei UI',sans-serif;color:#cde7ed;text-align:center;min-height:28px;display:flex;align-items:center;justify-content:center}
-#cardCabinet .gilded{--rim:#f8cc74;background:linear-gradient(125deg,#967039,#493623)}
-#cardCabinet .playerHp{padding:5px 2px;border-color:transparent;color:var(--sea)}
-#cardCabinet .cardHead button[data-action=rules]{font-size:12px;line-height:20px}
-#cardCabinet .cardHead button[data-action=close]{margin-left:0}
-#cardCabinet.catalog .cardHead button{margin-left:auto}
-#cardCabinet .guide{position:fixed;inset:0;max-width:100%;padding:18px;overflow:auto;background:#071e2df7}
-#cardCabinet .guide p{margin:0;max-width:470px;font-size:14px;line-height:1.7}
-#cardCabinet .seaMedal{display:flex;gap:14px;margin:15px 22px 0;padding:10px 16px;border-radius:12px;align-items:center;color:#ffdc97;background:linear-gradient(90deg,#f9b96822,#f7d09905);border:1px solid #ffcb6852}
-#cardCabinet .seaMedal svg{width:48px;height:48px;stroke:currentColor;stroke-width:1.6;fill:none}
-#cardCabinet .seaMedal path{fill:#d5ac57}
-#cardCabinet .seaMedal span{display:block;font-size:12px;color:#c7dfe3;margin-top:5px}
+@media(max-height:610px){
+ #cardCabinet.arena{height:98dvh;grid-template-rows:10% 53% 11% 26%}
+ #cardCabinet .hand .skillDesc{display:none}
+ #cardCabinet .facts{font-size:11px;min-height:17px}
+ #cardCabinet .facts :is(em,strong){font-size:10px}
+ #cardCabinet .verdict{justify-content:flex-start}
+ #cardCabinet .cardMain{padding:4px 10px}
+ #cardCabinet .specimen .price{font-size:11px}
+ #cardCabinet .ability{font-size:9px}
+}
+@media (max-width:930px) or (max-height:700px){#cardCabinet .facts b:before,#cardCabinet .facts b:after{display:none}}
+@media(prefers-reduced-motion:reduce){#cardCabinet *{animation-duration:.01s!important;transition:none!important}}
 #voyageLog{width:262px;color:#f3f8fc;background:linear-gradient(130deg,#0a2735f5,#071f2cde);border:1px solid #c2f4eb36;border-radius:14px;box-shadow:0 5px 24px #06192328;backdrop-filter:blur(14px);overflow:hidden}
 #voyageLog[hidden],#logPage[hidden],#logAward[hidden],body:is(.hoist-mode,.angling-mode,.room-view,.trip-mode,.chart-open,.clean,.instruments) #voyageLog,body:has(#hud:not([hidden])) #voyageLog{display:none!important}
 #voyageLog:has(#logFold[aria-expanded=false]){width:179px}

@@ -35,34 +35,112 @@
       load:null,job:null,placed:0,message:'',notice:0};
     const reach=(yaw)=>Math.min(5.45,4.76/Math.cos(yaw),
       Math.sin(yaw)<0 ? -3.56/Math.sin(yaw) : 2.08/Math.sin(yaw));
+    const top=b=>b.z+.18+b.h;
     const align=b=>b.h+.18+.54;
-    const pickLevel=b=>deck+align(b);
+    const ceiling=r=>poseAt(r).tip.z-.75;
+    const exposed=b=>b!==state.load&&!boxes.some(q=>q!==state.load&&q!==b&&q.z>b.z&&gap(q,b)<.01);
     const nearest=items=>items.reduce((best,b)=>!best||gap(state,b)<gap(state,best)?b:best,null);
-    const height=()=>state.z-(state.load?align(state.load):.165)-deck;
-    const clear=(p,b=state.load)=>boxes.every(q=>b===q||Math.abs(p.x-q.x)>1.31||Math.abs(p.y-q.y)>1.26);
+    const overlaps=(p,b)=>Math.abs(p.x-b.x)<1.31&&Math.abs(p.y-b.y)<1.26;
+    const clear=(p,b=state.load)=>boxes.every(q=>b===q||!overlaps(p,q));
     const legal=p=>{
-      const q=polar(p.x,p.y);
-      // atan2/hypot round trips at a hard stop can differ by a few ulps.
-      const eps=1e-8;
+      const q=polar(p.x,p.y), eps=1e-8;
       return q.yaw>=-1.40-eps && q.yaw<=.62+eps && q.radius>=2.39-eps && q.radius<=reach(q.yaw)+eps;
     };
+    // The timber skids straddle the lifting eyes. Only a centred stack
+    // has a bearing surface. Partial overlaps are never treated as a floor.
+    function landing(p){
+      const base=boxes.find(b=>exposed(b)&&gap(p,b)<=.28);
+      const {x,y}=base||p;
+      const dest={x,y,z:base?top(base):deck,base};
+      if(!legal(dest))dest.error='超出吊臂范围，请向内选点';
+      else if(nearLamp(dest))dest.error='请避开甲板灯柱';
+      else if(!base&&!clear(dest))dest.error='木箱边缘重叠，请点箱顶叠放或移到空地';
+      else if(state.load&&dest.z+align(state.load)+.16>ceiling(polar(x,y).radius))
+        dest.error='这里吊臂净高不足，请在靠近吊机处堆叠';
+      return dest;
+    }
     function warn(message){state.message=message;state.notice=1.65;return false;}
-    function aim(index){
-      const load=state.load;
-      const dest=load?slots[index]:boxes[index];
+    // Plan each outer leg towards the inner arc. At the edge of the work
+    // area a radial shortcut can run through the side of a tall stack.
+    // Test both directions along the arc and take the first clear approach.
+    function approach(point,inner,required){
+      const r=point.radius;
+      if(r<=inner||ceiling(r)>=required)return [];
+      let limit=inner,hi=r;
+      for(let i=0;i<12;i++){
+        const mid=(limit+hi)/2;
+        if(ceiling(mid)>=required)limit=mid;else hi=mid;
+      }
+      const safe=(radius,yaw)=>{
+        if(yaw< -1.4||yaw>.62||radius>reach(yaw)+1e-8)return false;
+        const p=position(radius,yaw);
+        return !nearLamp(p)&&lowerLimit(p)+.035<=ceiling(radius);
+      };
+      // Go in as far as possible before slewing, leaving room for the
+      // corner of the pallet. Below limit all azimuths have headroom.
+      let pivot=r;
+      while(pivot>limit&&safe(pivot-.04,point.yaw))pivot-=.04;
+      if(pivot<=limit)return [];
+      pivot=Math.min(r,pivot+.08);
+      const directions=[-1,1];
+      for(let step=1;directions.length;step++){
+        for(let i=directions.length-1;i>=0;i--){
+          const yaw=point.yaw+directions[i]*step*.018;
+          if(!safe(pivot,yaw)){directions.splice(i,1);continue;}
+          let radius=pivot;
+          while(radius>limit&&safe(radius,yaw))radius-=.04;
+          if(radius<=limit)return [
+            {radius:pivot,yaw:point.yaw},{radius:pivot,yaw},{radius:inner,yaw}
+          ];
+        }
+      }
+      return null;
+    }
+    function start(dest){
       if(!dest||!legal(dest))return warn('超出作业范围');
-      if(load&&!clear(dest))return warn('此处有货物，请选择空位');
-      const onSpot=gap(state,dest)<.035;
-      state.job={dest,index,drop:!!load,phase:onSpot?'lower':'clear',...polar(dest.x,dest.y)};
+      if(dest.error)return warn(dest.error);
+      const target=polar(dest.x,dest.y);
+      const waypoints=[];
+      // A tall load can pass above a stack with the jib retracted, yet
+      // run out of headroom on the outer arc. Slew on the inside in that case.
+      const outer=Math.max(state.radius,target.radius);
+      const required=travelHeight();
+      if(required>ceiling(outer)||dest.y>-30.12||state.y>-30.12){
+        const radius=Math.min(3.1,state.radius,target.radius);
+        const from=approach(state,radius,required),to=approach(target,radius,required);
+        if(!from||!to)return warn('吊臂净高不足，请换个方向再试');
+        if(!from.length)from.push({yaw:state.yaw,radius});
+        if(!to.length)to.push({yaw:target.yaw,radius});
+        waypoints.push(...from,...to.reverse());
+      }
+      waypoints.push(target);
+      state.job={dest,drop:!!state.load,phase:gap(state,dest)<1e-6?'lower':'clear',waypoints};
       state.notice=0;
       return true;
     }
+    function place(x,y){
+      if(!state.load||state.job)return false;
+      return start(landing({x,y}));
+    }
+    // Keep numeric bay commands unambiguous for scripted transfers.
+    // Point, touch and keyboard use actual world coordinates instead.
+    function aim(index){
+      if(state.job)return false;
+      if(state.load){
+        const slot=slots[index];
+        if(!slot||!clear(slot))return warn('货位已占用');
+        return place(slot.x,slot.y);
+      }
+      const box=boxes[index];
+      if(!box||!exposed(box))return warn('请先吊走上面的木箱');
+      return start(box);
+    }
     function action(){
       if(state.job){state.job=null;return warn('已制动 · 可重新选点');}
-      const list=state.load?slots:boxes;
-      const choice=nearest(list);
-      if(gap(state,choice)>.53)return warn(state.load?'请对准空货位，或点选空位':'请对准木箱，或点选箱号');
-      return aim(list.indexOf(choice));
+      if(state.load)return place(state.x,state.y);
+      const box=nearest(boxes.filter(exposed));
+      if(!box||gap(state,box)>.53)return warn('请对准木箱，或点选箱号');
+      return aim(box.i);
     }
     function follow(){
       const d=state;
@@ -73,80 +151,130 @@
         cargo[b.i][0]=b.x;cargo[b.i][1]=b.y;
       }
     }
-    // Elevate before traversing. Compare the complete crate footprint, so
-    // travelling over its neighbour cannot lower a pallet through the stack.
-    function lowerLimit(){
-      if(state.load){
-        const b=state.load;
-        let floor=deck;
-        for(const q of boxes)if(q!==b&&Math.abs(q.x-state.x)<1.31&&Math.abs(q.y-state.y)<1.26)
-          floor=Math.max(floor,q.z+.18+q.h+.135);
-        return floor+align(b);
-      }
-      let z=deck+.18;
-      for(const q of boxes)if(Math.abs(q.x-state.x)<.78&&Math.abs(q.y-state.y)<.75)
-        z=Math.max(z,pickLevel(q));
+    function floorAt(p,load){
+      let floor=deck;
+      for(const b of boxes)if(b!==load&&(load?overlaps(p,b):
+          Math.abs(p.x-b.x)<.78&&Math.abs(p.y-b.y)<.75))floor=Math.max(floor,top(b));
+      return floor;
+    }
+    const height=()=>state.z-(state.load?align(state.load):.165)-floorAt(state,state.load);
+    function lowerLimit(p){
+      const floor=floorAt(p,state.load);
+      if(state.load)return floor+align(state.load)+(floor>deck ? .135 : 0);
+      return floor+(floor>deck ? .54 : .18);
+    }
+    // Swing above the highest stack. The cable shortens as the outreach
+    // increases, so limit the elevation by the actual moving sheave.
+    function travelHeight(){
+      let z=state.load?5.52:4.35;
+      for(const b of boxes)if(b!==state.load)
+        z=Math.max(z,top(b)+(state.load?align(state.load):.54)+.18);
       return z;
+    }
+    const travel=()=>Math.min(travelHeight(),ceiling(state.radius));
+    const position=(radius,yaw)=>({x:X+radius*Math.cos(yaw),y:Y+radius*Math.sin(yaw)});
+    const nearLamp=p=>p.x>28.76&&p.y>-30.12;
+    function traverse(yaw,radius,dt){
+      const d=state,p=position(radius,yaw);
+      const min=lowerLimit(p),max=ceiling(radius);
+      if(nearLamp(p)){
+        d.job=null;return warn('请收臂绕开灯柱');
+      }
+      if(min>max){
+        d.job=null;return warn('前方堆垛过高，请收臂绕行');
+      }
+      if(d.z<min||d.z>max){
+        d.z=towards(d.z,clamp(d.z,min,max),1.32*dt);
+        if(d.z<min||d.z>max)return false;
+      }
+      d.yaw=yaw;d.radius=radius;
+      return true;
     }
     function tick(dt,turn=0,extension=0,lift=0){
       const d=state;
       d.notice=Math.max(0,d.notice-dt);
       if(turn||extension||lift){d.job=null;d.notice=0;}
       const job=d.job;
-      const travel=d.load?5.52:4.35;
       if(job){
         if(job.phase==='clear'){
-          d.z=towards(d.z,travel,1.46*dt);
-          if(d.z===travel)job.phase='swing';
+          const z=travel();
+          d.z=towards(d.z,z,1.46*dt);
+          if(d.z===z)job.phase='swing';
         }else if(job.phase==='swing'){
-          d.yaw=towards(d.yaw,job.yaw,.64*dt);
-          d.radius=Math.min(reach(d.yaw),towards(d.radius,job.radius,1.58*dt));
-          if(d.yaw===job.yaw&&d.radius===job.radius)job.phase='lower';
+          const target=job.waypoints[0];
+          const yaw=towards(d.yaw,target.yaw,.64*dt);
+          traverse(yaw,Math.min(reach(yaw),towards(d.radius,target.radius,1.58*dt)),dt);
+          if(Math.abs(d.yaw-target.yaw)<1e-8&&Math.abs(d.radius-target.radius)<1e-8){
+            job.waypoints.shift();
+            if(!job.waypoints.length)job.phase='lower';
+          }
         }else if(job.phase==='lower'){
           const box=job.drop?d.load:job.dest;
-          d.yaw=towards(d.yaw,job.yaw,.42*dt);
-          d.radius=towards(d.radius,job.radius,dt);
-          const level=pickLevel(box);
+          const level=job.dest.z+align(box);
           d.z=towards(d.z,level,dt*1.13);
           follow();
-          if(d.z===level&&d.yaw===job.yaw&&d.radius===job.radius){
+          if(d.z===level){
             if(job.drop){
-              if(!clear(job.dest)){d.job=null;return warn('货位已占用');}
-              job.returned=box.bay===job.index;
+              job.returned=gap(box,d.origin)<.01&&Math.abs(box.z-d.origin.z)<.01;
               if(!job.returned)d.placed++;
-              box.bay=job.index;
+              box.bay=slots.findIndex(s=>gap(s,box)<.01);
               d.load=null;
-            }else d.load=box;
+            }else{
+              d.origin={x:box.x,y:box.y,z:box.z};
+              d.load=box;
+            }
             job.phase='raise';
           }
         }else{
-          const level=d.load?5.52:4.36;
+          const level=travel();
           d.z=towards(d.z,level,1.28*dt);
           if(d.z===level){
             d.job=null;
-            if(job.drop)warn(job.returned?'已放回原位':'已放稳 · 可继续吊运');
+            if(job.drop)warn(job.returned?'已放回原位':job.dest.base?'已叠放 · 可从顶层继续吊运':'已放稳 · 可继续吊运');
           }
         }
       }else if(turn||extension||lift){
         if(turn||extension){
-          if(d.z<travel-.001){
-            d.z=towards(d.z,travel,1.32*dt);
+          const z=travel();
+          if(d.z<z-.001){
+            d.z=towards(d.z,z,1.32*dt);
             warn('正在起升至横移高度');
           }else{
-            d.yaw=clamp(d.yaw+turn*dt*.54,-1.40,.62);
-            d.radius=clamp(d.radius+extension*dt*1.23,2.39,reach(d.yaw));
+            const yaw=clamp(d.yaw+turn*dt*.54,-1.40,.62);
+            traverse(yaw,clamp(d.radius+extension*dt*1.23,2.39,reach(yaw)),dt);
           }
         }
         follow();
-        const min=lowerLimit(),max=Math.min(5.78,poseAt(d.radius).tip.z-.99);
+        // A brake can stop during the last centimetres of a set-down.
+        // Resume at winch speed without snapping up to transit clearance.
+        const min=Math.min(d.z,lowerLimit(d)),max=ceiling(d.radius);
         const z=d.z+(turn||extension?Math.max(lift,0):lift)*dt*1.13;
-        if(z<min-.001)warn(d.load?'已到下限 · 对准货位后落箱':'已到下限 · 对准箱顶后挂钩');
+        if(z<min-.001)warn(d.load?'按空格落箱或叠放':'已到下限 · 对准箱顶后挂钩');
         d.z=clamp(z,min,max);
       }else return false;
       follow();
       return true;
     }
-    return {state,slots,boxes,aim,action,clear,legal,height,tick};
+    // Captain clearance is a vertical capsule in deck coordinates. Test the
+    // rotating access ladder in its own frame and the actual hoisted height.
+    function blocks(x,y,bottom=deck,top=bottom+1.35,pad=.2){
+      const dx=x-X,dy=y-Y;
+      if(bottom<3.28&&top>deck){
+        if(dx*dx+dy*dy<(.73+pad)**2)return true;
+        const c=Math.cos(state.yaw),s=Math.sin(state.yaw);
+        const u=Math.max(0,Math.abs(dx*c+dy*s+1.11)-.13);
+        const v=Math.max(0,Math.abs(dy*c-dx*s+.85)-.35);
+        if(u*u+v*v<pad*pad)return true;
+      }
+      for(const b of boxes){
+        if(bottom>=b.z+b.h+.21||top<=b.z)continue;
+        const u=Math.max(0,Math.abs(x-b.x)-.624);
+        const v=Math.max(0,Math.abs(y-b.y)-.585);
+        if(u*u+v*v<pad*pad)return true;
+      }
+      return false;
+    }
+    return {state,slots,boxes,aim,place,landing,exposed,top,action,clear,legal,height,tick,blocks};
   }
   global.createHoistDrive=makeDrive;
 
@@ -170,23 +298,20 @@
       for(const b of drive.boxes)crates[b.i].position.set(b.x,b.y,b.z);
     }
     sync();
-    // The two clear positions and each vacated pallet become landing bays.
+    // One projected footprint follows the pointer or the manually driven hook.
     const guides=new T.Group();
-    guides.name='Crane landing marks';guides.visible=false;pier.add(guides);
-    const guideMaterial=new T.MeshBasicMaterial({color:0xffbd3e});
-    const padGeometry=new T.BoxGeometry(.32,.055,.012);
-    const pads=drive.slots.map(({x,y})=>{
-      const pad=new T.Group();pad.position.set(x,y,deck+.012);
-      for(const a of [-1,1])for(const b of [-1,1]){
-        for(const upright of [false,true]){
-          const bar=new T.Mesh(padGeometry,guideMaterial);
-          bar.position.set(a*(upright ? .653 : .52),b*(upright ? .49 : .624),0);
-          if(upright)bar.rotation.z=Math.PI/2;
-          pad.add(bar);
-        }
-      }
-      guides.add(pad);return pad;
-    });
+    guides.name='Crane landing preview';guides.visible=false;pier.add(guides);
+    const corners=[];
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const x=a*.624,y=b*.585;
+      corners.push(x,y,0,x-a*.39,y,0,x,y,0,x,y-b*.39,0);
+    }
+    const outline=new T.BufferGeometry();
+    outline.setAttribute('position',new T.Float32BufferAttribute(corners,3));
+    const pad=new T.LineSegments(outline,new T.LineBasicMaterial({
+      color:0x76ffcc,depthTest:false,transparent:true,opacity:.95,depthWrite:false
+    }));
+    pad.renderOrder=31;guides.add(pad);
     const sight=new T.Mesh(new T.RingGeometry(.185,.218,28),new T.MeshBasicMaterial({
       color:0xffdc85,transparent:true,opacity:.93,depthTest:false,depthWrite:false
     }));
@@ -214,14 +339,20 @@
     const help=el('hoistHelp'),action=el('hoistLatch').querySelector('span');
     const labelZ=new T.Vector3(),touch=new Set(),buttons=Array.from(ui.querySelectorAll('[data-hoist]'));
     let active=false,exit,orbit=-2.12,pitch=.73,distance=10.9,drag=null,halted=false;
+    let hover=null;
     function choose(i){
       if(halted||d.job)return;
-      drive.aim(i);
+      const b=drive.boxes[i];
+      hover=null;
+      if(d.load)drive.place(b.x,b.y);
+      else drive.aim(i);
     }
-    const tags=drive.slots.map((_,i)=>{
+    const tags=drive.boxes.map((_,i)=>{
       const node=document.createElement('button');
       node.type='button';node.dataset.bay=i;
       node.onclick=()=>choose(i);
+      node.onpointerenter=()=>{hover=drive.boxes[i];};
+      node.onpointerleave=()=>{hover=null;};
       el('hoistTags').appendChild(node);
       return node;
     });
@@ -244,27 +375,31 @@
       set(readout[2],String(d.placed)+' 箱次');
       set(action,job?'制动':carrying?'落箱':'挂钩');
       const phase={clear:'起升避让',swing:'回转对位',lower:job?.drop?'下放货物':'下降挂钩',raise:job?.drop?'收回吊钩':'起吊木箱'};
-      const instruction=carrying?'点击空位落箱，或手动对位后按空格':'点击木箱自动起吊，或手动对位后按空格';
-      set(help,halted?'仿真已暂停 · 点击顶栏继续':job?phase[job.phase]+'  ·  空格制动':d.notice>0?d.message:instruction);
+      const target=carrying&&!job&&!halted?drive.landing(hover||d):null;
+      const instruction=carrying?'点空地落箱，点木箱叠放 · 空格在吊钩下方放置':'点击木箱起吊，或对准箱顶按空格';
+      const hint=target?.error||instruction;
+      set(help,halted?'仿真已暂停 · 点击顶栏继续':job?phase[job.phase]+'  ·  空格制动':d.notice>0?d.message:hint);
       for(const b of buttons)b.classList.toggle('held',keys.has('Key'+b.dataset.hoist.toUpperCase()));
       let under=deck;
-      for(const b of drive.boxes)if(b!==d.load&&Math.abs(b.x-d.x)<.6&&Math.abs(b.y-d.y)<.58)under=b.z+b.h+.19;
-      sight.position.set(d.x,d.y,under+.02);sight.visible=!job;
+      for(const b of drive.boxes)if(b!==d.load&&Math.abs(b.x-d.x)<.624&&Math.abs(b.y-d.y)<.585)
+        under=Math.max(under,drive.top(b));
+      sight.position.set(d.x,d.y,under+.02);sight.visible=!job&&!halted;
+      pad.visible=!!target&&drive.legal(target);
+      if(pad.visible){
+        pad.position.set(target.x,target.y,target.z+.025);
+        pad.material.color.setHex(target.error?0xff745c:target.base?0xffc35a:0x76ffcc);
+      }
       for(let i=0;i<tags.length;i++){
-        const node=tags[i],slot=drive.slots[i],b=drive.boxes[i];
-        const empty=drive.clear(slot);
-        pads[i].visible=empty;
-        const show=carrying?empty:!!b;
-        node.hidden=!show || !!job || halted;
+        const node=tags[i],b=drive.boxes[i];
+        node.hidden=!!job||halted||!drive.exposed(b);
         if(node.hidden)continue;
-        const item=carrying?slot:b;
-        labelZ.set(item.x,item.y,carrying?deck+.05:b.z+b.h+.26).project(camera);
+        labelZ.set(b.x,b.y,drive.top(b)+.09).project(camera);
         node.hidden=Math.abs(labelZ.x)>.97||Math.abs(labelZ.y)>.92||Math.abs(labelZ.z)>1;
-        const label=carrying?(i===d.load.bay?'归位':'放置'):String(i+1).padStart(2,'0');
+        const label=carrying?'叠放':String(i+1).padStart(2,'0');
         set(node,label);
-        node.title=carrying?'将木箱放到此处':'起吊木箱 '+label;
+        node.title=carrying?'对齐并放到这只木箱上':'起吊木箱 '+label;
         node.classList.toggle('drop',carrying);
-        node.classList.toggle('ready',gap(item,d)<.53);
+        node.classList.toggle('ready',carrying?target?.base===b:gap(b,d)<.53);
         node.style.left=(50+50*labelZ.x)+'%';node.style.top=(50-50*labelZ.y)+'%';
       }
     }
@@ -283,24 +418,37 @@
       const local=cast.ray.clone().applyMatrix4(new T.Matrix4().copy(turn.matrixWorld).invert());
       return local.intersectsBox(ladder)||local.intersectsBox(column)||cast.intersectObject(turn,true).length>0;
     }
+    const deckPlane=new T.Plane(new T.Vector3(0,0,1),-deck),point=new T.Vector3();
+    let view=null;
+    function hit(e,camera){
+      pointRay(e,camera);
+      // Ignore the suspended load. A click on any visible face of a
+      // stack selects the top pallet, even if its label is occluded.
+      const objects=crates.filter((_,i)=>drive.boxes[i]!==d.load);
+      const picked=cast.intersectObjects(objects,true)[0];
+      if(picked){
+        let group=picked.object;
+        while(group&&!crates.includes(group))group=group.parent;
+        const b=drive.boxes[crates.indexOf(group)];
+        if(b)return drive.boxes.find(q=>drive.exposed(q)&&gap(q,b)<.01);
+      }
+      return cast.ray.intersectPlane(deckPlane,point);
+    }
     function tap(e,camera){
       if(!active||d.job||halted)return;
-      pointRay(e,camera);
-      if(!d.load){
-        const hit=cast.intersectObjects(crates,true)[0];
-        if(hit)choose(crates.indexOf(hit.object.parent));
-      }else{
-        const v=new T.Vector3();
-        if(!cast.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),-deck),v))return;
-        const i=drive.slots.findIndex(s=>gap(v,s)<.794);
-        if(i>=0)choose(i);
-      }
+      const p=hit(e,camera);
+      hover=null;
+      if(!p)return;
+      if(d.load)drive.place(p.x,p.y);
+      else if(p.i!=null)choose(p.i);
     }
     function frame(dt,t,camera,keys,model,pos,paused){
       halted=paused||document.body.classList.contains('chart-open');
       if(halted){keys.clear();touch.clear();}
       const input=code=>Number(keys.has(code)||touch.has(code));
       const speed=keys.has('ShiftLeft')||keys.has('ShiftRight') ? .34 : 1;
+      view=camera;
+      if(halted||d.job||keys.size||touch.size)hover=null;
       const moved=!halted && drive.tick(dt*speed,input('KeyA')-input('KeyD'),input('KeyW')-input('KeyS'),input('KeyE')-input('KeyQ'));
       if(moved){sync();pendingShadow=true;}
       castAge+=dt;
@@ -320,7 +468,7 @@
     }
     return {
       get active(){return active;},
-      hitMachine,
+      hitMachine,blocks:drive.blocks,
       near(pos){return pos.z>1.5&&pos.z<2.25&&pos.x>22.2&&pos.y> -36&&Math.hypot(pos.x-X,pos.y-Y)<5.25;},
       enter(onExit){
         active=true;exit=onExit;ui.hidden=false;guides.visible=true;
@@ -329,7 +477,7 @@
       leave(){
         if(!active)return;
         active=false;exit=null;ui.hidden=true;guides.visible=false;
-        d.job=null;d.notice=0;drag=null;touch.clear();
+        d.job=null;d.notice=0;drag=null;touch.clear();hover=null;view=null;
         env.islandShadowsDirty=true;
         document.body.classList.remove('hoist-mode');
       },
@@ -338,7 +486,11 @@
       cancelDrag(){drag=null;},
       dragStart(e){drag={sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY};},
       dragMove(e){
-        if(!drag)return;
+        if(!drag){
+          if(view&&d.load&&!d.job&&!halted&&e.target.tagName==='CANVAS')hover=hit(e,view);
+          return;
+        }
+        hover=null;
         orbit-=(e.clientX-drag.x)*.005;
         pitch=clamp(pitch+(e.clientY-drag.y)*.005,.19,1.42);
         drag.x=e.clientX;drag.y=e.clientY;
@@ -347,7 +499,7 @@
         if(drag&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)tap(e,camera);
         drag=null;
       },
-      zoom(delta){distance=clamp(distance*Math.exp(delta*.001),6.2,17);},
+      zoom(delta){hover=null;distance=clamp(distance*Math.exp(delta*.001),6.2,17);},
       frame
     };
   };

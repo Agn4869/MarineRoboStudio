@@ -53,6 +53,7 @@
       this.slow = 0;
       this.start = null;
       this.frames = 0;
+      this.floor = 0.68;
     }
 
     // Carry the fractional phase across refreshes, e.g. 30 FPS on a 144 Hz display.
@@ -85,7 +86,14 @@
         this.slow = fps < target * 0.8 ? this.slow + 1 : 0;
         if (this.slow >= 2) {
           this.slow = 0;
-          this.scale = Math.max(0.68, this.scale - (fps < target * 0.56 ? 0.14 : 0.08));
+          // When a supersampled frame misses even half the target, waiting
+          // another 7 seconds at the old resolution makes input feel stuck.
+          // Bound the first correction and require sustained load to go lower.
+          const severe=fps<target*.56;
+          const step=severe && this.floor<.68 ? Math.min(.32,Math.max(.12,this.scale*(1-Math.sqrt(fps/target)))) :
+            severe ? .14 : .08;
+          const min=severe ? this.floor : Math.min(this.scale,.68);
+          this.scale=Math.max(min,this.scale-step);
         } else if (this.stable >= 4) {
           this.scale = Math.min(1, this.scale + 0.08);
           this.stable = 0;
@@ -103,6 +111,11 @@
         Math.sqrt(budget / (width * height)),
         maxEdge / Math.max(width, height)
       );
+      // Additional range for high-resolution profiles only. Never lower
+      // the previous floor on a small screen or when the switch is off.
+      const high=this.options.quality==='ultra'||this.options.quality==='fine';
+      this.floor=high ? Math.min(.68,Math.max(.45,Math.sqrt(1080000/(width*height))/ratio)) : .68;
+      this.scale=Math.max(this.scale,this.floor);
       return ratio * this.scale;
     }
   }

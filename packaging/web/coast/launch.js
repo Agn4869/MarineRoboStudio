@@ -119,9 +119,10 @@
     const batches = new Map(),
       colors = new Map();
     // Articulated fittings use their own local pivot rather than the hull batch.
-    let component = null;
+    let component = null, coarse = false;
+    const original=new Map(), placeholders=[];
     function add(g, c, m = trims) {
-      const batch = fine ? fittings : batches;
+      const batch = coarse ? original : fine ? fittings : batches;
       if (!component && !batch.has(m)) batch.set(m, { p: [], n: [], c: [], i: [] });
       const b = component || batch.get(m),
         a = g.attributes,
@@ -557,11 +558,7 @@
           pane([at(a, v), at(b, v), at(b + rake, t), at(a + rake, t)]);
         }
         panel([last,0],[end,0],[end,1],[last+slope,1]);
-        if (j === 0) {
-          bar(at(0.34, 0.055, 0.065), at(0.74, 0.491, 0.069), 0.014, black, trims);
-          bar(at(0.61, 0.161, 0.072), at(0.85, 0.837, 0.072), 0.016, black, trims);
-          bar(at(0.34, 0.055), at(0.34, 0.055, 0.082), 0.036, black, trims);
-        }
+
       }
       const belt = side([
         [-3.286, 1.314, 1.793],
@@ -603,6 +600,7 @@
       bar([1.75, 0.89 * s, 3.014], [1.75, 0.89 * s, 3.228], 0.044);
       bar([1.61, 0.89 * s, 3.245], [1.853, 0.89 * s, 3.245], 0.098, gun, trims, 0.146, 16);
       bar([1.86, 0.89 * s, 3.245], [1.878, 0.89 * s, 3.245], 0.118, white, bright, 0.118, 16);
+      coarse = true;
       // Two raked A-frame supports and crossing tension members.
       for (const x of [0.43, -1.247]) {
         bar([x, 0.754 * s, 3.07], [-0.464, 0.544 * s, 4.24], 0.052, grey, bright);
@@ -619,6 +617,7 @@
       box(-4.141, 0.92 * s, 1.502, 1.189, 0.608, 0.043, gun);
       box(-4.141, 0.92 * s, 1.542, 1.203, 0.632, 0.067, enamel, hull);
       for (const x of [-4.54, -3.769]) box(x, s * 1.232, 1.458, 0.058, 0.052, 0.12, steel, bright);
+      coarse = false;
       line(
         [
           [-5.356, 1.311 * s, 1.63],
@@ -722,6 +721,7 @@
       const a = (i * Math.PI) / 2 + 0.57;
       box(-3.443, -0.873 + 0.3 * Math.cos(a), 1.79 + 0.3 * Math.sin(a), 0.154, 0.157, 0.118, white, trims, 0, 0, a);
     }
+    coarse = true;
     // Radar reflector, scanner and optical turret.
     box(-0.443, 0, 4.234, 0.668, 1.442, 0.082, gun);
     box(-0.443, 0, 4.292, 0.653, 1.422, 0.036, enamel);
@@ -775,6 +775,7 @@
       for (const x of [-2.644, -1.315, -0.381, 0.456])
         bar([x, 1.064 * s, x < -1 ? 2.81 : 3.04], [x, 1.064 * s, x < -1 ? 3.019 : 3.227], 0.014);
     }
+    coarse = false;
     // Exterior details on the rear service deck and companionway.
     closeDetail(() => {
       cover(-4.498, 0, 1.105, 1.31, 0.972, 0.041, 0.095, gun);
@@ -784,6 +785,7 @@
           cover(x, 0.335 * s, 1.156, 0.147, 0.089, 0.009, 0.016, gun);
           bar([x - 0.066, 0.335 * s, 1.163], [x + 0.066, 0.335 * s, 1.163], 0.012);
         }
+        coarse = true;
         for (const x of [-4.519, -3.771]) {
           box(x, 0.617 * s, 1.479, 0.08, 0.039, 0.169, gun);
           box(x, 0.589 * s, 1.48, 0.063, 0.018, 0.115, steel, bright);
@@ -814,6 +816,7 @@
           s < 0 ? gun : 0xb3a58a,
           trims
         );
+        coarse = false;
         // Welded chainplate and a gusset at the aft boarding gap.
         const a = [-5.352, s * 0.536, 1.085];
         flange(...a, 0.076);
@@ -923,6 +926,7 @@
         for (const x of [-1.547, -0.458]) {
           for (let k = 0; k < 5; k++) screw([x, (1.313 - k * 0.027) * s, 2.014 + 0.18 * k], 0.008, [0, s, 0]);
         }
+        coarse = true;
         // Quick-release clamps for the life raft and hinged mast bracing.
         for (const x of [-2.704, -2.028])
           box(x, 0.547 * s, 3.017, 0.062, 0.047, 0.217, grey, bright, 0, 0, s * 0.22);
@@ -951,7 +955,9 @@
           black,
           trims
         );
+        coarse = false;
       }
+      coarse = true;
       cover(-0.439, 0, 4.329, 0.691, 1.475, 0.035, 0.067, grey, hull);
       stack(-0.446, 4.337, 0.066, 0.317, gun);
       for (let k = 0; k < 20; k++) {
@@ -968,6 +974,7 @@
       ]) {
         bar([x, 0, 3.371], [x + 0.012, 0, 3.371], r, c, m, r, 28);
       }
+      coarse = false;
       for (const y of [-0.52, 0.52]) {
         line(
           [
@@ -992,13 +999,14 @@
       return g;
     }
     const details = [];
-    for (const batch of [batches, fittings])
+    for (const batch of [batches, fittings, original])
       for (const [material, b] of batch) {
         const mesh = new T.Mesh(geometryOf(b), material);
         mesh.receiveShadow = true;
         if(material===glass)mesh.renderOrder=14;
         root.add(mesh);
         if (batch === fittings) details.push(mesh);
+        if(batch===original)placeholders.push(mesh);
       }
     // Small, boat-local depth map. Reusing the island shadow map for a moving
     // vessel would require redrawing the whole coast at every change in heading.
@@ -1018,13 +1026,78 @@
     lightCam.up.set(0, 0, 1);
     const silhouette = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false });
     for (const m of root.children) if (!details.includes(m)) depthScene.add(new T.Mesh(m.geometry, silhouette));
+    // Shadow proxies remain batched in boat space. Fine hardware is drawn at inspection range.
+    let rig=null;
+    const moulding=root.children.filter(m=>!placeholders.includes(m));
+    const legacyFine=new Set(details);
+    const pumpMaterials=new Set();
+    let reflections;
+    function pumpLight(material){
+      material.envMap=reflections;
+      material.envMapIntensity=material.metalness>.7?.87:.54;
+      material.needsUpdate=true;
+    }
+    function rigShadow(){
+      rig?.traverse(m=>{
+        if(m.isMesh)depthScene.add(new T.Mesh(m.geometry,silhouette));
+      });
+      lastSun.set(0,0,0);
+    }
+    global.MarineRefit?.mount(T,root,'launch-refit',asset=>{
+      rig=asset;
+      rigShadow();
+      for(const m of placeholders)m.visible=false;
+    });
+    // Only the original moulding and its fittings are superseded. The
+    // independently loaded radar package, live bridge and waterjet pivots keep
+    // their own attachment points, including when the network loads in reverse.
+    global.MarineRefit?.mount(T,root,'launch-hull',asset=>{
+      const parts=['K108_Hull','K108_Nonskid','K108_Panes','K108_Cabin']
+        .map(id=>asset.getObjectByName(id));
+      if(!parts.every(m=>m?.geometry?.attributes?.color))throw Error('Incomplete Kestrel shell');
+      // Keep the wave-coupled clearcoat, local shadows and live sky reflection.
+      reflections=parts[0].material.envMap;
+      if(reflections)pumpMaterials.forEach(pumpLight);
+      parts[0].material=hull;
+      parts[1].material=deckCoat;
+      parts[2].material=glass;
+      parts[2].renderOrder=14;
+      const shadow=[];
+      asset.traverse(m=>{
+        if(!m.isMesh)return;
+        m.receiveShadow=true;
+        if(['K108_Inox','K108_Fasteners'].includes(m.name))m.material=bright;
+        if(['K108_Fasteners','K108_Lines'].includes(m.name))details.push(m);
+        else if(m!==parts[2]&&m.name!=='K108_Livery')shadow.push(new T.Mesh(m.geometry,silhouette));
+      });
+      for(const m of moulding)root.remove(m);
+      for(let i=details.length-1;i>=0;i--)if(legacyFine.has(details[i]))details.splice(i,1);
+      depthScene.clear();
+      depthScene.add(...shadow);
+      rigShadow();
+    });
+    // Local metres, including the aft buckets and the mast. Test the complete
+    // boat, not the origin, so an edge of the bow can still receive shadows.
+    const shadeBounds = new T.Box3(V(-7.1,-2,-1), V(5.8,2,6.2));
+    const shadeClip = new T.Matrix4(), shadeView = new T.Frustum();
     function shade(renderer, camera, pivot, sun, fast) {
-      for (const mesh of details) mesh.visible = camera.position.distanceToSquared(pivot.position) < 28 ** 2;
-      hasDepth.value =
-        !fast &&
-        camera.position.distanceToSquared(pivot.position) < 43 ** 2 &&
-        (renderer.capabilities.isWebGL2 || renderer.extensions.has('WEBGL_depth_texture'));
-      if (!hasDepth.value) return;
+      hasDepth.value = false;
+      if (!pivot.visible || !root.visible) return;
+      const range2 = camera.position.distanceToSquared(pivot.position);
+      if(rig){
+        rig.visible=range2<31**2;
+        for(const m of placeholders)m.visible=!rig.visible;
+      }
+      for (const mesh of details) mesh.visible = range2 < 28 ** 2;
+      if (fast || range2 >= 43 ** 2 ||
+          !(renderer.capabilities.isWebGL2 || renderer.extensions.has('WEBGL_depth_texture'))) return;
+      // Called before WebGLRenderer updates the scene. Only refresh the two
+      // ancestor chains, including shipVisual's scale when under way.
+      camera.updateWorldMatrix(true,false);
+      root.updateWorldMatrix(true,false);
+      shadeClip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(root.matrixWorld);
+      if (!shadeView.setFromProjectionMatrix(shadeClip).intersectsBox(shadeBounds)) return;
+      hasDepth.value = true;
       inverse.copy(pivot.quaternion).invert();
       localSun.copy(sun).applyQuaternion(inverse);
       if (localSun.distanceToSquared(lastSun) < 0.00032) return;
@@ -1044,10 +1117,32 @@
       // sides is batched per moving part, never baked into the transom.
       const jetFinish = unitOnly
         ? new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, metalness: 0.34, roughness: 0.585 })
-        : paint(26, 0x111618);
+        : new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.52,roughness:.422});
       const polished = unitOnly
         ? new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, metalness: 0.78, roughness: 0.26 })
-        : paint(80, 0x606365);
+        : new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.81,roughness:.205});
+      if(!unitOnly){
+        for(const m of [jetFinish,polished]){
+          pumpMaterials.add(m);
+          if(reflections)pumpLight(m);
+        }
+        // Very fine cast-aluminium grain in local part coordinates. Avoid
+        // sliding the patina on the bucket when it swings through reverse.
+        jetFinish.onBeforeCompile=program=>{
+          program.uniforms.castGrain={value:tile};
+          program.vertexShader='varying vec3 castPoint;\n'+program.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\n castPoint=position;');
+          program.fragmentShader='varying vec3 castPoint; uniform sampler2D castGrain;\n'+program.fragmentShader
+            .replace('#include <color_fragment>',`
+              #include <color_fragment>
+              vec2 foundryUV=vec2(castPoint.x+castPoint.y*.785,castPoint.z-castPoint.x*.47);
+              float castWear=texture2D(castGrain,foundryUV*1.47).g;
+              float casting=smoothstep(-.28,.175,castPoint.z);
+              diffuseColor.rgb*=mix(vec3(.47,.575,.63),vec3(.96,.985,1.),casting)*(.829+.353*castWear);`)
+            .replace('#include <roughnessmap_fragment>',
+              '#include <roughnessmap_fragment>\n roughnessFactor+=.234*(castWear-.43);');
+        };
+      }
       const iron = 0x58656e,
         alloy = 0x74818a,
         edge = 0xaab6c0,
@@ -1095,6 +1190,19 @@
         for (const d of [-1, 1]) {
           for (const z of [-0.276, -0.125, 0.026, 0.183, 0.376]) stud(0.323, 0.309 * d, z, 0.012);
           for (const y of [-0.17, 0, 0.17]) stud(0.323, y, d > 0 ? 0.393 : -0.296, 0.012);
+        }
+        // Plumb the two port elbows to the stationary stern fittings,
+        // keeping the loops above the nozzle's full steering envelope.
+        for(const s of [-1,1]){
+          const y=.27*s;
+          const hose=[[.317,y,.344],[.196,y,.414],[.081,y+.033*s,.386],
+            [.147,y+.093*s,.298],[.269,y+.109*s,.295]];
+          pipe(hose,.016,0x162024,trims);
+          for(const [i,j] of [[0,1],[4,3]]){
+            const p=hose[i],q=mix(p,hose[j],.232);
+            bar(p,q,.026,bronze,trims,.026,6);
+            bar(q,mix(p,hose[j],.364),.021,shaft,trims,.022,12);
+          }
         }
         // Gasket, inspection collar and tapered pump housing.
         bar([0.32, 0, 0], [0.29, 0, 0], 0.293, gun, trims, 0.293, 40);
@@ -1258,8 +1366,8 @@
           .reverse()
           .map((row) => row.map(([x, y, z]) => [x, -y, z]))
           .concat(profiles);
-        const nu = unitOnly ? 72 : 36,
-          nv = unitOnly ? 42 : 21;
+        const nu = unitOnly ? 72 : 48,
+          nv = unitOnly ? 42 : 28;
         const rails = controls[0].map((_, j) => spline(controls.map((row) => row[j])).getPoints(nu));
         const rows = Array.from({ length: nu + 1 }, (_, i) =>
           new T.CatmullRomCurve3(rails.map((r) => r[i])).getPoints(nv)
@@ -1289,7 +1397,7 @@
         for (let k = 0; k < outer.count; k++) point(k, 0.018).toArray(bore.attributes.position.array, k * 3);
         bore.setIndex(indices.slice().reverse());
         bore.computeVertexNormals();
-        add(bore, iron);
+        add(bore, 0x37464b);
         const border = [];
         for (let i = 0; i < nu; i++) border.push(i * (nv + 1));
         for (let j = 0; j < nv; j++) border.push(nu * (nv + 1) + j);
@@ -1299,7 +1407,7 @@
           border.map((k) => point(k, 0.009)),
           true
         );
-        add(new T.TubeGeometry(rim, border.length * 2, 0.0105, 10, true), iron);
+        add(new T.TubeGeometry(rim, border.length * 2, 0.0105, 10, true), edge);
         // Low cast webs with a radiused root on each side. Sweep across
         // the actual surface so they stay seated along the curved return.
         function web(path, halfWidth, height) {
@@ -1316,7 +1424,7 @@
               .addScaledVector(n,height*dz*soft).toArray()));
           }
           for(let i=1;i<profile.length;i++)
-            sheet(strips.map(row=>row[i-1]),strips.map(row=>row[i]),i===5 ? 0x89969e : 0x6a7780);
+            sheet(strips.map(row=>row[i-1]),strips.map(row=>row[i]),i===5 ? 0x99a7af : 0x53616a);
         }
         for (const d of [-1,1]) {
           for (const section of [1.42,3.05,4.45]) {
@@ -1326,7 +1434,7 @@
           const ix = d>0 ? nu : 0;
           const flange = rows[ix].map(p=>p.toArray());
           pipe(flange,.013,0x869098,trims);
-          for (const f of [.21,.69]) {
+          for (const f of [.105,.265,.515,.729,.91]) {
             const p = rows[ix][Math.round(f*nv)];
             const a = p.clone(), b = p.clone();
             a.y -= d*.004; b.y += d*.015;

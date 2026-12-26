@@ -14,17 +14,41 @@
     ['海星', 1, 0, 0, '法术 · 为任意友方目标恢复 3 点生命'],
     ['珍珠贝', 2, 1, 4, '嘲讽 · 对手须优先攻击它'],
     ['海马', 2, 0, 0, '法术 · 抽 2 张牌'],
-    ['座头鲸', 6, 6, 7, '登场对敌方全体随从造成 2 点伤害，并使其下回合无法攻击']
+    ['座头鲸', 6, 6, 7, '登场对敌方全体随从造成 2 点伤害，并使其下回合无法攻击'],
+    ['礁甲蟹', 3, 2, 5, '嘲讽 · 岩壳替队友挡下攻击'],
+    ['灯笼鱼', 2, 1, 2, '引航 · 登场抽 1 张牌'],
+    ['绯潮水母', 2, 0, 0, '法术 · 敌方所有随从各受 1 点伤害'],
+    ['月翼鳐', 4, 3, 4, '突袭 · 登场回合只能攻击随从'],
+    ['珊瑚冠', 2, 0, 0, '法术 · 场上所有己方随从获得 +1/+1'],
+    ['深渊巨章', 5, 4, 6, '潮汲 · 交锋或攻击本体时为己方恢复 2 点生命']
   ];
+  // Numeric IDs in v1 saves and the art catalogue are append-only. World
+  // interactions use stable names so they don't need to know those IDs.
+  const discoveries = [
+    ['slipper', '飞掷', 1, ['飞旋拖鞋', 1, 0, 0, '法术 · 对最左侧敌方随从造成 2 点伤害']],
+    ['bottle', '潮信', 1, ['漂流瓶', 2, 0, 0, '法术 · 己方本体恢复 2 点生命，抽 1 张牌']],
+    ['summit', '守望', 2, ['云端瞭望塔', 4, 2, 6, '嘲讽 · 登场时己方本体恢复 2 点生命']],
+    ['spyglass', '锁定', 1, ['追光望远镜', 2, 0, 0, '法术 · 冰封攻击最高的敌方随从一回合，抽 1 张牌']],
+    ['dream', '安眠', 1, ['枕浪入梦', 2, 0, 0, '法术 · 己方本体和所有己方随从各恢复 3 点生命']],
+    ['skipper', '掌舵', 2, ['逐浪舵手', 3, 3, 3, '突袭 · 登场回合只能攻击随从']],
+    ['sandmark', '留痕', 1, ['沙滩留言', 1, 0, 0, '法术 · 最左侧己方随从获得 +2/+1']],
+    ['watch', '观潮', 1, ['观测室哨兵', 3, 2, 4, '观潮 · 登场抽 1 张牌']]
+  ];
+  const firstDiscovery = specs.length;
+  const discoveryIds = new Map();
+  for (const [name, , , spec] of discoveries) discoveryIds.set(name, specs.push(spec) - 1);
   const validId = (id) => Number.isInteger(id) && id >= 0 && id < specs.length;
   const countOk = (n) => Number.isSafeInteger(n) && n >= 0;
   function card(id, grade = 0, cm = 0, kg = 0) {
     const [name, cost, attack, health, skill, threshold] = specs[id];
+    const [discovery, sign, tier] = discoveries[id - firstDiscovery] || [];
+    if (discovery) grade = tier;
     const gold = !!threshold && cm >= threshold;
     const trait = gold ? '金框 · 攻击 +1' : '';
     const effect = [skill, trait].filter(Boolean).join(' · ') || '满 ' + threshold + ' cm，金框攻击 +1';
     return {
       id,
+      ...(discovery ? { discovery, sign } : {}),
       name,
       grade,
       rarity: grades[grade],
@@ -36,9 +60,9 @@
       maxHealth: health,
       effect,
       gold,
-      spell: id === 4 || id === 6,
-      taunt: id === 5,
-      rush: id === 2
+      spell: health === 0,
+      taunt: id === 5 || id === 8 || discovery === 'summit',
+      rush: id === 2 || id === 11 || discovery === 'skipper'
     };
   }
 
@@ -55,6 +79,8 @@
           const [id, grade, copies, cm, kg] = row;
           if (
             !validId(id) ||
+            (id >= 8 && (cm !== 0 || kg !== 0)) ||
+            (id >= firstDiscovery && grade !== discoveries[id - firstDiscovery][2]) ||
             !countOk(grade) ||
             grade >= grades.length ||
             !countOk(copies) ||
@@ -102,15 +128,22 @@
       cards.set(k, { ...best, copies: (last?.copies || 0) + 1 });
       return { ...c, count: total(), saved: save() };
     }
+    function hasDiscovery(name) {
+      const id = discoveryIds.get(name);
+      return id !== undefined && cards.has(id * 3 + discoveries[id - firstDiscovery][2]);
+    }
     return {
       list: () => Array.from(cards.values(), (c) => ({ ...c })).reverse(),
       total,
       get wins() {
         return wins;
       },
-      win() {
+      win(reward = false) {
         wins++;
-        save();
+        if (!reward) return save();
+        // The watch rotation leaves one different signed card per victory.
+        const id = 8 + (wins - 1) % 6;
+        return add(card(id, wins % 6 === 0 ? 2 : 1));
       },
       get sparks() {
         return sparks;
@@ -118,7 +151,14 @@
       get fished() {
         return fished;
       },
+      hasDiscovery,
+      discover(name) {
+        if (!discoveryIds.has(name) || hasDiscovery(name)) return null;
+        return add(card(discoveryIds.get(name)));
+      },
       collect(fish) {
+        if (fish?.odd === true && (fish.id === 'slipper' || fish.id === 'bottle'))
+          return add(card(discoveryIds.get(fish.id)));
         if (
           !fish ||
           !validId(fish.id) ||
@@ -192,8 +232,19 @@
       // The three opening cards include the first turn's draw. A recovered
       // whale is guaranteed even if the player never empties their hand.
       who.hand = [find(lead), find(5), find(best.has(7) ? 7 : 2)];
-      const pool = shuffle([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6]);
-      who.deck = [find(1 - lead), find(2), find(3), ...pool.map(find)];
+      const pool = [0, 1, 2, 3, 4, 5, 6, 9, 8, 11, 10, 13, 12];
+      const extras = [...best.keys()].filter((id) => id >= firstDiscovery);
+      const opening = [1 - lead, 2, 3];
+      if (extras.length) {
+        // The book lists newest first. Guarantee the latest discovery on
+        // turn two, then replace duplicates before rotating out loan cards.
+        opening.splice(0, 2, extras.shift(), 1 - lead);
+        const covered = new Set([...opening, ...who.hand.map((c) => c.id)]);
+        const priority = (id) => covered.has(id) ? 0 : id < 4 ? 3 : best.has(id) ? 2 : 1;
+        const cuts = shuffle(pool.slice()).sort((a, b) => priority(a) - priority(b));
+        for (const id of extras) pool[pool.indexOf(cuts.shift())] = id;
+      }
+      who.deck = [...opening, ...shuffle(pool)].map(find);
     }
     deal(me, owned);
     deal(bot, []);
@@ -223,35 +274,83 @@
       who.hand.push({ ...next });
       return '';
     }
-    function blocked(who, c) {
+    function blocked(who, other, c) {
       if (!c) return '请选择一张手牌。';
       if (c.cost > who.energy) return '本回合潮能不足。';
+      if (c.id === 12 && !who.field.length) return '先召唤一名随从，再为它戴上珊瑚冠。';
+      if (c.discovery === 'sandmark' && !who.field.length) return '先召唤一名随从，再写下沙滩留言。';
+      if ((c.discovery === 'slipper' || c.discovery === 'spyglass') && !other.field.length)
+        return '敌方场上没有随从。';
+      if (c.discovery === 'dream' && who.hp === heroLife && who.field.every((u) => u.health === u.maxHealth))
+        return '己方生命已满，先保留这张牌。';
       if (!c.spell && who.field.length >= fieldSize) return '最多同时出场 3 个随从。';
       return '';
     }
+    function restore(who, target, amount) {
+      const life = target === who ? 'hp' : 'health';
+      const gain = Math.max(0, Math.min(amount, (target === who ? heroLife : target.maxHealth) - target[life]));
+      target[life] += gain;
+      return gain;
+    }
     function play(who, other, i, target = -1) {
       const c = who.hand[i];
-      const error = blocked(who, c);
+      const error = blocked(who, other, c);
       if (error) return say(error);
       const friend = target === -1 ? who : who.field[target];
       if (c.id === 4 && !friend) return say('请选择己方本体或随从。');
       who.energy -= c.cost;
       who.hand.splice(i, 1);
       if (c.id === 4) {
-        const life = target === -1 ? 'hp' : 'health';
-        const gain = Math.max(0, Math.min(3, (target === -1 ? heroLife : friend.maxHealth) - friend[life]));
-        friend[life] += gain;
+        const gain = restore(who, friend, 3);
         return say((friend.name || '本体') + ' 恢复了 ' + gain + ' 点生命。', true);
+      }
+      if (c.discovery === 'slipper') {
+        const victim = other.field[0];
+        victim.health -= 2;
+        if (victim.health <= 0) other.field.shift();
+        return say('飞旋拖鞋击中' + victim.name + '，造成 2 点伤害。', true);
+      }
+      if (c.discovery === 'bottle') {
+        const gain = restore(who, who, 2);
+        return say('漂流瓶让本体恢复 ' + gain + ' 点生命，抽 1 张牌。' + draw(who), true);
+      }
+      if (c.discovery === 'spyglass') {
+        const victim = other.field.reduce((a, b) => a.attack >= b.attack ? a : b);
+        victim.stunned = true;
+        victim.ready = false;
+        return say('望远镜锁定' + victim.name + '，冰封一回合，抽 1 张牌。' + draw(who), true);
+      }
+      if (c.discovery === 'dream') {
+        let gain = restore(who, who, 3);
+        for (const u of who.field) gain += restore(who, u, 3);
+        return say('枕浪入梦，己方共恢复 ' + gain + ' 点生命。', true);
+      }
+      if (c.discovery === 'sandmark') {
+        const u = who.field[0];
+        u.attack += 2;
+        u.health++;
+        u.maxHealth++;
+        return say('沙滩留言让' + u.name + '获得 +2/+1。', true);
       }
       if (c.id === 6) {
         let note = '海马抽取 2 张牌。';
         for (let n = 0; n < 2 && !game.over; n++) note += draw(who);
         return say(note, true);
       }
+      if (c.id === 10) {
+        for (let j = other.field.length - 1; j >= 0; j--) {
+          if (--other.field[j].health <= 0) other.field.splice(j, 1);
+        }
+        return say('绯潮漫过敌阵，所有敌方随从受到 1 点伤害。', true);
+      }
+      if (c.id === 12) {
+        for (const u of who.field) { u.attack++; u.health++; u.maxHealth++; }
+        return say('珊瑚冠为己方全体随从赋予 +1/+1。', true);
+      }
       const unit = { ...c, ready: c.rush, rushOnly: c.rush, stunned: false };
       let note = c.name + ' 上场，下回合可以攻击。';
-      if (c.rush) note = '花鲈突袭，本回合只能攻击敌方随从。';
-      if (c.id === 3 && who.field.some((u) => u.id < 4)) {
+      if (c.rush) note = c.name + '突袭，本回合只能攻击敌方随从。';
+      if (c.id === 3 && who.field.some((u) => u.id < 4 || u.id === 9 || u.id === 11)) {
         unit.attack++;
         unit.health++;
         unit.maxHealth++;
@@ -269,7 +368,10 @@
           }
         }
         note = '鲸击造成 2 点群体伤害，存活的敌方随从下回合无法攻击。';
-      } else if (c.taunt) note = '珍珠贝嘲讽，对方必须先攻击它。';
+      } else if (c.id === 9) note = '灯笼鱼照亮航道，抽 1 张牌。' + draw(who);
+      else if (c.discovery === 'watch') note = '哨兵发来海况，抽 1 张牌。' + draw(who);
+      else if (c.discovery === 'summit') note = '瞭望塔嘲讽敌方，本体恢复 ' + restore(who, who, 2) + ' 点生命。';
+      else if (c.taunt) note = c.name + '嘲讽，对方必须先攻击它。';
       return say(note, true);
     }
     function summon(i) {
@@ -279,7 +381,7 @@
         return say('已取消治疗。', true);
       }
       const c = me.hand[i],
-        error = blocked(me, c);
+        error = blocked(me, bot, c);
       if (error) return say(error);
       clear();
       if (c.id === 4) {
@@ -298,7 +400,7 @@
       }
       const u = me.field[i];
       if (!u) return say('请选择己方场上的随从。');
-      if (u.stunned) return say('这个随从被鲸击眩晕，本回合无法攻击。');
+      if (u.stunned) return say('这个随从已被冰封，本回合无法攻击。');
       if (!u.ready) return say('这个随从正在休眠或已经行动。');
       game.selected = game.selected === i ? -1 : i;
       if (game.selected < 0) return say('已取消选择。', true);
@@ -313,6 +415,7 @@
       if (!v?.taunt && other.field.some((t) => t.taunt)) return say('请先攻击嘲讽随从。');
       if (j === -1 && u.rushOnly) return say('突袭登场回合不能攻击本体。');
       u.ready = false;
+      if (u.id === 13) who.hp = Math.min(heroLife, who.hp + 2);
       if (!v) {
         damage(other, u.attack);
         return say(u.name + ' 对本体造成 ' + u.attack + ' 点伤害。', true);
@@ -358,7 +461,9 @@
           score = 0;
         const target = healTarget();
         for (const [i, c] of bot.hand.entries()) {
-          if (blocked(bot, c)) continue;
+          if (blocked(bot, me, c) || (c.id === 10 && !me.field.length)) continue;
+          if (['bottle', 'spyglass', 'watch'].includes(c.discovery) && !bot.deck.length &&
+              bot.fatigue + 1 >= bot.hp + (c.discovery === 'bottle' ? 2 : 0)) continue;
           const weight =
             c.id === 4
               ? target !== -1 || bot.hp < heroLife
@@ -404,5 +509,5 @@
     }
     return { game, summon, choose, attack, end };
   }
-  global.seaCards = { collection, battle };
+  global.seaCards = { collection, battle, index: () => specs.map((_, id) => card(id, id === 7 ? 2 : id >= 8 ? 1 : 0)) };
 })(window);

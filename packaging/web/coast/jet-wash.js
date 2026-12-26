@@ -88,6 +88,45 @@
     const prev = new T.Vector3(),
       previousRotation = new T.Quaternion(),
       rotation = new T.Quaternion();
+    // Match WaveField.sample3D at z=0, preserving its operation order. Each
+    // parcel needs the tangent and elevation, but no velocity or acceleration.
+    const baseField = global.WaveDynamics?.WaveField?.prototype;
+    const terms = [], surface = { z: 0, dzdx: 0, dzdy: 0 };
+    let termCount = 0;
+    function prepareSurface(time) {
+      if (!baseField || waveField.sample !== baseField.sample ||
+          waveField.sample3D !== baseField.sample3D || !Array.isArray(waveField.waves)) return false;
+      // Weather changes can replace the entire spectrum between frames.
+      termCount = 0;
+      for (const w of waveField.waves) {
+        if (w.amp <= 1e-6) continue;
+        const a = terms[termCount] || (terms[termCount] = {});
+        a.amp = w.amp;
+        a.k = w.k;
+        a.dx = w.dx;
+        a.dy = w.dy;
+        a.omegaT = w.omega * time;
+        a.phase = w.phase;
+        a.gradient = w.amp * w.k;
+        termCount++;
+      }
+      return true;
+    }
+    function sampleSurface(x, y) {
+      let z = 0, dx = 0, dy = 0;
+      for (let i = 0; i < termCount; i++) {
+        const w = terms[i];
+        const phase = w.k * (w.dx * x + w.dy * y) - w.omegaT + w.phase;
+        const slope = w.gradient * Math.cos(phase);
+        z += w.amp * Math.sin(phase);
+        dx += slope * w.dx;
+        dy += slope * w.dy;
+      }
+      surface.z = z;
+      surface.dzdx = dx;
+      surface.dzdy = dy;
+      return surface;
+    }
     let live = 0,
       initialized = false,
       seed = 582207,
@@ -181,6 +220,7 @@
       }
       prev.copy(pivot.position);
       previousRotation.copy(pivot.quaternion);
+      const local = live > 0 && prepareSurface(time);
       for (let i = 0; i < live; ) {
         const f = pool[i],
           p = f.p,
@@ -207,7 +247,7 @@
           v.y *= decay;
           f.foamAge += step;
         }
-        const sea = waveField.sample(p.x, p.y, time);
+        const sea = local ? sampleSurface(p.x, p.y) : waveField.sample(p.x, p.y, time);
         if (f.foamAge < 0 && p.z <= sea.z) {
           // The submerged reverse ports aerate both sides of the transom.
           f.foamAge = 0;

@@ -1,5 +1,5 @@
 #sandPlay,#sandHere,#sandPin {font:600 13px/1.25 "Microsoft YaHei UI",sans-serif;color:#f4fbfc;letter-spacing:.02em}
-body.sand-play>:not(.sand-stage):not(#sandPlay){display:none!important}
+body.sand-play>:not(.sand-stage):not(#sandPlay):not(#logAward){display:none!important}
 body.sand-play .sand-stage {touch-action:none!important;cursor:crosshair}
 #sandPlay[hidden],#sandHere[hidden],#sandPin[hidden],#sandNote[hidden],#dockMap:is(.min,.pip-open) #sandPin {display:none!important}
 #sandPlay {position:fixed;inset:0;z-index:1200;pointer-events:none;user-select:none}

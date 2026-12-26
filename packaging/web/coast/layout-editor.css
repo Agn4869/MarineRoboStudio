@@ -1,0 +1,109 @@
+/* Local overrides only. The native dialog stays above the chart and HUD. */
+#actions #openLayout { border:var(--line); background:#c5ebff10; }
+#actions #openLayout svg { color:var(--mint); }
+#actions #openLayout:hover { background:#c5ebff22; }
+#hud .planEntry {
+  width:100%;padding:8px 12px;margin:12px 0 4px;
+  color:var(--mint);border:1px solid #72f0cd45;background:var(--mint-soft);
+}
+#layoutEditor {
+  --muted:#abc5d3;
+  width:min(714px,calc(100vw - 22px));
+  max-height:calc(100dvh - 22px);
+  padding:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:1px solid #cdeeff43;border-radius:var(--r-lg);
+  color:var(--text);background:#0b2636;
+  font:14px var(--font);font-variant-numeric:tabular-nums;
+  box-shadow:0 18px 80px #00131f99;
+  color-scheme:dark;
+}
+#layoutEditor::backdrop { background:#00142082;backdrop-filter:blur(4px); }
+#layoutEditor :is(.planTitle,.planTabs,.planButtons) { display:flex;align-items:center;gap:8px; }
+#layoutEditor .planTitle { padding:16px 20px;border-bottom:var(--line); }
+#layoutEditor .planTitle strong { margin-right:auto;font-size:17px;letter-spacing:.04em; }
+#layoutEditor .planTabs { background:#071b27;border-radius:10px;padding:3px;gap:3px; }
+#layoutEditor button { padding:8px 13px;font-size:13px; }
+#layoutEditor button[aria-pressed=true] { color:var(--mint);background:#194751; }
+#layoutEditor .planClose { font-size:23px;padding:0;width:32px;height:32px;color:var(--muted); }
+#layoutEditor .planButtons { padding:15px 20px;border-top:var(--line); }
+#layoutEditor .planButtons button { border:var(--line);min-height:38px; }
+#layoutEditor .planButtons button:first-child { margin-right:auto;color:var(--muted); }
+#layoutEditor .planApply { background:var(--mint);color:#073335;font-weight:650; }
+#layoutEditor .planApply:hover { background:#98f7df; }
+#layoutEditor button:disabled { opacity:.42;cursor:not-allowed; }
+#layoutEditor .planWork {
+  display:grid;grid-template-columns:1fr 1fr;gap:22px;
+  padding:18px 20px 0;
+}
+#layoutEditor .planPreview {
+  background:linear-gradient(141deg,#061d2b,#0b3344);
+  border:var(--line);border-radius:var(--r-md);display:grid;place-items:center;
+}
+#layoutEditor .planChart {
+  display:block;width:100%;max-height:320px;height:auto;touch-action:none;
+  stroke:none;fill:none;user-select:none;overflow:visible;
+}
+#layoutEditor .planChart :is(.wingMarker,[data-slip]) { cursor:grab; }
+#layoutEditor .planChart.dragging * { cursor:grabbing; }
+#layoutEditor .planChart .slotArea { fill:transparent; }
+#layoutEditor .planChart g:hover>.slotArea { fill:#bceeff0e; }
+#layoutEditor .planChart .eligible>.slotArea { fill:#5bffd21f;stroke:#6bedcc91; }
+#layoutEditor .planChart .rejected>.slotArea { fill:#ff92792b;stroke:#ff9b89; }
+#layoutEditor .wingMarker:hover circle { fill-opacity:.38; }
+#layoutEditor .wingMarker.blocked circle { stroke:#ff8d72;stroke-width:2; }
+#layoutEditor .planFields { display:flex;flex-direction:column;justify-content:space-evenly;gap:8px;min-width:0; }
+#layoutEditor :is(.slipChoice,.slipLabel) { display:grid;grid-template-columns:42px 1fr 76px;align-items:center;gap:6px; }
+#layoutEditor .slipLabel { color:var(--muted);font-size:12px; }
+#layoutEditor :is(.slipChoice,.slipLabel) span:last-child { text-align:right; }
+#layoutEditor :is(select,input) {
+  width:100%;min-width:0;height:36px;
+  padding:5px 9px;color:var(--text);font-size:14px;
+  border:var(--line);border-radius:var(--r-sm);background:#163744;
+}
+#layoutEditor input { cursor:text; }
+#layoutEditor .slotEdit { display:grid;grid-template-columns:1fr 1fr;gap:8px 13px; }
+#layoutEditor .slotEdit b { grid-column:1/-1; }
+#layoutEditor .slotEdit label { font-size:12px;color:var(--muted); }
+#layoutEditor .slotEdit input { margin-top:4px; }
+#layoutEditor .slotHelp { font-size:13px;color:#c8dde6;line-height:1.7; }
+#layoutEditor .planNote { padding:14px 20px 15px;color:var(--muted);line-height:1.6;font-size:13px; }
+#layoutEditor .planNote.invalid { color:#ffae91; }
+.layoutWarning { position:fixed;left:50%;top:25%;transform:translateX(-50%);z-index:20;
+  padding:12px 18px;background:var(--panel);border-radius:12px; }
+@media(max-width:1300px) {
+  #actions #openLayout span { display:none; }
+  #actions #openLayout { padding-inline:6px; }
+}
+@media(max-width:1510px) and (min-width:751px) {
+  body #actions #simClock { display:none; }
+}
+@media(max-width:1190px) and (min-width:751px) {
+  #actions #openPanel span,#actions #ambienceStory span { display:none; }
+}
+@media(max-width:620px) {
+  #layoutEditor .planTitle { padding:9px;gap:3px; }
+  #layoutEditor .planTitle strong { font-size:15px; }
+  #layoutEditor button { padding:7px 9px;font-size:12px; }
+  #layoutEditor .planWork { grid-template-columns:1fr;padding:11px 14px 0;gap:12px; }
+  #layoutEditor .planChart { width:100%;height:min(32dvh,245px); }
+  #layoutEditor .planFields { gap:7px; }
+  #layoutEditor .slotEdit { grid-template-columns:56px 1fr 1fr;align-items:center; }
+  #layoutEditor .slotEdit b { grid-column:auto; }
+  #layoutEditor :is(select,input) { height:32px; }
+  #layoutEditor .planButtons { padding:10px 12px;position:sticky;bottom:0;background:#0b2636; }
+  #layoutEditor .planNote { padding:10px 14px; }
+}
+@media(max-width:510px) {
+  #actions #openLayout { padding:0;width:27px; }
+}
+@media(max-width:465px) {
+  body:has(#openLayout) > header > nav { min-width:0; overflow-x:auto; scrollbar-width:none; }
+  body:has(#openLayout) > header > nav button { flex-shrink:0; }
+  body:has(#openLayout) #actions { gap:0; flex-shrink:0; }
+  body:has(#openLayout) #actions button { width:27px; min-width:27px; }
+}
+@media(max-width:374px) {
+  #actions #openLayout { display:none; }
+}

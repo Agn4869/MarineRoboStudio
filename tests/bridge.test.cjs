@@ -26,6 +26,9 @@ for(const key of ['ship','launch','tender']){
     update(2,{east:0,north:11,heading:Math.PI/2,u:2,v:0},.4,true,30);
     assert.ok(readouts.includes('090°')&&readouts.includes('3.9'));
     assert.ok(wheel.rotation.x>.7 && throttle.rotation.y>.5);
+    const axis=new T.Vector3(-1,0,0).applyQuaternion(wheel.quaternion);
+    assert.ok(axis.distanceTo(new T.Vector3(-Math.cos(.48),0,Math.sin(.48)))<1e-6,
+      'the shaft stays normal to the dashboard throughout steering');
     // A second translation of the steering shaft used to float it above the roof.
     const bounds=new T.Box3().setFromObject(throttle);
     assert.ok(bounds.max.z<floor+1.1*scale && bounds.min.z>floor+.6*scale);
@@ -37,6 +40,34 @@ for(const key of ['ship','launch','tender']){
     });
   });
 }
+
+test('distant wheelhouses switch to the baked console and recover the active controls',()=>{
+  context.window.MarineRefit={mount(T,parent,name,done){
+    const asset=new T.Group();
+    for(const key of ['GlassPort','GlassStbd','LeatherHelm','TwinMorse','PointerSpeed']){
+      const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
+      mesh.name=key;asset.add(mesh);
+    }
+    parent.add(asset);done(asset);
+  }};
+  try{
+    const hull=new T.Group(),{bridge,update}=build(T,hull,'launch');
+    const lod=bridge.getObjectByName('Helm detail'),eye=new T.PerspectiveCamera();
+    hull.updateMatrixWorld(true);
+    const visibleAt=d=>{
+      eye.position.set(d,0,1);eye.updateMatrixWorld(true);lod.update(eye);
+      const names=[];
+      lod.traverseVisible(m=>names.push(m.name));
+      return names;
+    };
+    assert.ok(visibleAt(1).includes('GlassPort'));
+    assert.ok(visibleAt(31).includes('Standby console'));
+    assert.ok(!visibleAt(31).includes('LeatherHelm'));
+    update(3,{east:1,north:2,heading:0,u:1,v:0},.4,true,30);
+    assert.ok(visibleAt(1).includes('LeatherHelm'));
+    assert.ok(bridge.getObjectByName('Helm').rotation.x>.7);
+  }finally{delete context.window.MarineRefit;}
+});
 
 test('strip only the old opaque bridge from a mixed OBJ material',()=>{
   const hull=new T.Group(), geometry=new T.BufferGeometry();

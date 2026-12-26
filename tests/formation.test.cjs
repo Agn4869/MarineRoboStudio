@@ -180,6 +180,30 @@ test('slow the lead while requesting single file in a bend', () => {
   assert.ok(team.settled);
 });
 
+test('custom slots preserve separation in a turn, including interrupted lane changes', () => {
+  const f=create('wedge',4.8,2.4);
+  assert.equal(f.setMode('custom',[[0,0],[0,0]]),false);
+  assert.equal(f.mode,'wedge');
+  assert.equal(f.setMode('custom',[[-10,0],[-11,0]]),false);
+  assert.equal(f.setMode('custom',[[Infinity,6],[3,-4]]),false);
+  for (const [slots,time] of [
+    [[[8,3.8],[-15,-6]],20],
+    [[[-14.5,0],[-10,0]],49],
+    [[[-11,0],[-15,0]],24],
+    [[[-3,5],[4,-4.2]],5],
+    [[[-15,0],[-10,0]],45]
+  ]){
+    const before=f.members.map(m=>[m.boat.east,m.boat.north]);
+    assert.ok(f.setMode('custom',slots));
+    assert.deepEqual(f.members.map(m=>[m.boat.east,m.boat.north]),before);
+    simulate(f,time,'custom');
+    if (time>5) assert.ok(f.settled,'did not reach '+JSON.stringify(slots));
+  }
+  f.setMode('beam');
+  simulate(f,40,'return to preset');
+  assert.ok(f.settled);
+});
+
 // PowerShell: $env:FORMATION_STRESS='1'; node --test tests/formation.test.cjs
 if (process.env.FORMATION_STRESS === '1') {
   for (const vary of [false, true]) {

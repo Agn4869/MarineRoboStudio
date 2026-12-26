@@ -11,7 +11,7 @@ require('../packaging/web/coast/navigation-guard.js');
 
 // L1–L3, S1–S3. Hull length, beam, mass and the stern gear outside the hull.
 const fleet = [
-  ['launch',10.8,3.24,6500,1.14], ['ship',9,2.6,420,0], ['tender',5,2.2,1280,.72],
+  ['launch',10.8,3.24,6500,1.14], ['ship',9,2.6,420,0], ['tender',6.5,2.2,1650,.72],
   ['sailboat',5,1.6,280,0], ['usv175',1.75,.47,30.51,0], ['catamaran',2,1.08,55,0]
 ];
 

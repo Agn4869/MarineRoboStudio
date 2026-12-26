@@ -1,7 +1,10 @@
 """Build the public wave lab alongside the original Lite / managed station."""
 from pathlib import Path
 import gzip
+import json
 import shutil
+import struct
+import zlib
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / 'web'
@@ -14,6 +17,56 @@ def text(file):
 
 def put(file, content):
     file.write_text(content, encoding='utf8', newline='\n')
+
+
+def pack_usv_mesh(path):
+    """Cache the exact parseOBJ face order, with local position/normal pairs.
+
+    USV1 is a padded JSON directory followed by one block per material.
+    Each block holds float32 xyz/nxyz pairs and uint16 triangle indices.
+    The original OBJ and MTL remain usable if a future model is incompatible.
+    """
+    xyz, normals, groups = [], [], {}
+    triple = struct.Struct('<3f').pack
+    index = struct.Struct('<H').pack
+    material = 'default'
+    with path.open(encoding='utf8') as obj:
+        for raw in obj:
+            row = raw.split()
+            if not row:
+                continue
+            if row[0] in ('v', 'vn'):
+                target = xyz if row[0] == 'v' else normals
+                target.append(triple(float(row[1]), float(row[2]), float(row[3])))
+            elif row[0] == 'usemtl':
+                material = row[1]
+            elif row[0] == 'f':
+                if len(row) != 4:
+                    raise ValueError('Expected triangulated 175USV geometry')
+                if material not in groups:
+                    groups[material] = ({}, bytearray(), bytearray())
+                lookup, points, faces = groups[material]
+                for ref in row[1:]:
+                    v, _, n = ref.split('/')
+                    key = (v, n)
+                    if key not in lookup:
+                        if int(v) <= 0 or int(n) <= 0 or len(lookup) >= 65536:
+                            raise ValueError('Unsupported 175USV face index')
+                        lookup[key] = index(len(lookup))
+                        points.extend(xyz[int(v) - 1])
+                        points.extend(normals[int(n) - 1])
+                    faces.extend(lookup[key])
+    if not groups:
+        raise ValueError('Empty 175USV geometry')
+    directory, payload = [], bytearray()
+    for name, (lookup, points, faces) in groups.items():
+        directory.append([name, len(lookup), len(faces)//2])
+        payload.extend(points)
+        payload.extend(faces)
+        payload.extend(bytes(-len(faces) % 4))
+    info = json.dumps(directory, separators=(',', ':')).encode('ascii')
+    info += b' ' * (-len(info) % 4)
+    return struct.pack('<4sI', b'USV1', len(info)) + info + payload
 
 
 def build_coastal_site(out):
@@ -39,6 +92,7 @@ def build_coastal_site(out):
 
     for name in ('three.min.js', 'THREE-LICENSE.txt', 'wave_dynamics.js', 'sensor_suite.js'):
         shutil.copy2(WEB / name, out / name)
+    shutil.copy2(WEB / 'locations.html',out / 'locations.html')
     shutil.copytree(WEB / 'coast', out / 'coast', dirs_exist_ok=True)
     for name in ('chart.js', 'chart.css'):
         shutil.copy2(HERE / name, out / 'coast' / name)
@@ -56,7 +110,16 @@ def build_coastal_site(out):
         source = HERE / 'vehicles' if model in ('survey', 'bluerov2', 'newton', 'jaw', 'x500', 'prop0', 'prop2') else GAZEBO / 'fleet/assets'
         for suffix in ('.obj', '.mtl'):
             shutil.copy2(source / (model + suffix), fleet)
-    for file in [*fleet.glob('*.obj'), *(out / 'coast').glob('*.mesh')]:
+    cache_url = ''
+    try:
+        packed = pack_usv_mesh(fleet / '175USV_Body.obj')
+    except (ValueError, IndexError, OverflowError) as error:
+        print('175USV will use the original OBJ:', error)
+    else:
+        mesh = fleet / '175USV_Body.mesh'
+        mesh.write_bytes(packed)
+        cache_url = f'fleet/{mesh.name}?v={zlib.crc32(packed):08x}'
+    for file in [*fleet.glob('*.obj'), *fleet.glob('*.mesh'), *(out / 'coast').glob('*.mesh')]:
         file.with_name(file.name + '.gz').write_bytes(gzip.compress(file.read_bytes(), compresslevel=6, mtime=0))
 
     # The two streaming encodes and their posters are release assets, kept out of Git.
@@ -70,6 +133,7 @@ def build_coastal_site(out):
     put(film / 'index.html', player)
 
     page = text(WEB / 'wave_demo.html')
+    page = page.replace('data-usv-mesh=""', f'data-usv-mesh="{cache_url}"')
     page = page.replace('../../ASV_project/gazebo/fleet/assets/', 'fleet/').replace('../../packaging/cloud/vehicles/', 'fleet/')
     page = page.replace('../../ASV_project/gazebo/web/uvdms/', 'uvdms/')
     page = page.replace('<head>', '''<head>

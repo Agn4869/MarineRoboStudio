@@ -55,7 +55,7 @@ test('wind shifts move the cloth and boom; re-berthing stows both sails', () => 
   assert.ok(!main.visible && !jib.visible);
 });
 
-test('the original G1 head and inset trim share one articulated mesh', async () => {
+test('G1 keeps only the original open head link, without front or rear infill', async () => {
   const source=path.join(web,'coast','captain-model.js');
   const ctx={window:{},URL,document:{currentScript:{src:require('node:url').pathToFileURL(source).href}},
     fetch:async url=>({ok:true,arrayBuffer:()=>Uint8Array.from(fs.readFileSync(url)).buffer})};
@@ -65,6 +65,12 @@ test('the original G1 head and inset trim share one articulated mesh', async () 
   assert.equal(g1.head.children.length,1);
   const head=g1.head.children[0];
   assert.ok(head.isMesh);
+  const words=new Uint16Array(Uint8Array.from(fs.readFileSync(path.join(web,'coast','g1-captain.bin'))).buffer);
+  let link=2;
+  // Two pelvis parts, six mirrored leg links, two waist parts and a torso precede the head.
+  for(let i=0;i<11;i++)link+=2+3*(words[link]+words[link+1]);
+  assert.equal(head.geometry.attributes.position.count,words[link]);
+  assert.equal(head.geometry.index.count,3*words[link+1]);
   head.geometry.computeBoundingBox();
   const {max,min}=head.geometry.boundingBox;
   assert.ok(max.x<=.074 && min.x>=-.067 && max.z<=.156);

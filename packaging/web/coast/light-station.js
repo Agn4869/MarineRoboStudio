@@ -13,17 +13,30 @@
 
   // Cheap local bounce light. Keep the room lighting off the rest of the
   // coast and avoid a new set of shadow maps when opening the door.
+  const lamps={desk:{value:1},lamp:{value:1},day:{value:1}};
   function lightInterior(mat,room){
     const house=room==='house';
     mat.customProgramCacheKey=()=> 'light-station-'+room;
     mat.onBeforeCompile=shader=>{
+      if(house){
+        shader.uniforms.uDesk=lamps.desk;
+        shader.uniforms.uBunk=lamps.lamp;
+        shader.uniforms.uDay=lamps.day;
+        shader.fragmentShader='uniform float uDesk, uBunk, uDay;\n'+shader.fragmentShader;
+      }
       const vary='varying vec3 vRoom;\nvarying vec3 vFace;\n';
       shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
+        #ifdef USE_INSTANCING
         vRoom = (instanceMatrix * vec4(position,1.)).xyz;
         mat3 basis = mat3(instanceMatrix);
         vFace = normalize(basis * (normal / vec3(dot(basis[0],basis[0]),
              dot(basis[1],basis[1]), dot(basis[2],basis[2]))));
+        #else
+        // The furniture GLB bakes its vertices into this room's local frame.
+        vRoom = position * length(modelMatrix[0].xyz);
+        vFace = normal;
+        #endif
       `);
       const bounce=house?`
         // Warm indirect bounce and cool window reveals in local metres.
@@ -53,9 +66,12 @@
         shade *= 1. - .42 * smoothstep(1.27,1.6,p.y) * (1.-smoothstep(.03,.14, abs(p.z-.644)));
         float top = (1.-smoothstep(.008,.037,abs(p.z-.743)))*max(normalL.z,0.);
         vec2 radio = max(abs(p.xy-vec2(-.83,1.115))-vec2(.084,.045),0.);
-        vec2 logbook = abs(mat2(.991,-.134,.134,.991) * (p.xy-vec2(.377,1.179)))-vec2(.111,.141);
+        vec2 logbook = abs(mat2(.996,-.092,.092,.996) * (p.xy-vec2(.38,1.162)))-vec2(.225,.168);
         float contact = min(min(length(radio),length(max(logbook,0.))),
                             min(length(p.xy-vec2(-1.118,1.338))-.065,length(p.xy-vec2(.925,1.322))-.103));
+        contact=min(contact,length(p.xy-vec2(.844,1.017))-.037);
+        vec2 nib=p.xy-vec2(.655,1.142);
+        contact=min(contact,length(max(vec2(abs(nib.x+.069*nib.y)-.006,abs(nib.y)-.087),0.)));
         shade *= 1.-top*.73*(1.-smoothstep(.0,.069,contact));
         // Occlusion peaks in the first 2 cm at each bearing, softens
         // out to 12 cm. No per-pixel ray queries or new shadow atlas.
@@ -91,7 +107,7 @@
         float glow = max(dot(normalL,normalize(lamp)),0.) *
                      (.1+.9*smoothstep(.01,.30,lamp.z))/(.095+dot(lamp,lamp));
         outgoingLight *= shade*vec3(1.07,1.02,.975)+.86*rim*vec3(.76,.95,1.11)
-                         +sunpatch*vec3(2.88,2.31,1.59);
+                         +sunpatch*uDay*vec3(2.88,2.31,1.59);
         // Filtered fabric/plaster tooth, mild varnish crazing and
         // irregular end-grain. Avoid glitter on moving thin members.
         vec3 n=abs(normalL);
@@ -103,16 +119,49 @@
         float tooth = fract((h.x+h.y)*h.z)-.5;
         float weave = sin(faceUV.x*1512.)*sin(faceUV.y*1311.);
         outgoingLight *= 1.+(.087*tooth+.028*weave)*(1.-smoothstep(.0013,.0038,max(px.x,px.y)));
-        outgoingLight += (.33*glow+.043)*diffuseColor.rgb*vec3(1.,.62,.279);
+        vec3 reading=vec3(-1.49,.331,.788)-p;
+        float pool=smoothstep(.04,.18,reading.z)*max(dot(normalL,normalize(reading)),.13)
+                  /(.075+dot(reading,reading));
+        outgoingLight += (.135*uDesk*glow+.115*uBunk*pool+.026+.019*uDay)*diffuseColor.rgb*vec3(1.,.7,.376);
+        float sheet = smoothstep(.726,.77,p.z)*(1.-smoothstep(.795,.832,p.z))
+                    * (1.-smoothstep(.208,.246,abs(p.x-.381)));
+        outgoingLight *= 1.-.14*sheet;
       `:`
         vec3 p = vRoom;
-        float edge = smoothstep(.91,1.22,length(p.xy));
-        float opening = abs(p.x+p.y);
-        float shaft = 1.-smoothstep(.06,.6,opening);
-        float dz = abs(mod(p.z,3.0666)-1.53);
-        float light = shaft*(1.-smoothstep(.28,1.02,dz));
-        outgoingLight *= vec3(.92,.96,1.) * (.80-.28*edge+light);
-        outgoingLight += diffuseColor.rgb*vec3(.18,.114,.056)*(.4+light);
+        float r = length(p.xy);
+        float a = atan(p.y,p.x+1.e-7);
+        float run = mod((a+1.9107963)*2.864789,18.);
+        float floorZ = mod(p.z-.17036667*run+.16,3.0666)-.16;
+        float wall = smoothstep(.96,1.224,r);
+        float dz = mod(p.z,3.0666)-(p.y>0.?2.57:1.59);
+        float windowDist = length(vec2(.707*(p.x+p.y),.6*dz));
+        float daylight = 1.-smoothstep(.08,.88,windowDist);
+        float occlusion = smoothstep(.08,.32,r)*(1.-.31*wall);
+        vec2 surface = vec2(1.2*a,p.z)+vec2(p.x-p.y,r);
+        float grain = fract(52.982*fract(dot(floor(surface*476.),vec2(.06711,.00584))))-.5;
+        vec3 albedo = diffuseColor.rgb;
+        if(r>1.216 && r<1.225 && albedo.r>.57){
+          float skirt = 1.-smoothstep(.362,.37,floorZ);
+          albedo *= mix(vec3(1.),vec3(.089,.207,.203),skirt);
+          albedo *= 1.+.046*grain+.022*sin(51.*a+2.*sin(p.z*34.))*sin(p.z*49.);
+          albedo *= .44+.56*smoothstep(.06,.376,abs(floorZ));
+          albedo *= .79+.21*smoothstep(.04,.34,abs(floorZ-.916));
+        }
+        // The small raised diamonds on the cast tread plates are filtered
+        // analytically. There is no displacement mesh or alpha overdraw.
+        if(vFace.z>.98 && albedo.g>albedo.r && r<1.224){
+          vec2 q=vec2(p.x+p.y,p.x-p.y)*32.;
+          float tread=length((fract(q)-.5)*vec2(.86,1.17));
+          float fade=1.-smoothstep(.152,.68,fwidth(q.x)+fwidth(q.y));
+          float bead=1.-smoothstep(.184,.25,tread);
+          albedo *= 1.+fade*(.29*bead-.08)+.16*grain;
+          albedo *= .52+.48*smoothstep(.005,.16,1.-fract(run));
+          albedo *= .5+.5*smoothstep(.006,.168,abs(r-.304));
+          albedo *= .4+.6*smoothstep(.003,.136,1.224-r);
+        }
+        float lit = clamp(.48+.34*normalize(vFace).z+.635*daylight,.18,1.34);
+        outgoingLight = outgoingLight*.165+albedo*(vec3(.91,.898,.86)*lit*occlusion+
+                       vec3(.16,.18,.21)+vec3(.33,.41,.49)*daylight);
       `;
       shader.fragmentShader=vary+shader.fragmentShader.replace('#include <output_fragment>',
         bounce+`
@@ -194,33 +243,203 @@
   // are driven by the same dimensions, independent of the rock LOD.
   const toe=32.38, run=.274, rise=.184, n=26;
   const footZ=.585;
+  const landing=.67, apron=.28;
+  const rescueX=-43.458,rescueY=33.482,rescueYaw=.32;
   function approach(T,env){
     const group=new T.Group();
     group.name='South beach • light station steps';
-    group.position.set(-42,toe,footZ);
-    env.coast.add(group);
+    const access=new T.LOD();
+    access.name='South beach access';
+    access.position.set(-42,toe,footZ);
+    access.addLevel(group,0);
+    env.coast.add(access);
     const {box,rod,finish}=kit(T,group);
+    const length=n*run, height=n*rise, pitch=Math.atan2(rise,run), span=Math.hypot(length,height);
+    // The ring sits outside the guard, facing incoming walkers. Keep its
+    // footing in the same sand sample as the captain, independent of LOD.
+    const post=new T.Group();
+    post.position.set(rescueX+42,rescueY-toe,(env.seabedZ?.(rescueX,rescueY)??footZ)-footZ);
+    post.rotation.z=rescueYaw;
+    group.add(post);
+    global.MarineRefit?.mount(T,post,'beach-rescue',asset=>{
+      asset.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+      env.islandShadowsDirty=true;
+    });
+    env._shadow?.(rescueX,rescueY,.57,.44,.69,rescueYaw);
+    const tar=0x423d36, metal=0x49504e, steel=0x979a8d, paint=0x31514c;
+    const boards=[0x86725e,0x947d62,0x85715a,0x907d6c,0x81715d,0x8d7860,0x977b5d];
+    const plank=(id,y,z,d)=>{
+      box(0,y,z-.03,1.432,d-.005,.06,boards[id%boards.length]);
+      for(const x of [-.567,.567])rod([x,y,z-.002],[x,y,z+.0016],.009,metal);
+    };
+    // Two replaceable boards per tread. Let rain and sand drain between
+    // them. The nosing and upper platform share the exact collider height.
     for(let i=0;i<n;i++){
-      const y=(i+.5)*run,z=(i+1)*rise;
-      box(0,y,z-.045,1.58,run-.008,.09,[0x896c51,0x80644e,0x98795c,0x8d6e50][i%4]);
-      box(0,y-.105,z-.121,1.48,.038,.085,0x4e3c30);
-      for(const x of [-.57,.57])box(x,y-.059,z+.001,.023,.023,.004,iron);
-      if(i===0||i===n-1||i%6===0)box(0,y-.108,z+.003,1.32,.029,.006,0xd3ab69);
+      const y=i*run,z=(i+1)*rise;
+      for(let k=0;k<2;k++)plank(3*i+k,y+(.25+.5*k)*run,z,.5*run);
+      box(0,y+.037,z-.117,1.427,.036,.117,i%3?0x675644:0x605346);
+      box(0,y+.013,z-.061,1.42,.022,.011,tar);
+      box(0,y+.037,z-.001,1.275,.028,.003,0x534f47);
+      for(const x of [-.56,.56])box(x,y+.121,z-.112,.094,.122,.103,tar);
     }
-    const pitch=Math.atan2(rise,run), len=Math.hypot(rise,run)*n;
-    for(const side of [-1,1]){
-      const x=side*.75;
-      box(x*.79,n*run/2,n*rise/2-.10,.13,len,.17,0x514438,0,pitch);
-      box(x,n*run/2,n*rise/2+.91,.085,len+.16,.076,0xa48157,0,pitch);
-      for(let j=0;j<=n;j+=2){
-        const y=run*j,z=rise*j;
-        box(x,y,z+.397,.074,.078,1.01,pine);
-        box(x,y,z+.11,.085,.086,.18,iron);
-        if(j%4===0)box(x*.8,y,z*.5-.49,.134,.153,z+.65,0x4a4038);
+    for(let i=0;i<5;i++)plank(i+2,length+landing*(i+.5)/5,height,landing/5);
+    for(let i=0;i<2;i++)plank(i+2,-apron*(i+.5)/2,0,apron/2);
+    // Pile bents with cross-bearers, knee braces, and galvanized foot shoes.
+    for(const j of [0,4,9,14,19,24,26]){
+      const y=j*run,z=j*rise;
+      box(0,y,z-.231,1.665,.145,.149,tar);
+      for(const s of [-1,1]){
+        const x=s*.575, bottom=Math.max(-.63,z-2.40);
+        box(x,y,(z-.26+bottom)/2,.132,.134,z-.26-bottom,0x50493f);
+        box(x,y,bottom+.091,.24,.259,.307,0x87837a);
+        box(x,y,z-.289,.156,.156,.133,metal);
+        if(z>.91)box(x-s*.169,y,z-.478,.072,.106,.528,0x5e4b39,0,0,-s*.76);
+        env._shadow?.(x-42,y+toe,.526,.53,.56);
       }
-      for(const z of [.34,.62])rod([x,0,z],[x,n*run,n*rise+z],.017,0x978261);
+    }
+    env._shadow?.(-42,toe+1.09,1.38,2.43,.68);
+    if(env.ao)env.ao.value.needsUpdate=true;
+    for(const s of [-1,1]){
+      const x=s*.754;
+      box(s*.567,length/2,height/2-.079,.117,span+.11,.188,0x534738,0,pitch);
+      box(x,length/2,height/2+.029,.085,span+.11,.219,paint,0,pitch);
+      box(x,length/2,height/2+.131,.094,span+.138,.019,0x7e6a53,0,pitch);
+      for(const [y,z,d] of [[-apron*.5,0,apron],[length+.5*landing,height,landing]]){
+        box(0,y,z-.131,1.537,d,.145,0x48433b);
+        box(x,y,z-.034,.093,d,.19,paint);
+      }
+      // Guard panels. Flat stile faces take the bolts, the hand grip
+      // returns into the first and last upright instead of ending in space.
+      const stops=[0,4,9,14,19,24,26,26+landing/run];
+      for(let j=0;j<stops.length;j++){
+        const y=stops[j]*run,z=Math.min(height,stops[j]*rise);
+        box(x,y,z+.423,.111,.108,1.211,paint);
+        box(x,y,z+.015,.124,.123,.282,metal);
+        box(x,y,z+.151,.131,.13,.018,steel);
+        box(x,y,z+.935,.12,.118,.06,0x263934);
+        for(const dz of [-.04,.087,.912]){
+          rod([x+s*.052,y,z+dz],[x+s*.068,y,z+dz],.019,iron);
+          rod([x+s*.067,y,z+dz],[x+s*.073,y,z+dz],.012,steel);
+        }
+        rod([x,y,z+.794],[x-s*.109,y,z+.794],.015,metal);
+        rod([x-s*.109,y,z+.794],[x-s*.109,y,z+.86],.013,steel);
+        if(j>0){
+          const yy=stops[j-1]*run,zz=Math.min(height,stops[j-1]*rise);
+          for(let k=0;k<5;k++){
+            const h=.263+.126*k;
+            rod([x,yy,zz+h],[x,y,z+h],.0064,0x737c78);
+            if(k%2===0)rod([x,yy+.041,zz+h+(z===zz?0:.0275)],[x,yy+.127,zz+h+(z===zz?0:.085)],.012,steel);
+          }
+        }
+      }
+      box(x,length/2,height/2+1.024,.135,span+.165,.069,0x816446,0,pitch);
+      for(const t of [.078,.096])box(x,-t*Math.cos(pitch),1.024-t*Math.sin(pitch),.138,.016,.071,metal,0,pitch);
+      box(x,length+landing+.047,height+1.024,.138,.025,.072,metal);
+      box(x,length+landing*.5,height+1.024,.135,landing+.112,.069,0x816446);
+      const grip=x-s*.109;
+      rod([grip,0,.86],[grip,length,height+.86],.024,steel);
+      rod([grip,length-.012,height+.86],[grip,length+landing,height+.86],.024,steel);
+      for(const [y,z] of [[0,0],[length+landing,height]])rod([grip,y,z+.86],[x,y,z+.86],.024,steel);
     }
     finish();
+    // One chamfered profile for planks and posts. Only the cuboids change,
+    // keeping the existing instance batches and their shared shadow pass.
+    const cube=group.children.find(m=>m.geometry?.type==='BoxGeometry');
+    if(!cube)return;
+    // A bevelled box needs only 24 vertices. Three face normals meet
+    // around each corner. At grazing angles the chamfer catches the sun.
+    const geo=new T.BufferGeometry(),xyz=[],normals=[],indices=[];
+    for(let i=0;i<8;i++)for(let a=0;a<3;a++)for(let k=0;k<3;k++){
+      const sign=(i>>k)&1?1:-1;
+      xyz.push(sign*(a===k?.5:k===0?.495:.466));
+      normals.push(a===k?sign:0);
+    }
+    const face=(a,b,c,d)=>{
+      const p=k=>new T.Vector3().fromArray(xyz,k*3);
+      const forward=p(b).sub(p(a)).cross(p(c).sub(p(a))).dot(p(a))>0;
+      if(!forward)[a,c]=[c,a];
+      indices.push(a,b,c);
+      if(d!==undefined)indices.push(a,c,d);
+    };
+    for(let i=0;i<8;i++)face(3*i,3*i+1,3*i+2);
+    for(let a=0;a<3;a++){
+      const b=(a+1)%3,c=(a+2)%3;
+      for(const sign of [0,1]){
+        const i=sign<<a,j=i|(1<<b),k=i|(1<<c);
+        face(i*3+a,j*3+a,(j|k)*3+a,k*3+a);
+      }
+      for(let j=0;j<8;j++)if(!(j&(1<<a))){
+        const i=j|(1<<a);
+        face(3*j+b,3*j+c,3*i+c,3*i+b);
+      }
+    }
+    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+    geo.setIndex(indices);
+    cube.geometry.dispose();cube.geometry=geo;
+    const hardware=group.children.find(m=>m.geometry?.type==='CylinderGeometry');
+    if(hardware){
+      hardware.geometry.dispose();
+      hardware.geometry=new T.CylinderGeometry(1,1,1,9);
+    }
+    // Grain is cut along the longest axis of each timber, in metres. This
+    // keeps it stable under motion and avoids a repeated texture on each riser.
+    cube.material.customProgramCacheKey=()=>'salt-weathered-timber';
+    cube.material.onBeforeCompile=shader=>{
+      const vary='varying vec3 vTimber; varying vec3 vBeach;\n';
+      shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        vec3 metric=position*dims;
+        vTimber=dims.x>max(dims.y,dims.z)?metric:(dims.z>dims.y?metric.zxy:metric.yxz);
+        vTimber.y+=dot(instanceMatrix[3].xyz,vec3(.23,.54,.17));
+        vBeach=(instanceMatrix*vec4(position,1.)).xyz;
+      `);
+      shader.fragmentShader=vary+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 p=vTimber;
+        if(diffuseColor.r>diffuseColor.g*1.15){
+          float wave=p.y+.73*p.z+.0019*sin(p.x*8.+p.y*7.)+.0032*sin(p.x*2.3+p.z);
+          float fade=1.-smoothstep(.001,.009,fwidth(wave));
+          float knots=sin(wave*181.+.9*sin(wave*37.)+1.14*sin(p.x*3.));
+          float lines=sin(657.*wave+knots*2.)+.67*sin(wave*1141.+p.x*4.);
+          float saw=fract(52.982*fract(dot(floor(vec2(p.x*98.,wave*760.)),vec2(.06711,.00584))));
+          diffuseColor.rgb*=1.+.047*knots+.071*fade*(lines+2.3*(saw-.5));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.243,.206,.164),.094*(1.+knots));
+        }
+        float edge=abs(vBeach.x);
+        float tread=mod(vBeach.y,.274);
+        float contact=smoothstep(.0,.067,.274-tread)*smoothstep(.0,.113,.742-edge);
+        float stair=step(.0,vBeach.y)*step(vBeach.y,7.124)*step(edge,.711)*step(vBeach.z,vBeach.y*.672+.193);
+        diffuseColor.rgb*=1.-stair*(.37-.37*contact);
+        diffuseColor.rgb*=.76+.24*smoothstep(-.21,.25,vBeach.z-vBeach.y*.671);
+      `);
+    };
+    // Don't draw individual bolts, cables and bevels in the sailing views.
+    const distant=new T.Group(), low=kit(T,distant);
+    for(let i=0;i<n;i++){
+      low.box(0,(i+.5)*run,(i+1)*rise-.088,1.434,run,.176,boards[i%7]);
+    }
+    low.box(0,length+landing*.5,height-.08,1.473,landing,.16,tar);
+    for(const s of [-1,1]){
+      const x=s*.754;
+      low.box(x,length/2,height/2+.025,.096,span,.218,paint,0,pitch);
+      low.box(x,length/2,height/2+1.024,.135,span+.165,.073,0x816446,0,pitch);
+      low.box(x,length/2,height/2+.566,.037,span,.027,steel,0,pitch);
+      for(const j of [0,4,9,14,19,24,26]){
+        low.box(x,j*run,j*rise+.405,.111,.108,1.215,paint);
+        low.box(x*.769,j*run,j*rise-.964,.132,.134,1.956,tar);
+      }
+    }
+    low.box(rescueX+42,rescueY-toe,.853,.114,.115,1.803,paint,rescueYaw);
+    low.box(rescueX+42,rescueY-toe,1.55,.662,.067,.24,0xc03a28,rescueYaw);
+    low.finish();
+    const ring=new T.Mesh(new T.TorusGeometry(.303,.075,5,20),new T.MeshLambertMaterial({color:0xf34c1f}));
+    ring.position.copy(post.position).add(new T.Vector3(.056,-.171,.944));
+    ring.rotation.set(pi/2,0,rescueYaw,'ZYX');
+    distant.add(ring);
+    access.addLevel(distant,29,.09);
+    distant.visible=false;
   }
 
   function panel(T,parent,w,h,draw){
@@ -618,16 +837,7 @@
     for(let j=-10;j<=10;j++)box(-.303+.0195*j,1.235+.00435*j,.663,.0015,j%5?.009:.019,.001,rail,.22);
     for(const s of [-1,1])rod([-.528,1.131,.662],[-.311,1.093+s*.064,.662],.005,brass);
     rod([-.528,1.131,.657],[-.528,1.131,.671],.016,iron);
-    soft(.373,1.16,.662,.236,.319,.023,0x1f3e4c,.134);
-    for(let j=0;j<4;j++)box(.373,1.16,.677+j*.005,.217,.305,.0049,j%2?0xe4d7b8:0xb7ab92,.134);
-    for(let i=0;i<11;i++){
-      const y=.111-i*.021;
-      box(.373-.134*y,1.16+y,.696,.19,.0015,.001,0x879a9e,.134);
-      box(.345-.134*y,1.163+y,.697,.082+.041*Math.sin(i*35),.002,.001,0x576866,.14);
-    }
-    rod([.306,1.086,.702],[.42,1.202,.702],.004,0xa44125);
-    rod([.297,1.077,.702],[.306,1.086,.702],.003,rail);
-    rod([.411,1.192,.702],[.42,1.202,.702],.005,brass);
+    // Open watch log, nib pen and enamel cup share the existing chart table.
     // Fixed-mount VHF chassis. IC-M330 published envelope, mounting yoke,
     // hand microphone and cable are outside the 156.5 × 66.5 × 88.2 mm case.
     const rx=-.83,ry=1.115;
@@ -777,89 +987,57 @@
     }
     log.position.set(-1.736,-.627,1.029);log.rotation.set(pi/2,0,pi/2,'ZYX');
 
-    // Fitted berth with captive under-bed lockers. Linen folds continue
-    // over the mattress edge and the upper seam rolls back onto itself.
-    box(-1.39,-.33,.052,.66,1.778,.104,rail);
-    box(-1.39,-.33,.184,.707,1.85,.223,trim);
-    for(const y of [-.93,-.33,.27]){
-      box(-1.032,y,.181,.019,.566,.186,rail);
-      box(-1.02,y,.181,.011,.553,.173,wood);
-      box(-1.009,y,.194,.013,.099,.04,brass);
-      box(-.999,y,.194,.01,.066,.023,iron);
-    }
-    for(const y of [.577,-1.236]){
-      box(-1.389,y,.279,.724,.06,.543,rail);
-      soft(-1.389,y,.547,.738,.077,.038,wood);
-    }
-    soft(-1.39,-.333,.363,.719,1.784,.142,0xd8cebc);
-    soft(-1.391,-.611,.431,.738,1.215,.053,0x344e5d);
-    soft(-1.391,-.074,.466,.728,.159,.043,0xe1d7c0);
-    soft(-1.391,-.158,.479,.718,.015,.022,0x8c977c);
-    // Linen is pinched at the outer seam and dimples where the filling
-    // settles. The lower shell sits on the mattress, not below its base.
-    const pillow=new T.SphereGeometry(1,44,24);
-    const v=pillow.attributes.position;
-    for(let i=0;i<v.count;i++){
-      const x=v.getX(i), y=v.getY(i), z=v.getZ(i);
-      const pow=a=>Math.sign(a)*Math.pow(Math.abs(a),.57);
-      const hem=1.-Math.abs(y);
-      const crease=.008*Math.sin(24*x+5*z)*hem+.004*Math.cos(22*z)*hem;
-      v.setXYZ(i,(.286+crease)*pow(x),(.16+crease)*pow(z),
-        -.076*pow(y)+crease+.009*hem*hem-.019*Math.exp(-6*(x*x+z*z))*Math.max(0,-y));
-    }
-    pillow.computeVertexNormals();
-    const linen=new T.InstancedMesh(pillow,new T.MeshPhongMaterial({color:white,shininess:6}),1);
-    if(T.ColorManagement.legacyMode)linen.material.color.convertSRGBToLinear();
-    lightInterior(linen.material,'house');
-    linen.setMatrixAt(0,new T.Matrix4().makeRotationZ(.06).setPosition(-1.394,.266,.491));g.add(linen);
-    soft(-1.389,-.953,.481,.724,.387,.066,0xb0783c);
-    for(let i=0;i<3;i++)soft(-1.389,-1.056+i*.043,.515,.686,.014,.004,0xf4ddaa);
-    // Retaining strap, rail and drawer pulls to keep stowed gear in place.
-    for(const y of [-1.158,-.475]){
-      rod([-.999,y,.268],[-.999,y,.53],.009,brass);
-      rod([-.999,y,.273],[-1.039,y,.273],.016,brass);
-    }
-    rod([-.999,-1.158,.53],[-.999,-.475,.53],.012,trim);
-    // Wall wash and a hooded berth light above the pillow.
-    rod([-1.789,.493,.871],[-1.707,.493,.871],.081,brass);
-    rod([-1.706,.493,.87],[-1.6,.421,.816],.015,brass);
-    rod([-1.598,.421,.82],[-1.563,.399,.756],.064,iron);
-    rod([-1.564,.399,.756],[-1.553,.392,.737],.054,0xf4d895);
-
-    // Knee-braced shelves beside the side window. Books have sewn
-    // spines, gilt bands and page blocks recessed from the board edge.
-    for(const y of [.408,1.239]){
-      box(1.732,y,.515,.474,.044,.985,trim);
-      rod([1.501,y,.482],[1.501,y,1.038],.016,brass);
-      rod([1.947,y,.829],[1.947,y,1.183],.016,brass);
-      rod([1.945,y,1.179],[1.499,y,.855],.015,brass);
-    }
-    for(const z of [.143,.52,.875])box(1.732,.825,z,.506,.879,.04,wood);
-    for(const y of [.58,1.067]){
-      soft(1.715,y,.265,.334,.256,.202,0x536863);
-      box(1.715,y,.38,.352,.277,.042,pine);
-      box(1.54,y,.269,.014,.095,.051,brass);
-      box(1.528,y,.27,.014,.079,.029,cream);
-    }
-    const spines=[pine,0x93513a,ink,0xbba077,0x873b2f];
-    for(let i=0;i<11;i++){
-      const y=.468+i*.069,h=.225+.041*Math.sin(i*56);
-      soft(1.64,y,.542+h/2,.238,.064,h,spines[i%5]);
-      box(1.662,y,.54+h,.184,.048,.007,cream);
-      for(const z of [.575,.601,.541+h-.033])box(1.519,y,z,.007,.057,.007,brass);
-    }
-    rod([1.501,.404,.622],[1.501,1.24,.622],.009,brass);
-    // Binoculars and a weighted sextant case on the upper shelf.
-    for(const y of [.558,.662]){
-      rod([1.585,y,.952],[1.801,y,.952],.043,iron);
-      rod([1.541,y,.952],[1.63,y,.952],.057,ink);
-      rod([1.535,y,.952],[1.542,y,.952],.043,0x3f7780);
-      rod([1.776,y,.952],[1.829,y,.952],.031,ink);
-    }
-    box(1.678,.608,.952,.084,.146,.031,iron);
-    soft(1.734,.99,.977,.349,.329,.164,rail);
-    box(1.734,.99,1.02,.358,.338,.014,brass);
-    box(1.552,.99,.996,.02,.053,.06,brass);
+    // The first-person room is built lazily. Keep a light silhouette of the
+    // furniture until the packed Blender objects have arrived.
+    const proxy=new T.Group();
+    proxy.name='Keeper furnishings • loading';
+    g.add(proxy);
+    const coarse=kit(T,proxy,'house');
+    coarse.box(-1.389,-.332,.184,.706,1.842,.331,trim);
+    coarse.soft(-1.389,-.33,.389,.717,1.778,.112,cream);
+    coarse.soft(-1.389,-.564,.447,.732,1.279,.061,0x344e5d);
+    coarse.soft(-1.389,.296,.47,.602,.348,.123,white);
+    coarse.box(1.734,.826,.482,.461,.853,.877,trim);
+    coarse.soft(.38,1.161,.754,.463,.334,.022,0x243d41,.092);
+    coarse.finish();
+    global.MarineRefit?.mount(T,g,'keeper-interior',asset=>{
+      const lit=new Set();
+      asset.traverse(item=>{
+        if(!item.isMesh)return;
+        item.castShadow=true;
+        item.receiveShadow=true;
+        const mat=item.material;
+        if(lit.has(mat))return;
+        if(mat.name==='Opal'){
+          lit.add(mat);
+          mat.onBeforeCompile=shader=>{
+            shader.uniforms.uDesk=lamps.desk;
+            shader.uniforms.uBunk=lamps.lamp;
+            shader.vertexShader='varying float vLightX;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+              '#include <begin_vertex>\nvLightX=position.x;');
+            shader.fragmentShader='uniform float uDesk,uBunk; varying float vLightX;\n'+shader.fragmentShader.replace('#include <output_fragment>',
+              'outgoingLight*=mix(.08,1.,vLightX<0.?uBunk:uDesk);\n#include <output_fragment>');
+          };
+          mat.customProgramCacheKey=()=>'keeper-opal';
+          mat.needsUpdate=true;
+          return;
+        }
+        lit.add(mat);
+        if(mat.map)mat.map.anisotropy=8;
+        lightInterior(mat,'house');
+        mat.needsUpdate=true;
+      });
+      g.remove(proxy);
+      const disposed=new Set();
+      proxy.traverse(item=>{
+        if(!item.isMesh)return;
+        item.dispose?.();
+        for(const resource of [item.geometry,item.material]){
+          if(!disposed.has(resource))resource.dispose();
+          disposed.add(resource);
+        }
+      });
+    });
     // Rubber life ring with curved reflective wraps and a sagging grab
     // line held clear of the torus. Wood cleats actually support it.
     const ringGeo=new T.TorusGeometry(.235,.054,14,80);
@@ -887,78 +1065,147 @@
     return g;
   }
 
+  // The centre line, castings and handrail share the same helix. The last
+  // tread ends just west of the open gallery door, leaving room to turn.
+  const startAngle=-pi/2-.34, stepArc=sweep/steps, stepRise=(gallery-porch)/steps;
+  const stairAngle=i=>startAngle+i*stepArc, exitRun=3.1;
   function towerWell(T) {
     const g=new T.Group();
     g.name='Lantern access • spiral stair';
     g.position.set(tx,ty,porch);
     const {box,rod,finish}=kit(T,g,'tower');
-    const height=gallery-porch, rise=height/steps, da=sweep/steps;
+    const height=gallery-porch, turn=height/4;
+    const paint=0x274444, wear=0x9c8762, dark=0x192a2e, shell=0xe1dccc;
     function at(a,r,z){return [r*Math.cos(a),r*Math.sin(a),z];}
-    rod([0,0,-.05],[0,0,height+1.79],.12,pine);
-    rod([0,0,height+1.71],[0,0,height+1.79],1.28,wood);
-    for(let j=0;j<18;j++){
-      const a=j*tau/18;
-      box(...at(a,1.20,height+.85),.116,.445,1.73,cream,a);
-      box(...at(a,.644,height+1.66),1.185,.045,.085,pine,a);
+    function material(tint,shine=22){
+      const m=new T.MeshPhongMaterial({color:tint,side:T.DoubleSide,shininess:shine,specular:0x313536});
+      if(T.ColorManagement.legacyMode)m.color.convertSRGBToLinear();
+      lightInterior(m,'tower');
+      return m;
     }
-    rod([0,0,-.09],[0,0,0],1.31,wood);
-    const treads=new T.InstancedMesh(new T.RingGeometry(.096,1.242,8,1,0,da+.004),
-      new T.MeshPhongMaterial({side:T.DoubleSide,color:0x825638,shininess:8}),steps);
-    if(T.ColorManagement.legacyMode)treads.material.color.convertSRGBToLinear();
-    lightInterior(treads.material,'tower');
+    const cast=material(0x556365);
+    function mesh(name,geo,m,count){
+      const obj=count?new T.InstancedMesh(geo,m,count):new T.Mesh(geo,m);
+      obj.name=name;g.add(obj);return obj;
+    }
+    function sector(inner,outer,arc,d){
+      const s=new T.Shape();
+      s.moveTo(inner,0);s.lineTo(outer,0);
+      s.absarc(0,0,outer,0,arc,false);
+      s.lineTo(inner*Math.cos(arc),inner*Math.sin(arc));
+      s.absarc(0,0,inner,arc,0,true);s.closePath();
+      return new T.ExtrudeGeometry(s,{depth:d,curveSegments:arc>1?16:4,bevelSegments:1,
+        bevelThickness:.003,bevelSize:.003}).translate(0,0,-d-.003);
+    }
+    // Cast iron sectors, rolled front lips, rebates and through bolts.
+    const treads=mesh('Iron spiral • 72 treads',sector(.097,1.226,stepArc,.035),cast,steps);
+    rod([0,0,-.05],[0,0,height+1.91],.099,paint);
+    rod([0,0,-.09],[0,0,0],1.28,0x646862);
     for(let i=0;i<steps;i++){
-      const a=-pi/2+i*da,z=(i+1)*rise;
+      const a=stairAngle(i),z=(i+1)*stepRise;
       treads.setMatrixAt(i,new T.Matrix4().makeRotationZ(a).setPosition(0,0,z));
-      box(...at(a,.67,z-rise*.5),1.16,.036,rise,0x315150,a);
-      box(...at(a,.67,z+.001),1.16,.032,.009,brass,a);
-      for(const r of [.472,1.062])rod(at(a,r,z+.005),at(a,r,z+.008),.006,iron);
-      if(i%2===0){
-        rod(at(a,.35,z),at(a,.35,z+.785),.019,pine);
-        rod(at(a,.35,z+.04),at(a,.35,z+.088),.028,brass);
-        rod(at(a,.35,z+.715),at(a,.35,z+.774),.024,brass);
+      rod([0,0,z-.047],[0,0,z+.009],.115,dark);
+      rod([0,0,z-.010],[0,0,z+.002],.117,wear);
+      box(...at(a,.668,z-.049),1.121,.023,.058,paint,a);
+      box(...at(a,.751,z-.010),.928,.041,.019,wear,a);
+      for(const r of [.344,1.154]){
+        rod(at(a,r,z-.171),at(a,r,z-.043),.023,dark);
+        rod(at(a,r,z-.004),at(a,r,z+.003),.009,iron);
       }
-      rod(at(a,.35,z+.755),at(a,.35,z+.806),.03,wood);
-      rod(at(a,.35,z+.78),at(a+da,.35,z+rise+.78),.029,wood);
+      const u=a+.082;
+      rod(at(u,.304,z),at(u,.304,z+.801),.013,paint);
+      for(const offset of [.012,.742]){
+        rod(at(u,.304,z+offset),at(u,.304,z+offset+.054),.021,dark);
+        rod(at(u,.304,z+offset+.043),at(u,.304,z+offset+.051),.023,wear);
+      }
+      if(i%3===1){
+        rod(at(a,1.13,z+.674),at(a,1.26,z+.674),.013,iron);
+        rod(at(a,1.13,z+.674),at(a,1.13,z+.773),.012,paint);
+        rod(at(a,1.203,z+.674),at(a,1.231,z+.674),.045,paint);
+      }
     }
-    g.add(treads);
-    // Curved masonry, belt courses and narrow seaward light slits.
-    const parts=36, angle=tau/parts;
-    for(let j=0;j<parts;j++){
-      const a=j*angle-pi/2;
-      for(let k=0;k<4;k++){
-        const floor=k*height/4;
-        const r=1.31-.033*k;
-        // A pair of narrow openings per revolution keeps the next flight visible.
-        const narrow=j%18===4||j%18===5;
-        const stripe=[0xe0d7bf,0xded3ba,0xddd5be][(j+2*k)%3];
-        box(...at(a,r,floor+.358),.136,r*angle+.026,.725,pine,a);
-        if(!narrow)box(...at(a,r,floor+.71+(height/4-.7)*.5),.136,r*angle+.026,height/4-.68,stripe,a);
-        else {
-          box(...at(a,r,floor+.895),.136,r*angle+.022,.38,cream,a);
-          box(...at(a,r,floor+2.53),.136,r*angle+.022,1.097,cream,a);
-          for(const z of [1.09,1.548,1.973])box(...at(a,r-.054,floor+z),.16,r*angle+.035,.04,wood,a);
-          for(const side of [-1,1]){
-            if(side===-1&&j%18===5)continue;
-            const edge=a+side*angle*.5;
-            box(...at(edge,r-.03,floor+1.54),.144,.036,.949,wood,edge);
-          }
+    function helix(name,r,h,radius,m,count){
+      const points=[];
+      for(let j=0;j<=4*count;j++)points.push(new T.Vector3(...at(stairAngle(j/4),r,h+j*stepRise/4)));
+      const path=new T.CatmullRomCurve3(points);
+      mesh(name,new T.TubeGeometry(path,count*4,radius,10,false),m);
+    }
+    helix('Oiled oak • continuous handrail',.304,.932,.032,material(0x865235,38),steps);
+    helix('Cast iron inner string',.303,.037,.025,material(paint),steps);
+    helix('Wall handrail',1.13,.943,.021,material(paint,35),steps-1);
+    // A curved plaster lining with genuine, deep-set openings. All sections
+    // share one draw. The daylight falls at the same azimuth as the windows.
+    const coords=[],normals=[];
+    function arc(from,to,z0,z1){
+      const n=Math.ceil(16*(to-from));
+      for(let i=0;i<n;i++)for(const [k,z] of [[0,z0],[0,z1],[1,z1],[0,z0],[1,z1],[1,z0]]){
+        const a=from+(to-from)*(i+k)/n;
+        coords.push(...at(a,1.223,z));normals.push(...at(a,-1,0));
+      }
+    }
+    for(let k=0;k<4;k++){
+      const floor=k*turn;
+      for(let j=0;j<2;j++){
+        const a=-pi/4+j*pi,h=floor+(j?2.55:1.59);
+        const from=a-.151,to=a+.151;
+        arc(a-pi/2,from,floor,floor+turn);
+        arc(to,a+pi/2,floor,floor+turn);
+        arc(from,to,floor,h-.39);arc(from,to,h+.39,floor+turn);
+        for(const sign of [-1,1]){
+          const u=a+sign*.151;
+          box(...at(u,1.332,h),.269,.033,.79,cream,u);
+          box(...at(u,1.221,h),.042,.055,.85,paint,u);
+          box(...at(u,1.396,h),.052,.068,.785,white,u);
+          box(...at(a,1.297,h+sign*.394),.337,.447,.055,cream,a);
+          box(...at(a,1.189,h+sign*.394),.055,.452,.06,paint,a);
         }
-        box(...at(a,r-.072,floor+.721),.068,r*angle+.017,.043,brass,a);
-        box(...at(a,r-.065,floor+2.992),.06,r*angle+.014,.08,wood,a);
+        box(...at(a,1.382,h),.037,.427,.029,white,a);
+        box(...at(a,1.385,h),.035,.023,.746,white,a);
+        box(...at(a,1.213,h-.43),.264,.471,.041,0xada994,a);
+      }
+      const a=-1.971;
+      box(...at(a,1.2,floor+1.005),.037,.211,.162,wear,a);
+      const plate=panel(T,g,.195,.146,(c,w,h)=>{
+        c.fillStyle='#183937';c.fillRect(0,0,w,h);
+        c.fillStyle='#eedfc0';c.textAlign='center';c.font='bold 356px Georgia';c.fillText('0'+(k+1),w*.5,h*.717);
+      });
+      plate.position.set(...at(a,1.178,floor+1.005));plate.rotation.set(pi/2,0,a-pi/2,'ZYX');
+    }
+    arc(-pi/2+.391,1.5*pi-.391,height,height+1.928);
+    const walls=new T.BufferGeometry();
+    walls.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+    walls.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+    mesh('Limewash • recessed windows',walls,material(shell,4));
+    const landing=sector(.101,1.222,2.16,.041).rotateZ(startAngle).translate(0,0,height);
+    mesh('Gallery landing',landing,cast);
+    rod([0,0,height+1.925],[0,0,height+2],1.34,paint);
+    for(const side of [-1,1]){
+      box(.461*side,-1.172,height+.948,.072,.201,1.899,paint);
+      box(.422*side,-1.082,height+.947,.021,.044,1.894,wear);
+    }
+    box(0,-1.159,height+1.866,1.02,.225,.108,paint);
+    // Continue the real granite gallery and three iron rails through the
+    // door while the opaque exterior shell is hidden for the stair view.
+    const apron=sector(1.201,1.94,2.67,.051).rotateZ(-pi/2-1.335).translate(0,0,height-.004);
+    mesh('Granite gallery • threshold',apron,material(0x9b988e));
+    for(let i=-7;i<=7;i++){
+      const a=-pi/2+i*tau/32;
+      rod(at(a,1.88,height-.031),at(a,1.88,height+.61),.016,dark);
+      if(i<7)for(const h of [.21,.42,.60]){
+        rod(at(a,1.88,height+h),at(a+tau/32,1.88,height+h),.012,dark);
       }
     }
-    for(let j=0;j<4;j++){
-      const z=j*height/4+1.53;
-      box(-.441,-1.052,z,.279,.062,.238,pine,-.39);
-      const plate=panel(T,g,.224,.178,(c,w,h)=>{
-        c.fillStyle='#113934';c.fillRect(0,0,w,h);
-        c.fillStyle='#f1dcb0';c.textAlign='center';c.font='bold 425px sans-serif';c.fillText('0'+(j+1),w*.5,h*.76);
-      });
-      plate.position.set(-.421,-1.017,z);plate.rotation.set(pi/2,0,pi-.39,'ZYX');
+    rod(at(startAngle,.304,height),at(startAngle,.304,height+.938),.019,paint);
+    rod(at(startAngle,.304,height+.884),at(startAngle,.304,height+.966),.037,wear);
+    for(let j=0;j<12;j++){
+      const a=j*tau/12;
+      box(...at(a,.661,height+1.891),1.137,.045,.071,paint,a);
     }
     finish();
+    g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=false;});
     return g;
   }
+
 
   global.createLightStation=function(T,env){
     const island=env.islands?.find(s=>s.lighthouse);
@@ -973,11 +1220,15 @@
     env.coast.add(rooms);
     const clampStep=(v)=>clamp(v,0,n);
     function stairHeight(x,y){
-      if(Math.abs(x+42)>.795 || y<toe-.09 || y>toe+n*run+.17)return null;
+      if(Math.abs(x+42)>.795 || y<toe-apron || y>toe+n*run+landing)return null;
       return footZ+rise*clampStep(Math.floor((y-toe)/run)+1);
     }
     function rail(x,y){
-      return y>toe && y<toe+run*n && Math.abs(Math.abs(x+42)-.749)<.105;
+      const dx=x-rescueX,dy=y-rescueY;
+      const u=dx*Math.cos(rescueYaw)+dy*Math.sin(rescueYaw);
+      const v=-dx*Math.sin(rescueYaw)+dy*Math.cos(rescueYaw);
+      if(Math.abs(u)<.516 && v>-.345 && v<.224)return true;
+      return y>toe-.05 && y<toe+run*n+landing+.05 && Math.abs(Math.abs(x+42)-.754)<.142;
     }
     function local(x,y){
       return {u:C*(x-ox)+S*(y-oy),v:-S*(x-ox)+C*(y-oy)};
@@ -994,7 +1245,7 @@
       return null;
     }
 
-    let zone='',house,well,place,oldNear,oldZoom,viewCamera;
+    let zone='',house,well,place,oldNear,oldZoom,viewCamera,visit;
     let step=0,look=0,pitch=0,footfall=0;
     let onLanding=false;
     function show(next){
@@ -1004,6 +1255,7 @@
       if(well)well.visible=next==='tower';
       if(env.keeperShell)env.keeperShell.visible=!next||next==='balcony';
       zone=next;
+      if(typeof document!=='undefined') document.body?.classList?.toggle('tower-inside',next==='tower'||next==='balcony');
     }
     function enter(kind,camera){
       if((kind!=='house'&&kind!=='tower')||!env.keeperShell||zone)return;
@@ -1013,13 +1265,15 @@
       camera.updateProjectionMatrix();
       show(kind);
       step=footfall=0;
-      look=kind==='house'?pi/2:0;
-      pitch=kind==='house'?-.087:-.143;
+      if(kind==='house')visit=global.createKeeperVisit?.(T,house,camera,lamps);
+      look=kind==='house'?2.31:0;
+      pitch=kind==='house'?-.24:-.363;
       place={x:0,y:-1.06};
     }
     function leave(){
       if(!zone)return null;
       const houseExit=zone==='house';
+      visit?.close();visit=null;
       viewCamera.near=oldNear;viewCamera.zoom=oldZoom;
       viewCamera.updateProjectionMatrix();viewCamera=null;
       show('');
@@ -1031,40 +1285,60 @@
       viewCamera.zoom=.92*oldZoom;viewCamera.updateProjectionMatrix();
       // Do not carry the climb input straight to the outer edge of the deck.
       onLanding=true;
-      place={angle:-pi/2,radius:1.368};
+      place={angle:-pi/2,radius:1.475};
       look=-pi/2;
       pitch=-.247;
     }
     function drag(dx,dy){
+      if(visit?.drag(dx,dy))return;
       look-=dx*.005;
       pitch=clamp(pitch-dy*.004,-1.26,1.19);
     }
     function update(dt,t,forward,right,fast,pos){
-      let eye=1.107;
+      let eye=1.107,viewPitch=pitch;
       const speed=fast?2.24:1.32;
       let here;
       if(zone==='tower'){
-        step=clamp(step+dt*forward*(fast?7.2:3.8),0,steps);
+        // Glide along the walking line. Aim about three treads ahead; the
+        // central newel stays off-axis even through the tightest turn.
+        const limit=steps+exitRun;
+        step=clamp(step+dt*forward*(fast?4.95:3.81),0,limit);
         look-=dt*right*1.59;
-        if(step>=steps)climb();
+        if(forward&&!right){
+          const ease=1-Math.exp(-dt*2.65);
+          look-=Math.atan2(Math.sin(look),Math.cos(look))*ease;
+          pitch+=((forward<0?-.59:-.363)-pitch)*ease;
+        }
+        if(step>=limit)climb();
         else{
-          const a=-pi/2+sweep*step/steps;
-          const z=porch+(gallery-porch)*step/steps;
-          here=world(tx+.884*Math.cos(a),ty+.884*Math.sin(a),z,a+pi/2+1.007+look);
-          eye+=.013*Math.sin(tau*step);
+          const i=Math.min(steps,step),u=Math.max(0,step-steps)/exitRun;
+          const q=clamp((step-steps+1.2)/(exitRun+1.2),0,1);
+          const smooth=q*q*(3-2*q);
+          const a=stairAngle(i)+.34*(1-Math.pow(1-u,3));
+          const r=.773+.702*u*u*(2-u);
+          const z=porch+stepRise*i;
+          const yaw=stairAngle(i)+pi/2+.498-(pi/2+.158)*smooth+look;
+          here=world(tx+r*Math.cos(a),ty+r*Math.sin(a),z,yaw);
+          eye=1.308+.006*Math.sin(tau*i)-.251*smooth;
+          viewPitch=pitch+.116*smooth;
         }
       }
       if(zone!=='tower'){
         const h=dt*speed/Math.max(1,Math.hypot(forward,right));
         if(zone==='house'){
+          if(visit?.active){forward=right=0;footfall=0;}
           const dx=(forward*Math.cos(look)+right*Math.sin(look))*h;
           const dy=(forward*Math.sin(look)-right*Math.cos(look))*h;
           // Slide along the desk, bunk, windows and shelves.
-          const open=(x,y)=>x>=-1.416 && x<=1.295 && y>=-1.28 && y<=.685 &&
-            !(x<-.86&&y<.64) && !(x>1.158&&y>-.44);
+          const open=(x,y)=>x>=-.812 && x<=1.38 && y>=-1.28 && y<=.66 &&
+            !(x>1.302&&y>.196);
           if(open(place.x+dx,place.y))place.x+=dx;
           if(open(place.x,place.y+dy))place.y+=dy;
-          here=world(hx+place.x,.228+place.y,sill,look);
+          const focus=visit?.update(dt,place,look,pitch);
+          if(focus){
+            eye=focus.z;viewPitch=focus.pitch;
+            here=world(hx+focus.x,.228+focus.y,sill,focus.yaw);
+          }else here=world(hx+place.x,.228+place.y,sill,look);
         }else{
           // A / D follow the circular rail. Keep the user's chosen viewing
           // angle relative to the sea, including after a full revolution.
@@ -1075,7 +1349,7 @@
           place.radius=clamp(place.radius+h*(forward*Math.cos(offset)+right*Math.sin(offset)),1.337,1.704);
           place.angle+=turn;
           look+=turn;
-          eye=1.057;
+          eye=1.057;viewPitch=pitch;
           here=world(tx+place.radius*Math.cos(place.angle),ty+place.radius*Math.sin(place.angle),gallery,look);
         }
         if(forward||right)footfall+=dt*speed*5.5;
@@ -1083,12 +1357,12 @@
       }
       Object.assign(pos,here);
       viewCamera.position.set(here.x,here.y,here.z+eye);
-      viewCamera.lookAt(here.x+Math.cos(here.yaw),here.y+Math.sin(here.yaw),here.z+eye+Math.tan(pitch));
+      viewCamera.lookAt(here.x+Math.cos(here.yaw),here.y+Math.sin(here.yaw),here.z+eye+Math.tan(viewPitch));
     }
     function nearIsland(x,y){
       return (x-island.x)**2 + (y-island.y)**2 < 18**2;
     }
-    return {stairHeight,rail,door,enter,leave,climb,drag,update,nearIsland,get zone(){return zone;},
+    return {stairHeight,rail,door,enter,leave,climb,drag,update,nearIsland,get visit(){return visit;},get zone(){return zone;},
       beach:{x:-42,y:31.72,yaw:pi/2}};
   };
 })(window);

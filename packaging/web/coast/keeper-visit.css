@@ -1,0 +1,36 @@
+/* In the keeper's room the scene itself is the menu. */
+body:is(.keeper-inside,.tower-inside) :is(#vesselDock,#deckUI,#dockMap,#voyageLog,#storyIntroCard) {
+  display:none!important;
+}
+#keeperVisit {position:fixed;inset:0;z-index:36;pointer-events:none;color:#eaf6f4}
+body:has(#keeperVisit.canUse) canvas:not([id]) {cursor:pointer}
+#keeperVisit .keeperActions {
+  position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);display:flex;align-items:center;gap:7px;white-space:nowrap
+}
+#keeperVisit button {
+  border:1px solid #b7e1d83d;border-radius:13px;background:rgba(10,27,34,.87);
+  font:500 14px/1.4 system-ui,sans-serif;letter-spacing:.04em;color:inherit;
+  backdrop-filter:blur(12px);padding:10px 16px;box-shadow:0 4px 16px #08172124;
+  cursor:pointer;pointer-events:auto;min-height:44px
+}
+#keeperVisit kbd {
+  color:#9ef2db;font:bold 13px/1.3 monospace;margin-right:8px;
+  padding:2px 6px;border:1px solid #71d5c284;background:#1a454c8a;border-radius:5px
+}
+#keeperVisit button[hidden],#keeperVisit button:disabled kbd, #keeperVisit.sleeping .keeperActions {display:none}
+#keeperVisit button:disabled{pointer-events:none;font-size:13px;color:#d4dcdd}
+#keeperVisit button:hover:not(:disabled){border-color:#74ecce}
+#keeperVisit button:last-child {color:#2e2819;background:#fee5b3;border-color:#ffeacc}
+#keeperVisit .keeperMask,#keeperVisit .keeperVeil {position:absolute;inset:0;opacity:0}
+#keeperVisit .keeperVeil{background:#07090c}
+#keeperVisit .keeperMask {transition:opacity .5s; background:radial-gradient(ellipse,#0e141800 40%,#0b111780)}
+#keeperVisit.bed .keeperMask,#keeperVisit.scope .keeperMask {opacity:1}
+#keeperVisit.scope .keeperMask{
+  background:#050a0f;
+  mask-image:radial-gradient(circle at 39% 51%,transparent 0 37vmin,#000 39vmin),
+             radial-gradient(circle at 61% 51%,transparent 0 37vmin,#000 39vmin);
+  mask-composite:intersect;
+}
+body:is(.chart-open,.clean,.pure,.instruments-open) #keeperVisit {display:none}
+@media(max-width:640px){ #keeperVisit button{font-size:13px;padding:8px 12px} }

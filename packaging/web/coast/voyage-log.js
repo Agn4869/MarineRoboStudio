@@ -31,7 +31,7 @@
     }
     fold.onclick=()=>{state.small=!state.small;minimize();save();};minimize();
     function announce(text){
-      flash.hidden=false;flash.textContent=text;clearTimeout(timer);
+      flash.classList.remove('discovered');flash.hidden=false;flash.textContent=text;clearTimeout(timer);
       timer=setTimeout(()=>flash.hidden=true,4800);
     }
     action.onclick=()=>{
@@ -40,10 +40,99 @@
       if(next==='sub'){ctx.explorePort('subdock');return;}
       ctx.explorePort(next);
     };
+    const {info,places,tracker}=global.seaDiscoveries;
+    const special=new Map(global.seaCards.index().filter(c=>c.discovery).map(c=>[c.discovery,c]));
+    const atlas=document.createElement('dialog');
+    atlas.id='voyageAtlas';atlas.setAttribute('aria-label','航海日志');
+    atlas.innerHTML='<div class="atlasTop"><div><small>航海日志</small><h2></h2></div><button type="button" aria-label="收起日志">×</button></div>'+
+      '<div class="atlasTabs"><button data-tab="seals">探索成就</button><button data-tab="visits">实景漫游</button></div><section class="atlasSheet"></section>';
+    const row=atlas.querySelector('.atlasTabs');
+    document.body.append(atlas);
+    const shelf=atlas.querySelector('.atlasSheet');
+    const controls=document.createElement('div');controls.className='logExtras';
+    controls.innerHTML='<button data-tab="seals">探索成就 <b></b></button><button data-tab="visits">实景漫游 <b>↗</b></button>';
+    page.append(controls);
+    let lastTick=null,earned=0;
+    function recount(){
+      earned=Object.keys(info).filter(id=>book.hasDiscovery(id)).length;
+      for(const b of document.querySelectorAll('.logExtras [data-tab=seals] b'))b.textContent=earned+' / '+special.size;
+    }
+    recount();
+    function unlocked(c){
+      recount();
+      clearTimeout(timer);
+      flash.classList.add('discovered');
+      flash.innerHTML='<div>'+global.seaCardArt(c.id)+'</div><span><small>成就解锁　·　'+info[c.discovery][0]+'</small><b>'+c.name+'</b> '+(c.saved?'已入册':'本次有效')+'</span>';
+      flash.hidden=false;
+      timer=setTimeout(()=>{flash.hidden=true;flash.classList.remove('discovered');},3900);
+    }
+    const explorer=tracker(ctx,book,unlocked);
+    function visits(){
+      return places.map(([name])=>{try{return storage?.getItem('marine.harbor.visit.'+name)==='1';}catch{return false;}});
+    }
+    function display(tab){
+      const seals=tab==='seals',seen=visits(),count=seen.filter(Boolean).length;
+      atlas.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
+      atlas.querySelector('h2').textContent=seals?(earned===special.size?'八枚印记已集齐':'海上的八枚印记'):(count===4?'四境领航员':'四处海岸与湖泊');
+      let html='';
+      if(seals){
+        html='<div class="atlasBlurb">每枚印记对应一张可上场的卡。<b>'+earned+' / '+special.size+'</b></div><div class="sealList">';
+        for(const [key,[name,clue,source]] of Object.entries(info)){
+          const got=book.hasDiscovery(key),card=special.get(key);
+          html+='<details class="sealRow '+(got?'earned':'')+'"><summary><span class="sealArt">'+global.seaCardArt(card.id)+'</span>'+
+            '<span><b>'+name+'</b><small>'+(got?card.name:clue)+'</small></span><i>'+(got?'✓':'＋')+'</i></summary>'+
+            '<div class="sealText">'+(got?'<b>'+card.cost+' 费 · '+card.name+'</b>　'+card.effect+'<small>'+source+'</small>':'线索　'+source)+'</div></details>';
+        }
+        html+='</div>';
+      }else{
+        html='<div class="atlasBlurb">'+(count===4?'四处都留下了足迹，已获得四境领航员徽章。':'选一处出发，观景 3 秒留下足迹。')+'<b>'+count+' / 4</b></div><div class="travelGrid">';
+        places.forEach(([id,name,area,label],i)=>{
+          html+='<a href="locations.html?place='+id+'&amp;tour=1"><img alt="" src="coast/visit-'+id+'.jpg"><span class="region">'+area+'</span>'+(seen[i]?'<em>✓ 已到访</em>':'')+'<span class="travelInfo"><b>'+name+'</b><small>'+label+'</small></span></a>';
+        });
+        html+='</div>';
+      }
+      shelf.innerHTML=html;shelf.scrollTop=0;
+      if(!atlas.open){global.dispatchEvent(new Event('blur'));atlas.showModal();}
+    }
+    atlas.querySelector('.atlasTop button').onclick=()=>atlas.close();
+    function switchTab(e){const b=e.target.closest('[data-tab]');if(b)display(b.dataset.tab);}
+    row.onclick=controls.onclick=switchTab;
+    global.addEventListener('keydown',e=>{
+      if(!atlas.open)return;
+      e.stopImmediatePropagation();
+      if(e.code==='Escape'){e.preventDefault();atlas.close();}
+    },true);
+    // setupSceneActions mounts the menu after the viewer creates this journal.
+    function mountLinks(){
+      const menu=ctx.el('suiteMenu');
+      if(!menu)return;
+      const original=menu.querySelector('a[href*="locations.html"]');
+      const link=original||document.createElement('a');
+      link.href='locations.html?place=hongkong&tour=1';
+      link.innerHTML='实景漫游<span>香港 · 布特岛 · 喻家湖 · 醉晚亭</span>';
+      if(!original)menu.appendChild(link);
+      link.onclick=e=>{
+        if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+        e.preventDefault();
+        if(!menu.hidden)ctx.el('suiteToggle')?.click();
+        display('visits');
+      };
+      if(intro){
+        const access=controls.cloneNode(true);access.onclick=switchTab;
+        intro.append(access);
+      }
+    }
+    queueMicrotask(mountLinks);
     function refresh(){
+      const now=performance.now();
+      if(lastTick===null||now-lastTick>=85){
+        explorer.tick(lastTick===null?0:(now-lastTick)/1000,
+          document.hidden||ctx.fishDeck?.active||document.body.classList.contains('chart-open'));
+        lastTick=now;
+      }
       const atPort=ctx.env.harborMode;
       if(root.hidden===atPort)root.hidden=!atPort;
-      if(!atPort){flash.hidden=true;guide.hidden=true;stamp='';return;}
+      if(!atPort){if(!flash.classList.contains('discovered'))flash.hidden=true;guide.hidden=true;stamp='';return;}
       const busy=document.body.matches('.trip-mode,.angling-mode,.hoist-mode');
       if(busy&&!operating&&intro&&!intro.hidden)toggle.click();
       operating=busy;
@@ -60,20 +149,20 @@
       if(key===stamp)return;
       stamp=key;
       const chapters=[
-        ['码头启程','老守塔人留下了一本空白图鉴。去绿灯旁按 F 取竿，按住空格蓄力，松开抛竿。第一条鱼会自动入册。','前往绿灯钓位','angler'],
+        ['码头启程','绿灯下的鱼竿还在等人。第一条鱼，留给图鉴。','前往绿灯钓位','angler'],
         ['寻宝与深潜','“海面有星，海底有路。”','打开藏宝图','map'],
-        ['风机对决','“南边的守塔员在等你。” 游近黄梯按 F，登上平台按 T。先将对手生命降至零即可获胜。','前往风机梯口','wind'],
-        ['巨鲸之秘','灯塔西侧的深海传来鲸鸣。打开「深海生物」，游到鲸背旁，或驾潜艇靠近。守塔人没在图上留下记号。','前往南端潜艇','sub'],
+        ['风机对决','南边的黄梯尽头，有人在等你打第一局。','前往风机梯口','wind'],
+        ['巨鲸之秘','灯塔西侧传来鲸鸣。守塔人没在图上留下记号。','前往南端潜艇','sub'],
         ['近海领航员','图鉴最后一页多了一枚金色徽章。守塔人写道，“下一次，换你带人出海。”','查看我的徽章','book']
       ];
       let [heading,hint,label,link]=chapters[chapter];
       if(chapter===1){
         hint+=' 信物 '+stars+'/3　管道 '+(state.dive?'已观察':'待观察')+'。';
         if(stars<3){
-          hint+=ctx.el('nav')?'在航海图上点金星，按 F 闪现，或自行靠近。':'走近岛上、码头和海里的金色星光。';
+          hint+=' 寻找海上的金色星光。';
           if(!ctx.el('nav'))label='';
         }else{
-          hint+=' 在南端按 F 登艇，按 C 切至第一人称，自动巡游会经过管道。';
+          hint+=' 去潜艇舱里看看 PL-01。';
           label='前往南端潜艇';link='sub';
         }
       }
@@ -91,7 +180,7 @@
       progress.textContent='信物 '+stars+'/3　·　第一人称观察管道 '+(state.dive?'✓':'待完成');
       guide.hidden=!label;guide.textContent=label+'　→';
     }
-    return {refresh,get qualified(){return book.fished&&book.sparks>=3&&!!state.dive&&book.wins>0;},
+    return {refresh,discover:explorer.earn,unlocked,display,get active(){return atlas.open;},get qualified(){return book.fished&&book.sparks>=3&&!!state.dive&&book.wins>0;},
       get awarded(){return !!state.award;}};
   };
 })(window);

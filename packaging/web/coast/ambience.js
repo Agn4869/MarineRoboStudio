@@ -12,6 +12,9 @@
   window.bindMaritimeAmbience = (options) => {
     ctx = options;
     T = options.T;
+    // Keep light counts stable. Adding four lights on first nightfall forces
+    // every visible material to compile a second program on the same frame.
+    if (ctx.scene && T?.SpotLight) ensureNightRig(T,ctx.scene);
   };
 
   // The menu reuses these buttons and their existing event handlers.

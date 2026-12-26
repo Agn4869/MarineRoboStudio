@@ -15,6 +15,7 @@
   global.createPierRoom = function (T,renderer,actions) {
     let mode='harbor',lastCase='surface',outside='front',inside=false,interior,screen,down;
     const canvas=renderer.domElement;
+    canvas.addEventListener('webglcontextrestored',()=>interior?.backdrop.drop());
     const roomUI=document.createElement('div');
     roomUI.id='pierRoom';
     roomUI.innerHTML=`
@@ -56,6 +57,7 @@
         if(!interior)interior=buildInterior(T);
       }else if(screen){
         screen.dispose();screen=null;
+        interior.backdrop.drop();
         interior.monitor.material.uniforms.video.value=null;
       }
     }
@@ -138,7 +140,7 @@
       renderer.setScissorTest(false);
       renderer.setViewport(0,0,innerWidth,innerHeight);
       interior.frame(t,mode,data);
-      renderer.render(interior.scene,interior.camera);
+      interior.render(renderer);
     }
     return {
       get visible(){return inside;},
@@ -170,6 +172,79 @@
       render
     };
   };
+
+  // The observer camera is fixed. Capture its opaque room once in the
+  // existing sRGB back buffer, at the actual drawing-buffer size and with
+  // the renderer's original antialiasing. Copying GPU-to-GPU works on
+  // WebGL 1 too, with no CPU readback, depth texture or second colour space.
+  function staticRoom(T,scene,camera,live){
+    const fixed=[],depth=[];
+    const saved={value:null},origin=new T.Vector2();
+    const image=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+      uniforms:{saved},depthTest:false,depthWrite:false,blending:T.NoBlending,
+      vertexShader:'varying vec2 tex; void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:'varying vec2 tex;uniform sampler2D saved;void main(){gl_FragColor=texture2D(saved,tex);}'
+    }));
+    let dirty=true,active=false;
+    function register(root){
+      // Register the initial room and the late Blender furniture separately.
+      // The G1 rig may enter or leave at any time and is never static.
+      root.traverse(o=>{
+        if(!o.isMesh||live.includes(o))return;
+        const m=o.material;
+        if(Array.isArray(m)||m.transparent||!m.depthWrite){live.push(o);return;}
+        depth[m.side]??=new T.MeshBasicMaterial({colorWrite:false,side:m.side});
+        fixed.push([o,m,o.renderOrder]);
+      });
+      dirty=true;
+    }
+    register(scene);
+    image.frustumCulled=false;image.visible=false;image.renderOrder=-1001;
+    scene.add(image);
+    function setCached(on){
+      // Reproduce the original per-sample depth in the default framebuffer.
+      // The operator, switch panel and live screens still occlude each other
+      // and the desk correctly, including along antialiased silhouettes.
+      image.visible=active=on;
+      for(const [o,m,order] of fixed){
+        o.material=on?depth[m.side]:m;
+        o.renderOrder=on?-1000:order;
+      }
+    }
+    function drop(){
+      if(active)setCached(false);
+      saved.value?.dispose();saved.value=null;
+      dirty=true;
+    }
+    function render(renderer,actor){
+      const {width:w,height:h}=renderer.domElement;
+      if(!w||!h||Math.max(w,h)>renderer.capabilities.maxTextureSize){
+        if(saved.value)drop();
+        renderer.render(scene,camera);
+        return;
+      }
+      if(saved.value?.image.width!==w||saved.value.image.height!==h){
+        drop();
+        const tex=saved.value=new T.FramebufferTexture(w,h,T.RGBAFormat);
+        tex.minFilter=tex.magFilter=T.NearestFilter;
+      }
+      if(dirty){
+        if(active)setCached(false);
+        const hidden=live.filter(o=>o.visible);
+        if(actor?.parent===scene&&actor.visible)hidden.push(actor);
+        for(const o of hidden)o.visible=false;
+        try{
+          renderer.render(scene,camera);
+          renderer.copyFramebufferToTexture(origin,saved.value);
+          setCached(true);dirty=false;
+        }finally{
+          for(const o of hidden)o.visible=true;
+        }
+      }
+      renderer.render(scene,camera);
+    }
+    return {drop,register,render,invalidate(){dirty=true;}};
+  }
 
   function buildInterior(T){
     const scene=new T.Scene(), camera=new T.PerspectiveCamera(44,1,.035,18);
@@ -300,9 +375,9 @@
       const mesh=plane(x,y,z,w,h,new T.MeshBasicMaterial({map:tex}),tilt,angle);
       return {mesh,c:c.getContext('2d'),tex};
     }
-    const hemi=new T.HemisphereLight(0xe5f4ff,0x819098,.79);
+    const hemi=new T.HemisphereLight(0xd7e6fa,0x748698,.57);
     hemi.position.set(0,0,1);scene.add(hemi);
-    const key=new T.DirectionalLight(0xffeed6,.68);
+    const key=new T.DirectionalLight(0xffe2be,.76);
     key.position.set(-3,-2,6);scene.add(key);
     for(const [x,y,z,c,i,r] of [[-2.12,-1.1,2.81,0xffc174,1.35,2.75],
       [2.49,-1.56,2.42,0xb6dfff,1.72,3.16],[0,-.32,1.66,0x86dbff,1.72,2.7]]){
@@ -440,8 +515,8 @@
       shell(2.075*s,-.092,1.8,.704,.068,.723,.01,ink);
       for(let i=0;i<6;i++)box(2.075*s-.206+i*.082,-.136,1.467,.056,.015,.013,i===0?mint:trim,i===0);
     }
-    const compass=display(-2.075,-.129,1.823,.641,.641,384,384);
-    const plot=display(2.075,-.129,1.823,.641,.641,384,384);
+    const compass=display(-2.075,-.129,1.823,.641,.641,640,640);
+    const plot=display(2.075,-.129,1.823,.641,.641,640,640);
     const header=display(0,-.084,2.763,3.27,.112,1920,66);
     box(0,.003,2.764,3.39,.15,.144,black);
     // Walnut worktop, dark rubber lip, sloping switch deck and desk lights.
@@ -536,12 +611,6 @@
           inset(x+s*.085,-.05,.135,.114,.055,.048,.018,0x17282c);
           inset(x+s*.085,-.05,.16,.095,.008,.003,.001,s<0?0xc96944:0x91bda5);
         }
-      }else{
-        for(const [r,z,v] of [[.19,.04,ink],[.163,.049,trim],[.134,.06,black],[.112,.068,0x23323c]])
-          axis(x,-.029,z,r,.017,v);
-        axis(x,-.029,.119,.025,.105,aluminium);
-        inset(x,-.029,.18,.059,.074,.082,.026,black);
-        inset(x,-.029,.223,.03,.03,.009,.004,0xb14b38);
       }
     }
     // Non-slip operator's step and enclosed lower console.
@@ -803,18 +872,25 @@
     batch(steel,housingMaterial);
     batch(lit,new T.MeshBasicMaterial({vertexColors:true}));
     unit.dispose();tube.dispose();cover.dispose();cap.dispose();
-    let lastUpdate=-1,lastMode='',lastShape='';
+    const backdrop=staticRoom(T,scene,camera,[monitor,selector.mesh,compass.mesh,plot.mesh,header.mesh]);
+    global.MarineRefit?.mount(T,scene,'watch-refit',backdrop.register);
+    let lastUpdate=-1,lastMode='',lastShape='',lastNight,actor;
     const trail=[];
     function frame(t,mode,d){
-      glass.color.setHex(body.classList.contains('night-nav') ? 0x17374b : 0xffffff);
+      const night=body.classList.contains('night-nav');
+      if(night!==lastNight){
+        lastNight=night;glass.color.setHex(night?0x17374b:0xffffff);
+        backdrop.invalidate();
+      }
       const shape=innerWidth+'x'+innerHeight;
       if(shape!==lastShape){
         lastShape=shape;
+        backdrop.invalidate();
         const r=camera.aspect=innerWidth/innerHeight;
         const portrait=r<.9;
         const span=portrait?3.76/r:clamp(5.15/r,innerHeight<520?3.44:3.34,4.08);
         camera.fov=2*Math.atan(span/8)*180/Math.PI;
-        camera.position.set(portrait?-1.05:.095,-4,portrait?1.27:1.59);
+        camera.position.set(portrait?-1.05:.29,-4,portrait?1.27:1.76);
         camera.lookAt(portrait?-.086:0,0,portrait?1.33:innerHeight<520?1.71:1.67);
         camera.updateProjectionMatrix();
       }
@@ -828,6 +904,7 @@
       }
     }
     function operator(robot,t){
+      actor=robot.root;
       robot.root.visible=true;
       robot.root.position.set(-.83,-1.61,.186);
       robot.root.rotation.set(0,0,Math.PI/2);
@@ -835,23 +912,42 @@
       robot.steer(t,0,0,0,true,true);
       robot.head.rotation.set(.01*Math.sin(.7*t),-.09+.045*Math.sin(1.15*t),-.22+.135*Math.sin(t*.69));
     }
-    return {scene,camera,monitor,selector:selector.mesh,frame,operator,aspect};
+    return {scene,camera,monitor,selector:selector.mesh,frame,operator,aspect,backdrop,
+      render:renderer=>backdrop.render(renderer,actor)};
   }
 
   function drawSelector(panel,mode){
     const c=panel.c;
-    c.fillStyle='#050c11';c.fillRect(0,0,1200,180);
+    c.fillStyle='#080f14';c.fillRect(0,0,1200,180);
     for(const [i,key] of keys.entries()){
-      const on=key===mode || (mode==='encounter'&&key==='team');
-      const x=i*400;
-      c.fillStyle=on?'#134546':'#14252f';c.fillRect(x+6,6,388,168);
-      c.fillStyle=on?'#79fada':'#395663';c.fillRect(x+7,7,386,8);
-      c.fillStyle=on?'#7bf9d8':'#81a4b1';
-      c.textBaseline='middle';c.textAlign='left';
-      c.font='600 46px Consolas,monospace';
-      c.fillText('0'+(i+1),x+36,95);
-      c.fillStyle=on?'#e3fff4':'#cadce0';c.font='600 56px "Microsoft YaHei",sans-serif';
-      c.fillText(names[key],x+121,94);
+      const on=key===mode||(mode==='encounter'&&key==='team');
+      c.save();c.translate(i*400,0);
+      const a=on?'#91ecd7':'#9fb3c1';
+      const g=c.createLinearGradient(0,0,0,180);
+      g.addColorStop(0,on?'#235561':'#20313b');g.addColorStop(1,on?'#0b2732':'#0a1923');
+      c.fillStyle=g;c.fillRect(10,9,380,162);
+      c.lineWidth=2;c.strokeStyle=on?'#77ebd6':'#516172';c.strokeRect(14,12,372,156);
+      c.fillStyle=a;c.font='600 19px Consolas,monospace';c.textBaseline='middle';
+      c.fillText(['01   SURFACE','02   SUBSEA','03   FLEET'][i],36,40);
+      c.fillStyle=on?'#fff':'#cbdbdf';
+      c.font='600 39px "Microsoft YaHei",sans-serif';
+      c.fillText(names[key],135,101);
+      c.strokeStyle=a;c.lineJoin='round';c.lineCap='round';c.lineWidth=4;
+      function stroke(pts){c.beginPath();for(const p of pts)c.lineTo(...p);c.stroke();}
+      if(i===0){
+        stroke([[36,103],[108,103],[94,119],[47,119],[36,103]]);
+        stroke([[52,102],[57,83],[84,83],[93,102]]);
+        stroke([[67,82],[67,66],[78,66]]);
+        stroke([[38,132],[106,132]]);
+      }else if(i===1){
+        stroke([[40,91],[61,101],[41,112],[38,92]]);
+        c.beginPath();c.ellipse(80,101,31,14,0,0,2*Math.PI);c.stroke();
+        stroke([[75,86],[75,74],[83,74]]);stroke([[63,122],[55,134],[102,134],[93,122]]);
+      }else for(const [x,y] of [[74,73],[53,115],[95,115]]){
+        stroke([[x,y-14],[x+13,y+16],[x,y+10],[x-13,y+16],[x,y-14]]);
+      }
+      c.fillStyle=on?'#75efc4':'#516672';c.beginPath();c.arc(352,40,7,0,Math.PI*2);c.fill();
+      c.restore();
     }
     panel.tex.needsUpdate=true;
   }
@@ -905,18 +1001,11 @@
     c.restore();
   }
   function instruments(compass,plot,header,mode,d,trail){
-    const boat=d.boat,heading=boat.heading||0,deg=(heading*180/Math.PI%360+360)%360;
-    const speed=Math.hypot(boat.u||0,boat.v||0);
-    const white='#e7f3f5',amber='#ffbf66',mint='#59edd5',mid='#86a9b7';
+    const boat=d.boat;
+    const white='#e7f3f5',amber='#ffbf66',mint='#59edd5';
     const label=(c,s,x,y,size,color=white,align='left')=>{
       c.fillStyle=color;c.font='600 '+size+'px Consolas,"Microsoft YaHei",sans-serif';
       c.textBaseline='middle';c.textAlign=align;c.fillText(s,x,y);
-    };
-    const line=(c,x,y,u,v,col,width=1)=>{
-      c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
-    };
-    const circle=(c,x,y,r,col,width=1)=>{
-      c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
     };
     const c=header.c;
     c.fillStyle='#101e26';c.fillRect(0,0,1920,66);
@@ -925,63 +1014,9 @@
     label(c,names[mode]+'   /   '+d.title,960,35,34,white,'center');
     label(c,d.paused?'Ⅱ  暂停':'●  LIVE',1894,35,32,d.paused?amber:mint,'right');
     header.tex.needsUpdate=true;
-    const a=compass.c,b=plot.c;
-    for(const panel of [a,b]){
-      panel.fillStyle='#071822';panel.fillRect(0,0,384,384);
-      line(panel,18,48,366,48,'#315363',2);
-      line(panel,18,316,366,316,'#315363',2);
-    }
-    label(a,'HDG',17,25,26,mid);
-    label(a,deg.toFixed(1)+'°',365,26,32,mint,'right');
-    circle(a,192,181,109,'#476b78',2);
-    for(let i=0;i<72;i++){
-      const theta=Math.PI*i/36,x=Math.sin(theta),y=-Math.cos(theta);
-      const len=i%9===0?91:i%3===0?96:102;
-      line(a,192+len*x,181+len*y,192+109*x,181+109*y,mid,2);
-      if(i%18===0)label(a,'NESW'[i/18],192+77*x,181+77*y,23,i?white:amber,'center');
-    }
-    function marker(ctx,x,y,h,col,s){
-      ctx.save();ctx.translate(x,y);ctx.rotate(h);ctx.fillStyle=col;
-      ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(.47*s,.72*s);ctx.lineTo(0,.46*s);
-      ctx.lineTo(-.47*s,.72*s);ctx.closePath();ctx.fill();ctx.restore();
-    }
-    marker(a,192,181,heading,mint,46);
-    label(a,'SOG',17,350,26,mid);
-    label(a,speed.toFixed(2)+' m/s',365,350,33,white,'right');
-    compass.tex.needsUpdate=true;
-    label(b,mode==='subsea'?'PL-01':'TRACK',17,25,26,mid);
-    const range=mode==='encounter'?60:mode==='team'?22:mode==='subsea'?18:42;
-    label(b,range+' m',365,24,26,mint,'right');
-    b.save();b.beginPath();b.rect(0,51,384,262);b.clip();
-    for(let j=-5;j<=5;j++){
-      line(b,192+j*42,49,192+j*42,314,'#1c3b48',1);
-      line(b,0,182+j*42,384,182+j*42,'#1c3b48',1);
-    }
-    for(const radius of [42,84,126])circle(b,192,182,radius,'#30616a',2);
-    const x=e=>192+(e-boat.east)*126/range,y=n=>182-(n-boat.north)*126/range;
-    const path=(pts,color,w)=>{
-      b.strokeStyle=color;b.lineWidth=w;b.beginPath();
-      for(const p of pts)b.lineTo(x(p[0]),y(p[1]));
-      b.stroke();
-    };
-    if(mode==='subsea')path(d.env.pipelinePoints,amber,5);
-    const last=trail[trail.length-1];
-    if(!last || Math.hypot(last[0]-boat.east,last[1]-boat.north)>.15)trail.push([boat.east,boat.north]);
-    if(trail.length>180)trail.shift();
-    path(trail,'#60bdbe',3);
-    for(const m of d.env.escortMembers||[]){
-      const vessel=m.boat||m;
-      if(vessel!==boat&&Number.isFinite(vessel.east+vessel.north))
-        marker(b,x(vessel.east),y(vessel.north),vessel.heading,amber,13);
-    }
-    marker(b,192,182,heading,mint,17);
-    b.restore();
-    if(mode==='subsea'){
-      label(b,'DEPTH',17,350,24,mid);label(b,Math.max(0,-boat.z).toFixed(1)+' m',365,350,32,white,'right');
-    }else {
-      label(b,'E '+boat.east.toFixed(1),17,350,26,white);
-      label(b,'N '+boat.north.toFixed(1),365,350,26,white,'right');
-    }
-    plot.tex.needsUpdate=true;
+    const dAngle=+document.getElementById('rudder').value*Math.PI/180;
+    global.MarineElectronics.conning(compass.c,boat,dAngle,0,true);
+    global.MarineElectronics.chart(plot.c,boat,trail,true);
+    plot.tex.needsUpdate=compass.tex.needsUpdate=true;
   }
 })(window);

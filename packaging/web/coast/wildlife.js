@@ -111,7 +111,7 @@
 
   // A juvenile humpback, nose along local +X. Indexed sections share normals
   // across the longitudinal seams. motion.x selects the paired flippers.
-  function makeWhale(T, env) {
+  function whaleGeometry(T) {
     const pos = [],
       idx = [],
       col = [],
@@ -245,6 +245,10 @@
     );
     const mesh = geometry(T, pos, idx, { color: [col, 3], finFlex: [motion, 1] });
     mesh.boundingSphere.radius += 1;
+    return mesh;
+  }
+
+  function whaleFinish(T,env) {
     const material = env.submerged(
       new T.MeshPhongMaterial({ vertexColors: true, shininess: 24, specular: 0x46616e, side: T.DoubleSide }),
       false, 'waterline'
@@ -289,9 +293,7 @@
    `
           );
     };
-    const whale = new T.Mesh(mesh, material);
-    whale.name = 'Humpback';
-    return whale;
+    return material;
   }
 
   // Bake the clearance envelope once. Probe the whole swept body, including
@@ -529,6 +531,29 @@
     swarm.name = 'Moon jellies';
     swarm.frustumCulled = false;
     swarm.renderOrder = 13;
+    // Retain the seeded layout and clock phase. Upload only bells that can
+    // reach the eye, accounting for the full drifting skirt and tentacles.
+    const matrices=swarm.instanceMatrix.clone(), phases=g.attributes.drift.clone();
+    const selected=new Int16Array(live).fill(-1), bell=new T.Sphere(new T.Vector3(),1.7);
+    swarm.select=(time,eye,view)=>{
+      let count=0,changed=false;
+      for(let i=0;i<live;i++){
+        const u=time*drift[4*i+3]+.317*drift[4*i];
+        bell.center.fromArray(matrices.array,16*i+12);
+        bell.center.z+=(u-Math.floor(u))*drift[4*i+2];
+        if(eye.distanceToSquared(bell.center)>23**2||!view.intersectsSphere(bell))continue;
+        if(selected[count]!==i){
+          selected[count]=i;
+          swarm.instanceMatrix.copyAt(count,matrices,i);
+          g.attributes.drift.copyAt(count,phases,i);
+          changed=true;
+        }
+        count++;
+      }
+      swarm.count=count;
+      swarm.visible=count>0;
+      if(changed)swarm.instanceMatrix.needsUpdate=g.attributes.drift.needsUpdate=true;
+    };
     return swarm;
   }
 
@@ -640,11 +665,15 @@
     const group = new T.Group();
     group.name = 'Ocean wildlife';
     scene.add(group);
-    const whale = makeWhale(T, env),
-      jellies = makeMedusae(T, env);
-    const rays = makeShafts(T, env, common.sunlight, common.air),
-      spray = makeSpout(T);
-    group.add(whale, spray, jellies, rays);
+    // Keep the chart, audio, follow camera and collectible attached to one
+    // permanent transform. They do not require a tessellated whale.
+    const whale=new T.Group(),view=new T.Frustum(),vp=new T.Matrix4();
+    const bound=new T.Sphere(whale.position,7);
+    whale.name='Humpback';
+    whale.userData.pos={x:0,y:0,z:0,yaw:0};
+    group.add(whale);
+    let skin,jellies,rays,spray,finish;
+    const prepareSkin=()=>live ? (finish??=whaleFinish(T,env)) : null;
     const { path, length } = cruiseRoute(T, env);
     const p = new T.Vector3(),
       ahead = p.clone(),
@@ -661,7 +690,18 @@
     function update(time, dt, eye, collective) {
       if (!live) return;
       const underwater = eye.position.z < 0;
-      jellies.visible = rays.visible = underwater;
+      eye.updateMatrixWorld();
+      view.setFromProjectionMatrix(vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+      const inRange=underwater&&env._clearance(eye.position.x,eye.position.y)<48;
+      if(inRange){
+        if(!jellies){
+          jellies=makeMedusae(T,env);
+          rays=makeShafts(T,env,common.sunlight,common.air);
+          group.add(jellies,rays);
+        }
+        jellies.select(time,eye.position,view);
+        rays.visible=true;
+      }else if(jellies)jellies.visible=rays.visible=false;
       // Continuous arc-length parameter. Near the PL-01 camera the whale
       // crosses the far side of the trench before returning to the west shelf.
       const distance = (time * 1.32 + length - 11.2) % length;
@@ -670,14 +710,14 @@
       path.getPoint((u + 0.001) % 1, ahead);
       path.getPoint((u + 0.999) % 1, behind);
       const yaw = Math.atan2(ahead.y - behind.y, ahead.x - behind.x);
-      whale.userData.pos = { x: p.x, y: p.y, z: p.z, yaw };
+      const fix=whale.userData.pos;
+      fix.x=p.x;fix.y=p.y;fix.z=p.z;fix.yaw=yaw;
       const d2 = (eye.position.x - p.x) ** 2 + (eye.position.y - p.y) ** 2;
       const boat = common.vessel.value;
       const nearHull = boat.w !== 0 && Math.hypot(p.x - boat.x, p.y - boat.y) < 11;
       const northLane = collective && p.y > 49 && p.x > -55;
       whale.visible = !!whale.userData.follow || (!nearHull && !northLane && d2 < (underwater ? 55 * 55 : 150 * 150));
-      spray.visible = false;
-      if (!whale.visible) return;
+      if(spray)spray.visible=false;
       // Breathe in open water. Follow the analytic surface at the blowhole.
       const elapsed = (distance - (distance < 105 ? 53 : distance < 165 ? 134 : 193)) / 1.32;
       const rise = 1 - T.MathUtils.smoothstep(Math.abs(elapsed - 0.6), 1.55, 8.4);
@@ -687,13 +727,22 @@
       const waveZ = rise > 0 ? wave.sample(bx, by, time).z : 0;
       whale.position.set(p.x, p.y, Math.max(p.z, depth * (1 - rise) + rise * (waveZ - 0.47)));
       whale.rotation.set(0.046 * Math.sin(time * 0.78), 0.026 * Math.sin(time * 1.74 - 0.76), yaw, 'ZYX');
-      spray.visible = !underwater && elapsed >= 0 && elapsed < 2.7;
-      if (spray.visible) {
+      if(!whale.visible)return;
+      const inSight=view.intersectsSphere(bound);
+      if(inSight&&!skin){
+        skin=new T.Mesh(whaleGeometry(T),prepareSkin());
+        skin.name='Humpback skin';
+        whale.add(skin);
+      }
+      if(skin)skin.visible=inSight;
+      if (inSight && !underwater && elapsed >= 0 && elapsed < 2.7) {
+        if(!spray){spray=makeSpout(T);group.add(spray);}
+        spray.visible=true;
         spray.position.set(bx, by, whale.position.z + 0.625);
         spray.material.uniforms.elapsed.value = elapsed;
       }
     }
-    return { update };
+    return { update, prepareSkin };
   }
   root.MarineWildlife = { appendCanopy, create };
 })(window);

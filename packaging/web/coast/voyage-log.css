@@ -38,3 +38,68 @@ body:not(.teamMode,.clean,.chart-open,.instruments):has(#storyIntroCard:not([hid
   #cardCabinet.arena .cardHead{gap:6px}
   #cardCabinet .cardHead .hintToggle{font-size:12px}
 }
+
+/* The journal shares the old chapter tab and adds a separate field notebook. */
+:is(#sceneTasks #voyageLog,#storyIntroCard) .logExtras{display:flex;gap:8px;padding-top:10px;margin-top:11px;border-top:1px solid #a8ede429}
+:is(#sceneTasks #voyageLog,#storyIntroCard) .logExtras button{padding:0;justify-content:space-between;gap:5px;flex:1 1 auto;width:auto;min-height:24px;font:600 12px system-ui;display:flex;align-items:center;color:#bcdfdf;cursor:pointer;background:none;border:0}
+:is(#sceneTasks #voyageLog,#storyIntroCard) .logExtras b{color:#e6c48b;font:500 11px system-ui}
+:is(#sceneTasks #voyageLog,#storyIntroCard) .logExtras button:hover{color:#8bffeb}
+#voyageAtlas{box-sizing:border-box;width:min(800px,94vw);height:min(658px,92dvh);max-height:94dvh;overflow:hidden;color:#f1f6f6;padding:0;border:1px solid #93c7c95c;border-radius:20px;background:radial-gradient(ellipse at top left,#123f4a,#081f2a 63%);box-shadow:0 24px 90px #0008;font:14px/1.48 system-ui,sans-serif;position:fixed;inset:0;margin:auto}
+#voyageAtlas::backdrop{background:#020f19a8;backdrop-filter:blur(7px)}
+#voyageAtlas[open]{display:flex;flex-direction:column}
+#voyageAtlas :is(.atlasTop,.atlasTabs,.atlasBlurb){display:flex;align-items:center;justify-content:space-between}
+#voyageAtlas .atlasTop{padding:24px 30px 14px}
+#voyageAtlas .atlasTop small{font-weight:600;color:#91e5d6;letter-spacing:.15em}
+#voyageAtlas h2{font-size:24px;letter-spacing:.025em;margin:3px 0 0}
+#voyageAtlas button{background:transparent;box-shadow:none;color:#b0cccf;cursor:pointer;border:0;padding:0;min-height:36px;font:600 14px system-ui}
+#voyageAtlas button:hover{color:#fff}
+#voyageAtlas .atlasTop button{width:36px;border-radius:50%;font:22px/1 system-ui;color:#d4e9ec;background:#c5ffff0d;border:1px solid #b7fbff26}
+#voyageAtlas .atlasTabs{justify-content:flex-start;gap:24px;border-bottom:1px solid #c9edee22;padding:0 30px}
+#voyageAtlas .atlasTabs button{padding:0 0 9px;border-radius:0;border-bottom:2px solid transparent}
+#voyageAtlas button[aria-pressed=true]{color:#7ff2da;border-color:currentColor}
+#voyageAtlas .atlasSheet{padding:0 30px 22px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#75b9bc66 transparent}
+#voyageAtlas .atlasBlurb{color:#bcd1d3;font-size:13px;padding:16px 0;gap:9px}
+#voyageAtlas .atlasBlurb b{margin-left:auto;color:#f4cd93;white-space:nowrap;font-variant-numeric:tabular-nums}
+#voyageAtlas :is(.sealList,.travelGrid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#voyageAtlas :is(.sealRow,.travelGrid a){background:#aad8ed0a;border:1px solid #c1e7e824;border-radius:13px;overflow:hidden;transition:background .16s}
+#voyageAtlas .earned{background:linear-gradient(110deg,#30514b,#253940);border-color:#eac78a70}
+#voyageAtlas summary{display:flex;gap:14px;align-items:center;padding:13px 12px;cursor:pointer;list-style:none}
+#voyageAtlas summary::-webkit-details-marker{display:none}
+#voyageAtlas .sealArt{flex:none;display:flex;width:66px;height:66px;border-radius:50%;overflow:hidden;border:2px solid #86bfc3;filter:saturate(.48) brightness(.79)}
+#voyageAtlas .sealArt svg{width:100%;height:100%}
+#voyageAtlas .earned .sealArt{filter:none;border-color:#efc585}
+#voyageAtlas :is(.sealList,.travelGrid) small{font-size:12px;color:#b9d4d8;display:block;margin-top:5px}
+#voyageAtlas .sealRow b{font-size:15px}
+#voyageAtlas summary i{margin-left:auto;font:16px/1 system-ui;color:#a6c3c9}
+#voyageAtlas .earned :is(i,b){color:#ffe1a7}
+#voyageAtlas .sealText{border-top:1px solid #b5d4d626;padding:12px 16px;color:#daeaec;font-size:13px}
+#voyageAtlas .sealRow:hover{background-color:#a6e3ea17}
+#voyageAtlas .travelGrid a{min-height:166px;aspect-ratio:1.78;position:relative;text-decoration:none;color:white;display:block;isolation:isolate}
+#voyageAtlas .travelGrid img,#voyageAtlas .travelGrid a:before{width:100%;height:100%;position:absolute;inset:0;z-index:-2;object-fit:cover;transition:transform .33s}
+#voyageAtlas .travelGrid a:before{content:"";background:linear-gradient(#0212243d,transparent 30%,#041826f2);z-index:-1}
+#voyageAtlas .travelGrid a:hover img{transform:scale(1.05)}
+#voyageAtlas .travelInfo{position:absolute;left:18px;bottom:14px;font-size:20px}
+#voyageAtlas .travelGrid small{color:#e4f5ff}
+#voyageAtlas .travelGrid :is(.region,em){position:absolute;top:14px;padding:3px 9px;border-radius:6px;background:#061f2ed9;font:12px/1.65 system-ui}
+#voyageAtlas .region{left:16px}
+#voyageAtlas em{right:16px;color:#9dffe8}
+body #logAward.discovered{display:flex;align-items:center;gap:13px;text-align:left;background:linear-gradient(95deg,#152d34fa,#0b2530ee);z-index:88;top:16%;padding:8px 18px 8px 9px;white-space:nowrap;box-shadow:0 9px 28px #00142148}
+#logAward.discovered div{display:flex;width:70px;height:56px;overflow:hidden;border-radius:8px}
+#logAward.discovered svg{width:100%;height:100%}
+#logAward.discovered span{font-size:12px;color:#bcdbd8}
+#logAward.discovered small{display:block;font-size:11px;margin-bottom:4px;color:#a4e9db}
+#logAward.discovered b{font-size:16px;color:#ffdea5}
+@media(max-width:680px){
+ #voyageAtlas :is(.sealList,.travelGrid){grid-template-columns:1fr;gap:8px}
+ #voyageAtlas :is(.atlasTop,.atlasSheet,.atlasTabs){padding-inline:16px}
+ #voyageAtlas .atlasTop{padding-block:14px}
+ #voyageAtlas h2{font-size:20px}
+ #voyageAtlas .sealArt{width:48px;height:48px}
+ #voyageAtlas summary{gap:10px;padding:10px}
+ #voyageAtlas .travelGrid a{min-height:145px}
+}
+@media(max-height:530px){
+ #voyageAtlas .atlasTop{padding-block:8px}
+ #voyageAtlas h2{font-size:17px}
+ #voyageAtlas .atlasTop small{display:none}
+}

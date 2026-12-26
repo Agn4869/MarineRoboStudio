@@ -9,37 +9,46 @@
     cam = null;
 
   let shore, ripples, footprint, swimming=false, nextLanding=0, exitChoice=null;
+  let submersion=0, diveRate=0, bottomGap=0, swimBar, gauge;
+  // Standing and swimming use sole and collar origins one metre apart.
+  // Leave a band around this height so a passing ripple cannot change gait.
+  const swimIn=1.04, swimOut=.97;
+  const verticalKeys=new Set();
+  function clearDive(){
+    submersion=diveRate=bottomGap=0;
+    verticalKeys.clear();
+    if(swimBar&&!swimBar.hidden)swimBar.hidden=true;
+  }
   let walking = false,
     camYaw = Math.PI,
     camPitch = 0.34,
     camDist = 3.25,
     walkSpeed = 0,
-    walkPhase = 0;
+    walkPhase = 0,
+    swimPhase = 0;
 
   const pos = { x:0, y:0, z:0, yaw:Math.PI };
   const keys = new Set();
   const helmKeys = new Set();
   const axes = k => [Number(k.has('KeyW'))-Number(k.has('KeyS')), Number(k.has('KeyD'))-Number(k.has('KeyA'))];
-  let flight = null, riding = null, grounded = true;
+  let flight = null, riding = null, drag = null, grounded = true;
   let crane, embarked=null;
   let fishing;
-  const angler={x:19.95,y:-25.74,yaw:1.215};
+  // At the planted feet, facing along the quay with a clear path past the stool.
+  const angler={x:20.37,y:-23.397,yaw:Math.PI+.63};
   function atFishing(){
     return walking && !flight && !swimming && !riding && grounded && fishing?.near(pos);
   }
   function operateRod(){
-    releaseKeys();
-    prompt.hidden=true;
+    resetMotion();
     fishing.enter(()=>{if(fishing.active)startOnIsland('angler');});
     $('viewName').textContent='码头海钓';
-    footprint?.hide();ripples?.hide();
   }
   const apron={x:24.71,y:-33.54,yaw:1.11};
   function operateHoist(){
-    releaseKeys();prompt.hidden=true;
+    resetMotion();
     crane.enter(()=>{if(crane.active)startOnIsland('apron');});
     $('viewName').textContent='操作吊机';
-    footprint?.hide();ripples?.hide();
   }
   function stationDoor(){
     return walking && !crane?.active && !flight && !swimming && !riding && grounded
@@ -49,7 +58,9 @@
     return walking && !flight && !swimming && !riding && grounded && crane?.near(pos);
   }
   function releaseKeys(){
+    drag=null;
     keys.clear();
+    verticalKeys.clear();
     crane?.stop();
     fishing?.stop();
     ctx?.trips?.stop();
@@ -63,7 +74,7 @@
   const HELM = {
     launch: [-3.96, .38, .91, true],
     ship: [-3.2, 0, .286, true],
-    tender: [-1.88, .18, .262, true],
+    tender: [-1.88, .18, .286, true],
     sailboat: [-1.646, .362, .456, false],
     usv175: [-.674, 0, .084, false],
     catamaran: [-.242, 0, .381, false]
@@ -74,6 +85,21 @@
   let capModel = null,
     euler = null,
     qBoat = null;
+
+  // A relocation or a hand-off to another controller is discontinuous.
+  // Normal stride, jump and swim transitions stay under the pose interpolator.
+  function resetMotion(wet=false){
+    releaseKeys();
+    flight=riding=exitChoice=null;
+    grounded=!wet;
+    swimming=wet;
+    turn=walkSpeed=walkPhase=swimPhase=0;
+    clearDive();
+    capModel?.resetPose?.();
+    footprint?.hide();
+    ripples?.hide();
+    prompt.hidden=true;
+  }
 
   const pierHeight=(x,y)=>shore.deck(x,y);
 
@@ -151,6 +177,7 @@
         }`
     }));
     mesh.name='G1 surface ripples';
+    mesh.material.forceSinglePass=true;
     // Composite above the transparent ocean (order 10) and depth-test against hulls.
     mesh.renderOrder=11;
     mesh.visible=false;
@@ -170,15 +197,25 @@
 
   // A chart fix is a copy. The chart cannot steer or teleport a hull.
   const captain = {
+    get driving(){
+      return !walking && (helmKeys.has('KeyW')||helmKeys.has('KeyS')) &&
+        !$('autoPilot')?.checked && !ctx.freeView?.();
+    },
     get fix(){
-      return walking && ctx.env.harborMode ? {x:pos.x,y:pos.y,yaw:pos.yaw,swimming} : null;
+      if(!walking||!ctx.env.harborMode)return null;
+      // Swimming stores a foot datum one metre below the collar. Trips
+      // supply their own world origin, including after a swim to the ladder.
+      const trip=ctx.trips?.active;
+      const z=swimming&&!trip?pos.z+1:pos.z;
+      return {x:pos.x,y:pos.y,z,yaw:pos.yaw,swimming:trip?!!ctx.trips.swimming:swimming};
     },
     landing(x,y){
       if(!this.fix || boarding || !Number.isFinite(x+y) || Math.max(Math.abs(x),Math.abs(y))>96)return null;
       const vessels=ctx.getDockedVessels();
       const beach=shore.light?.beach;
+      const obstructed=(x,y)=>shore.blocked(x,y)||ctx.trips?.blocked(x,y)||fishing?.blocks(x,y);
       function safe(e,n){
-        if(Math.max(Math.abs(e),Math.abs(n))>96 || shore.blocked(e,n))return null;
+        if(Math.max(Math.abs(e),Math.abs(n))>96 || obstructed(e,n))return null;
         if(Math.hypot(e-11,n+78)<2.6 || (Math.abs(e+44)<11.4 && Math.abs(n+56)<9.5))return null;
         if(ctx.env.buoyCoords.some(b=>Math.hypot(e-b.x,n-b.y)<1.35))return null;
         for(const v of vessels){
@@ -188,9 +225,9 @@
         }
         const z=shore.surface(e,n);
         if(!Number.isFinite(z))return null;
-        const wet=z<-.88;
+        const wet=z< -swimIn;
         for(const [u,v] of [[.225,0],[-.225,0],[0,.225],[0,-.225]]){
-          if(shore.blocked(e+u,n+v))return null;
+          if(obstructed(e+u,n+v))return null;
           const dz=shore.surface(e+u,n+v)-z;
           if(wet ? z+dz>-.52 : Math.abs(dz)>.38)return null;
         }
@@ -201,7 +238,7 @@
       // Snap an obstructed click to the nearest clear patch on the same surface.
       const direct=safe(x,y);
       if(direct)return direct;
-      const sea=shore.surface(x,y)<-.88;
+      const sea=shore.surface(x,y)< -swimIn;
       for(let r=.4;r<4.5;r+=.4)for(let j=0;j<16;j++){
         const q=safe(x+r*Math.cos(j*Math.PI/8),y+r*Math.sin(j*Math.PI/8));
         if(q && q.wet===sea)return q;
@@ -213,30 +250,41 @@
       if(!q)return false;
       Object.assign(pos,{x:q.x,y:q.y,yaw:q.yaw,z:q.wet?ctx.waterAt(q.x,q.y).z-1:q.z});
       camDist=3.7;camPitch=.235;
-      setWalking(true,true);
-      swimming=q.wet;grounded=!swimming;
+      setWalking(true,true,q.wet);
       return true;
     }
   };
 
   function nearTrip(){
-    return walking&&!flight&&!riding&&ctx.trips?.near(pos);
+    return walking&&!flight&&!riding&&submersion<.12&&ctx.trips?.near(pos);
   }
   function enterTrip(name){
-    releaseKeys();prompt.hidden=true;footprint?.hide();ripples?.hide();
+    resetMotion();
     ctx.trips.enter(name,pos,(where,wet)=>{
       Object.assign(pos,where);camPitch=wet ? .26 : .52;camDist=3.86;
-      setWalking(true,true);swimming=wet;grounded=!wet;
+      setWalking(true,true,wet);
     });
   }
   function startOnIsland(atLight=false){
     if(!ctx?.env.harborMode)return;
+    // Include both small contact shaders in the existing harbour warmup.
+    // Avoid linking at the first ladder dismount or teleport.
+    footprint??=makeFootprint();
+    ripples??=createRipples();
+    // The first animation frame used to create the pier after shader warmup.
+    // Screen-space culling would then defer linking until returning to port.
+    fishing?.enable(true);
+    ctx.trips?.passive?.(true);
     ctx.leaveFreeCamera();
     const pier=atLight==='crane'||atLight==='apron';
     const door=atLight==='door';
     Object.assign(pos,door?ctx.room.outside:pier?apron:atLight===true && shore.light ? shore.light.beach : shore.spawn);
     const byRod=atLight==='angler'||atLight==='fish';
     if(byRod)Object.assign(pos,angler);
+    // Share the actual berth centres even after a custom fleet layout.
+    const byFleet=atLight==='fleet', bySteps=atLight==='steps';
+    if(byFleet)Object.assign(pos,{x:19.05,y:ctx.site.berths[1].y,yaw:Math.PI});
+    if(bySteps)Object.assign(pos,{x:19.34,y:-35.2,yaw:0});
     const atWind=atLight==='wind'||atLight==='ladder';
     if(atWind)Object.assign(pos,ctx.trips.wind);
     if(atLight==='subdock')Object.assign(pos,ctx.trips.gate);
@@ -244,37 +292,33 @@
     camPitch=byRod ? .21 : door ? .21 : pier ? .24 : atLight ? .115 : .295;
     camDist=door ? 4.9 : pier ? 4.1 : atLight ? 4.5 : 3.65;
     if(byRod)camDist=2.85;
+    if(byFleet){camDist=5.15;camPitch=.545;}
+    if(bySteps){camDist=2.72;camPitch=.29;}
     if(atLight==='subdock'){camDist=4.3;camPitch=.52;}
-    setWalking(true,true);
-    if(atLight==='subdock')camYaw+=.34;
     if(atWind){
       pos.z=ctx.waterAt(pos.x,pos.y).z-1;
-      camPitch=.24;swimming=true;grounded=false;
+      camPitch=.24;
     }
+    setWalking(true,true,atWind);
+    if(atLight==='subdock')camYaw+=.34;
     if(['ladder','dive','cockpit'].includes(atLight))enterTrip(atLight);
     if(atLight==='fish' && fishing)operateRod();
     if(atLight==='crane' && crane)operateHoist();
   }
 
-  function setWalking(on,reset=false) {
+  function setWalking(on,reset=false,wet=false) {
     if(on){ctx?.pilot?.close();embarked=null;}
     if(on===walking && !reset)return;
     shore?.light?.leave();
     crane?.leave();
     fishing?.leave();
     ctx?.trips?.leave();
-    releaseKeys();
+    resetMotion(wet);
     walking=on;
-    flight=riding=null;
-    grounded=true;
-    swimming=false;
-    ripples?.hide();
-    footprint?.hide();
     if(pin)pin.style.display='none';
     lastPin=0;
     pitchFloor=camPitch;
     clearance=camDist;
-    turn=walkSpeed=walkPhase=0;
     const atLight=on && shore.light?.nearIsland(pos.x,pos.y);
     walkBtn?.classList.toggle('active',on && !atLight);
     lightBtn?.classList.toggle('active',!!atLight);
@@ -305,19 +349,30 @@
     const s=Math.sin(v.heading),c=Math.cos(v.heading);
     const dx=x-v.east,dy=y-v.north;
     const fore=s*dx+c*dy, port=-c*dx+s*dy;
+    if (v.key==='tender') {
+      // Keep the splashwell, pilothouse and anchor gear clear. The two
+      // cockpit steps lead up to a sloping side deck at the sheer line.
+      const a=Math.abs(port), bow=fore>1.52, side=fore>-.78 && !bow;
+      const width=bow ? .84-.29*(fore-1.52)-.16*(fore-1.52)**2 : .937;
+      if(fore<-2.51 || fore>2.88 || a>width || (side && a<.792)) return null;
+      const deck=bow ? .82+(fore-1.52)*.107 : side ? .646+.058*(fore+.78) :
+        a>.69 && fore>-.989 ? .644 : a>.69 && fore>-1.182 ? .465 : .286;
+      return {key:v.key,fore,port,heading:v.heading,
+        z:v.z+deck-fore*Math.sin(v.pitch)+port*Math.sin(v.roll)};
+    }
     const along=fore/v.length;
     const width=v.beam*.5*(v.key==='catamaran'?1:1-Math.max(0,along-.22)*2.35);
     if(Math.abs(along)>.46 || Math.abs(port)>width-Math.min(.12,width*.33)) return null;
     // Keep feet on the two side passages along the wheelhouse. The aft
     // work deck and foredeck remain accessible across their full width.
-    const cabin=v.key==='launch'||v.key==='tender'||v.key==='ship';
+    const cabin=v.key==='launch'||v.key==='ship';
     if(cabin && along>-.315 && along<.24 && Math.abs(port)<.412*v.beam)return null;
     const deck=HELM[v.key][2]+(along>.13 && v.length>4 ? .12 : 0);
     return {key:v.key,fore,port,heading:v.heading,
       z:v.z+deck-fore*Math.sin(v.pitch)+port*Math.sin(v.roll)};
   }
   function nearestBoat(vessels=ctx.getDockedVessels()) {
-    if(flight)return null;
+    if(flight||submersion>=.12)return null;
     if(riding)return vessels.find(v=>v.key===riding.key);
     let best=null, min=Infinity;
     const {boat}=ctx.current();
@@ -354,35 +409,42 @@
     return own ? shore.overSide(own,vessels) : null;
   }
 
+  function useKeeperItem(event){
+    const visit=shore?.light?.visit;
+    if(!visit)return;
+    releaseKeys();
+    if(visit.interact(event)==='exit')exitStation();
+  }
   function exitStation(){
     const outside=shore.light.leave();
     if(!outside)return;
     Object.assign(pos,outside);
     pos.z=shore.surface(pos.x,pos.y);
-    setWalking(true,true);
     camPitch=.29;camDist=3.6;
+    setWalking(true,true);
   }
   async function transfer() {
-    if(!ctx?.env.harborMode || boarding || flight)return;
+    if(!ctx?.env.harborMode || boarding || flight || submersion>=.12)return;
     if(crane?.active){startOnIsland('apron');return;}
     if(fishing?.active){startOnIsland('angler');return;}
     const trip=nearTrip();
     if(trip){enterTrip(trip);return;}
     if(atFishing()){operateRod();return;}
     const door=stationDoor();
-    if(door){releaseKeys();ctx.room.enter(door);return;}
+    if(door){resetMotion();ctx.room.enter(door);return;}
     if(atHoist()){operateHoist();return;}
     const light=shore.light;
     if(walking && light){
       if(light.zone){
         releaseKeys();
+        if(light.visit?.back())return;
         if(light.zone==='tower')light.climb();
         else exitStation();
         return;
       }
-      const kind=light.door(pos);
+      const kind=grounded&&!swimming&&!riding&&light.door(pos);
       if(kind){
-        releaseKeys();
+        resetMotion();
         light.enter(kind,cam);
         return;
       }
@@ -398,14 +460,11 @@
       const spot=landing(boat);
       if(!spot)return;
       pos.x=spot.x;pos.y=spot.y;pos.z=spot.z;pos.yaw=spot.yaw;
-      setWalking(true);
-      if(spot.wet && spot.z<ctx.waterAt(pos.x,pos.y).z-.72){
-        swimming=true;
-        grounded=false;
-        pos.z=ctx.waterAt(pos.x,pos.y).z-1;
-      }
+      const wet=!!spot.wet && spot.z< -swimIn;
+      if(wet)pos.z=ctx.waterAt(pos.x,pos.y).z-1;
       camPitch=.29;
       camDist=3.6;
+      setWalking(true,true,wet);
       return;
     }
     const v=nearestBoat();
@@ -446,6 +505,15 @@
       }
       return;
     }
+    const visit=walking && shore?.light?.visit;
+    if(visit && (e.code==='KeyE'||(visit.active && ['KeyF','Space','Escape'].includes(e.code)))){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!e.repeat)useKeeperItem();
+      return;
+    }
+    if(walking && swimming && (e.code==='KeyQ'||e.code==='KeyE')){
+      e.preventDefault();e.stopImmediatePropagation();keys.add(e.code);return;
+    }
     if(walking && e.code==='Space'){
       // Keep Space as pause in helm view. Never repeat a jump while airborne.
       e.preventDefault();e.stopImmediatePropagation();
@@ -481,7 +549,14 @@
   // Reject solid obstacles but slide along them. Split long frames so sprinting
   // cannot skip a narrow rail, even when running at the 30 fps cap.
   function canMove(x,y,vessels){
+    if(fishing?.blocks(x,y)&&(!swimming||shore.deck(x,y)!==null))return false;
     if(shore.blocked(x,y,swimming)||ctx.trips?.blocked(x,y))return false;
+    if(swimming&&submersion>.08){
+      // Don't snap up through a landing, a quay or the side of a reef.
+      if(Math.max(Math.abs(x),Math.abs(y))>Math.max(98,Math.abs(pos.x),Math.abs(pos.y)) ||
+         (shore.deck(x,y)!==null && !(x>30&&x<44.5)) ||
+         swimFloor(x,y)>pos.z+.19)return false;
+    }
     if(flight){
       // Arrest the cross-deck component once over a clear landing. Otherwise
       // one normal walking jump overshoots the entire 47 cm wide USV.
@@ -564,6 +639,80 @@
     pin.style.top=chartCanvas.offsetTop+y+'px';
   }
 
+  // shore.ground uses -3 as its open-water sentinel. Sample the actual
+  // bathymetry below that, including the raised pipeline on its supports.
+  function swimFloor(x,y){
+    const land=shore.ground(x,y),bed=land> -2.999?land:ctx.env.seabedZ(x,y);
+    // The wide concrete WT-01 footing projects past the steel monopile.
+    if((x-11)**2+(y+78)**2<2.05**2)return bed+1;
+    return bed+T.MathUtils.clamp((2.9-ctx.env._clearance(x,y))*.85,0,1.32);
+  }
+  function diveControl(dt,surfaceZ,fast){
+    const down=Number(keys.has('KeyQ')||verticalKeys.has('KeyQ'));
+    const up=Number(keys.has('KeyE')||verticalKeys.has('KeyE'));
+    let bed=swimFloor(pos.x,pos.y);
+    if(submersion>0||down){
+      // Include trailing feet and hands at either side, even when turning.
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        bed=Math.max(bed,swimFloor(pos.x+.84*Math.cos(a),pos.y+.84*Math.sin(a)));
+      }
+    }
+    const maxDepth=Math.max(0,-bed-1.23);
+    const demand=(down-up)*(fast?2.45:1.43);
+    diveRate+=(demand-diveRate)*(1-Math.exp(-dt*(demand?8:15)));
+    submersion=T.MathUtils.clamp(submersion+dt*diveRate,0,maxDepth);
+    if(submersion===0||submersion===maxDepth)diveRate=0;
+    // Fade wave-induced heave near the surface. Once immersed, releasing
+    // both keys holds the world-space depth instead of chasing wave crests.
+    const wet=T.MathUtils.smoothstep(submersion,0,.74);
+    const z=surfaceZ*(1-wet)-submersion;
+    pos.z=z-1;
+    bottomGap=Math.max(0,z-bed);
+    return wet;
+  }
+  function swimControls(){
+    if(!swimBar){
+      swimBar=document.createElement('div');
+      swimBar.id='swimControls';
+      swimBar.style.cssText='max-width:100%;font-size:12px;color:#ddf3f5;background:var(--panel,#092438ed);border:1px solid #8bc8d53a;border-radius:12px;padding:6px;box-sizing:border-box';
+      for(const [code,label] of [['KeyQ','Q 下潜'],['KeyE','E 上浮']]){
+        const b=document.createElement('button');
+        b.type='button';b.textContent=label;
+        b.style.cssText='display:inline-flex;min-height:32px;padding:4px 7px;margin:1px;color:#94efdc;background:#33617370;border:1px solid #70b8b554;border-radius:7px;font-size:12px;touch-action:none;user-select:none';
+        b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);verticalKeys.add(code);};
+        b.onlostpointercapture=()=>verticalKeys.delete(code);
+        swimBar.appendChild(b);
+      }
+      gauge=document.createElement('span');gauge.style.cssText='padding:4px 6px;display:inline-block;font-variant-numeric:tabular-nums';
+      swimBar.appendChild(gauge);
+      prompt.parentElement.appendChild(swimBar);
+    }
+    if(swimBar.hidden)swimBar.hidden=false;
+    const label=(bottomGap<1.25?'离底保护  ·  ':'')+'深度 '+submersion.toFixed(1)+' m  ·  距底 '+bottomGap.toFixed(1)+' m';
+    if(gauge.textContent!==label)gauge.textContent=label;
+  }
+  function followDiver(dt){
+    const {x,y}=pos,tz=pos.z+.94;
+    const vx=-Math.cos(camYaw),vy=-Math.sin(camYaw);
+    const pitch=T.MathUtils.clamp(camPitch,-.64,.94);
+    let limit=Math.min(6,camDist)*Math.cos(pitch);
+    for(let d=.56;d<limit;d+=.25){
+      const ex=x+d*vx,ey=y+d*vy,z=Math.min(-.16,tz+d*Math.tan(pitch));
+      if(swimFloor(ex,ey)>z-.27||shore.cameraBarrier(ex,ey,z)||ctx.trips?.blocked(ex,ey)){
+        limit=Math.max(.84,d-.23);break;
+      }
+    }
+    clearance=Math.min(limit,clearance+(limit-clearance)*Math.min(1,dt*6));
+    const cx=x+clearance*vx,cy=y+clearance*vy;
+    const high=Math.min(-.16,ctx.waterAt(cx,cy).z-.12);
+    const cz=Math.max(swimFloor(cx,cy)+.29,Math.min(high,tz+clearance*Math.tan(pitch)));
+    // Pass through the surface once, even when looking down at a shallow swimmer.
+    const blend=T.MathUtils.smoothstep(submersion,.04,.49);
+    const outside=Math.max(.33,ctx.waterAt(cx,cy).z+.34,tz+clearance*Math.tan(pitch));
+    cam.position.set(cx,cy,T.MathUtils.lerp(outside,cz,blend));cam.lookAt(x,y,tz);
+  }
+
   // Raise the camera over low rocks instead of snapping into the swimmer's
   // head. Retract behind tall obstructions, and ease out when clear again.
   let pitchFloor=-.15,clearance=4;
@@ -590,7 +739,9 @@
 
   function moveCaptain(dt,t){
     if(ctx.trips?.active){
-      ctx.trips.frame(dt,t,cam,capModel,pos);locate(t);return;
+      ctx.trips.frame(dt,t,cam,capModel,pos);
+      // A descent may reach water inside frame(). Apply the new pose now.
+      if(ctx.trips.active){locate(t);return;}
     }
     if(fishing?.active){
       fishing.frame(dt,t,cam,capModel,pos);
@@ -602,7 +753,7 @@
       crane.frame(dt,t,cam,keys,capModel,pos,ctx.isPaused());
       return;
     }
-    if(document.body.classList.contains('chart-open'))keys.clear();
+    if(document.body.classList.contains('chart-open')){keys.clear();verticalKeys.clear();}
     const held=(a,b)=>Number(keys.has(a)||keys.has(b));
     const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
     const right=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
@@ -616,7 +767,7 @@
       const room=light.zone;
       const name=room==='house'?'守塔人小屋':room==='tower'?'灯塔旋梯':'塔顶观景台';
       if($('viewName').textContent!==name)$('viewName').textContent=name;
-      const text=room==='tower'?'W / S 上下楼 · 直达塔顶':room==='house'?'拖动环顾 · 离开小屋':'A / D 环行 · 返回塔下';
+      const text=room==='tower'?'W / S 上下楼 · 直达塔顶':room==='house'?(light.visit?.active?'返回房间':'离开小屋'):'A / D 环行 · 返回塔下';
       showPrompt(text,true);
       prompt.title='WASD 移动，拖动环顾，Esc 返回门前';
       return;
@@ -634,7 +785,10 @@
         pos.yaw+=riding.heading-v.heading;
       }
     }
+    const wasGrounded=grounded;
+    let dist=0;
     walkSpeed+=((moving?speed:0)-walkSpeed)*Math.min(1,dt*12);
+    if(!moving&&walkSpeed<.02)walkSpeed=0;
     if(moving){
       const yaw=camYaw+Math.atan2(-right,forward);
       const angle=Math.atan2(Math.sin(yaw-pos.yaw),Math.cos(yaw-pos.yaw));
@@ -646,7 +800,6 @@
       }
       const steps=Math.max(1,Math.ceil(walkSpeed*dt/(flight?.fromPier ? .055 : .095)));
       const dx=Math.cos(yaw)*dt*walkSpeed/steps,dy=Math.sin(yaw)*dt*walkSpeed/steps;
-      let dist=0;
       for(let i=0;i<steps;i++){
         const x=pos.x,y=pos.y;
         if(canMove(x+dx,y+dy,vessels)){pos.x+=dx;pos.y+=dy;}
@@ -654,14 +807,17 @@
         else if(Math.abs(dy)>1e-6&&canMove(x,y+dy,vessels))pos.y+=dy;
         dist+=Math.hypot(pos.x-x,pos.y-y);
       }
-      if(!swimming)walkPhase+=dist*3.4;
       if(dist<.00001)walkSpeed*=.4;
     }else {
       turn*=Math.exp(-dt*5);
       if(flight){
         // Releasing the direction keys brakes the jump gently in midair.
-        const nx=pos.x+flight.vx*dt, ny=pos.y+flight.vy*dt;
-        if(canMove(nx,ny,vessels)){pos.x=nx;pos.y=ny;}
+        const n=Math.max(1,Math.ceil(Math.hypot(flight.vx,flight.vy)*dt/.055));
+        for(let i=0;i<n;i++){
+          const nx=pos.x+flight.vx*dt/n,ny=pos.y+flight.vy*dt/n;
+          if(!canMove(nx,ny,vessels))break;
+          pos.x=nx;pos.y=ny;
+        }
         flight.vx*=Math.exp(-8*dt);flight.vy*=Math.exp(-8*dt);
       }
     }
@@ -670,8 +826,19 @@
     let floor=shore.surface(x,y);
     // The gangway is high enough to swim beneath. Do not jump up to it
     // from water while crossing between the shore and the landing.
-    if(swimming && x>30 && x<44.5)floor=shore.ground(x,y);
     const deck=shore.deck(x,y);
+    if(x>30&&x<44.5&&deck!==null&&(swimming||(!flight&&pos.z<deck-.4)))floor=shore.ground(x,y);
+    // The harbour's mean sea level is ENU zero. Even a long swell must
+    // not repeatedly stand a stationary swimmer up on the same sandbar.
+    const depth=-floor;
+    const deep=depth>(swimming?swimOut:swimIn);
+    // Ease wave heave out on a shallow shelf. A trough must not push the
+    // collar below ankle clearance as the character rises onto the beach.
+    const heave=T.MathUtils.smoothstep(depth,1,1.42);
+    // Build buoyancy continuously from planted soles. On a 1:10 beach a
+    // hard float height would lift both feet 4 cm in the first swim frame.
+    const lift=T.MathUtils.smoothstep(depth,swimIn,1.10);
+    const surfaceZ=T.MathUtils.lerp(floor+1,Math.max(floor+1,w.z*heave),lift);
     if(riding)riding=deckHit(vessels.find(v=>v.key===riding.key),x,y);
     if(flight){
       const before=pos.z;
@@ -683,28 +850,55 @@
           if(!hit || before<hit.z-.045 || pos.z>hit.z)continue;
           riding=hit;flight=null;break;
         }
-        if(flight && pos.z<=Math.max(floor,w.z-1))flight=null;
+        const landingZ=deep?surfaceZ-1:floor;
+        if(flight && pos.z<=landingZ){
+          if(before>=landingZ)pos.z=landingZ;
+          flight=null;
+        }
       }
     }
     if(riding)floor=riding.z;
-    const depth=Math.min(.28,Math.max(-.28,w.z))-floor;
-    const afloat=!flight && !riding && depth>(swimming ? .54 : .86);
-    const feet=afloat?w.z-1:floor;
+    const afloat=!flight&&!riding&&deep;
+    const feet=afloat?surfaceZ-1:floor;
     // Fall off the edge before transitioning to a stroke, rather than
     // posing horizontally in mid-air. Rises are faster to avoid buried feet.
     if(riding)pos.z=feet;
-    else if(!flight)pos.z+=T.MathUtils.clamp(feet-pos.z,-5.8*dt,8*dt);
+    else if(!flight&&!(swimming&&afloat)){
+      // Water resists a fall progressively from toe entry to collar depth.
+      const descent=afloat?1.15+4.65*T.MathUtils.smoothstep(pos.z-feet,0,1):5.8;
+      pos.z+=T.MathUtils.clamp(feet-pos.z,-descent*dt,8*dt);
+    }
     grounded=!flight&&!afloat&&Math.abs(pos.z-floor)<.08;
-    swimming=afloat&&(swimming||pos.z<w.z-.74);
+    // Finish the descent on the same physical datum used by diveControl.
+    // A premature switch here used to drop the whole body by another 26 cm.
+    swimming=afloat&&(swimming||Math.abs(pos.z-feet)<.001);
     if(swimming){
-      walkPhase+=dt*(1.5+1.75*walkSpeed);
-      capModel.swim(t,walkPhase,walkSpeed);
-      ripples ??= createRipples();
-      ripples.update(t,w);
+      const wet=diveControl(dt,surfaceZ,fast);
+      swimPhase+=dt*(1.5+1.75*walkSpeed+Math.abs(diveRate));
+      // -3 is shore.ground's open-sea sentinel. In deep water the dive
+      // controller has already sampled the actual bed under the swimmer.
+      const clearance=floor<=-2.999?bottomGap:Math.max(0,pos.z+1-floor);
+      capModel.swim(t,swimPhase,walkSpeed,wet,diveRate,dt,clearance);
+      if(submersion<.21){
+        ripples ??= createRipples();
+        ripples.update(t,w);
+      }else ripples?.hide();
+      swimControls();
     } else {
+      clearDive();
       ripples?.hide();
-      if(flight)capModel.jump(flight.vz);
-      else capModel.walk(t,walkPhase,walkSpeed,turn);
+      if(flight)capModel.jump(flight.vz,dt);
+      else if(!grounded&&(afloat||pos.z>feet+.23))capModel.jump(-5.8,dt);
+      else{
+        // Only planted travel advances a stride. A rail can stop the feet
+        // even while a movement key remains down.
+        if(grounded&&wasGrounded&&dist>0){
+          const run=T.MathUtils.clamp((walkSpeed-2.15)/(4.4-2.15),0,1);
+          walkPhase+=dist*(4.6-1.6*run);
+        }
+        const stride=grounded?(moving?Math.min(walkSpeed,dist/dt):walkSpeed):0;
+        capModel.walk(t,walkPhase,stride,turn,dt);
+      }
     }
     const root=capModel.root;
     root.visible=true;
@@ -718,13 +912,14 @@
       footprint.update();
     }
     locate(t);
-    followCaptain(dt);
+    if(swimming&&submersion>.035)followDiver(dt);
+    else followCaptain(dt);
     const atLight=!!light?.nearIsland(x,y);
     if(atLight!==lightBtn.classList.contains('active')){
       lightBtn.classList.toggle('active',atLight);
       walkBtn.classList.toggle('active',!atLight);
     }
-    const name=riding?'甲板漫步':swimming?'水面游泳':(atLight?lightBtn:walkBtn).textContent;
+    const name=riding?'甲板漫步':swimming?(submersion>=.32?'水下潜游':'水面游泳'):(atLight?lightBtn:walkBtn).textContent;
     if($('viewName').textContent!==name)$('viewName').textContent=name;
     const v=nearestBoat(vessels);
     let hint;
@@ -750,7 +945,7 @@
       prompt.title='点击梯子、机身或按 F 操作吊机';
       return;
     }
-    const entry=light?.door(pos);
+    const entry=grounded&&!swimming&&!riding&&light?.door(pos);
     if(entry){
       showPrompt(entry==='tower'?'进入灯塔':'进入守塔人小屋',true);
       prompt.title='按 F 进入，拖动环顾';
@@ -758,7 +953,7 @@
     }
     if(riding && v)hint='驾驶'+v.name;
     else if(v)hint='登上'+v.name+(deck!==null && x<22 && x>4 ? ' · '+v.berth : '');
-    else if(swimming)hint='WASD 游泳 · Shift 加速 · G 回岛';
+    else if(swimming)hint='WASD '+(submersion>=.32?'潜游':'游泳')+' · Shift 加速 · G 回岛';
     else if(light&&Math.abs(x+42)<1.56&&y>37.5&&y<43.4)hint='左侧灯塔 · 前方小屋 · 靠近按 F 进入';
     else if(light&&Math.abs(x+42)<1.55&&y>30.6&&y<=37.5)hint='沿木阶上岛 · W 前进 · Shift 跑动';
     else if(!deck)hint='WASD 漫步 · 空格跳跃 · Shift 跑动';
@@ -782,8 +977,7 @@
       };
       exp.startOnIsland=startOnIsland;
       Object.defineProperty(exp,'onFoot',{get:()=>walking});
-      let drag = null,
-        prevT = performance.now();
+      let prevT = performance.now();
 
       canvas.addEventListener('pointerdown', (e) => {
         if(ctx?.trips?.active){drag=null;return;}
@@ -794,6 +988,7 @@
       window.addEventListener('pointermove', (e) => {
         if(fishing?.active){fishing.move(e);return;}
         if(crane?.active){crane.dragMove(e);return;}
+        if(walking && shore.light?.visit && !drag && e.target===canvas)shore.light.visit.hover(e);
         if (!walking || !drag) return;
         if(shore.light?.zone)shore.light.drag(e.clientX-drag.x,e.clientY-drag.y);
         else{
@@ -808,6 +1003,7 @@
         if(e.target===canvas && e.button===0){
           if(crane?.active)crane.dragEnd(e,cam);
           else if(drag && Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6){
+            if(walking && shore.light?.visit){useKeeperItem(e);drag=null;return;}
             if(atFishing() && fishing.hit(e,cam)){operateRod();drag=null;return;}
             const door=stationDoor();
             if(door ? ctx.room.hit(e,cam,door) : atHoist() && crane.hitMachine(e,cam))transfer();

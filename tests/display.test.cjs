@@ -88,3 +88,28 @@ test('device readout keeps the model and distinguishes software and unavailable 
   assert.equal(adapterName('ANGLE (Google, Vulkan 1.3 SwiftShader)'), '软件渲染');
   assert.equal(adapterName('WebKit WebGL'), '浏览器未提供型号');
 });
+
+test('adaptive supersampling on a slow adapter responds only to sustained overload', () => {
+  for(const dynamic of [true,false]){
+    const b=new FrameBudget({limit:0,dynamic,quality:'ultra'});
+    const size=()=>b.pixelRatio(1920,960,1,4096);
+    const full=size();
+    let now=0;
+    b.sample(now);
+    const windowAt=fps=>{for(let i=0;i<Math.ceil(fps*1.2)+1;i++)b.sample(now+=1000/fps);};
+    windowAt(26);
+    assert.equal(size(),full);
+    windowAt(26);
+    assert.ok(Math.abs(size()/full-(dynamic ? .68:1))<1e-9);
+    for(let i=0;i<8;i++)windowAt(18);
+    assert.equal(b.scale,dynamic ? .45:1);
+    const low=size();
+    windowAt(40);windowAt(40);
+    assert.equal(size(),low);
+    for(let i=0;i<40;i++)windowAt(60);
+    assert.equal(size(),full);
+    b.reset();
+    b.pixelRatio(700,400,1,4096);
+    assert.equal(b.floor,.68);
+  }
+});

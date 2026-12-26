@@ -1,21 +1,26 @@
-// PIER 02 angling. All distances are metres in the harbour's ENU coordinates.
+﻿// PIER 02 angling. All distances are metres in the harbour's ENU coordinates.
 (function (global) {
   'use strict';
   const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
   const smooth=t=>clamp(t)**2*(3-2*clamp(t));
   // North return of the low pier. The green navigation lamp is at (21.48,-23.72).
   const tau=2*Math.PI,base={x:20.37,y:-23.58,z:1.01},kit={x:21.09,y:-24.52};
+  const seat={x:base.x,y:base.y-.14,z:base.z};
   // Leave a clear line for a running fish between the two fixed buoys.
   const aimAngle=value=>clamp(value,-.556,.20);
   const baits=['鲜虾','沙蚕','米诺'];
-  // length range in centimetres, mass coefficient, body depth / length, dorsal and fin colours
+  // Length in centimetres and mass coefficient. The species order matches shoals.js.
   const fish=[
-    {name:'黑鲷',size:[24,46],k:.021,tall:.34,back:0x365265,fin:0x425462},
-    {name:'黄鳍鲷',size:[21,42],k:.020,tall:.32,back:0x658177,fin:0xeab947},
-    {name:'花鲈',size:[37,82],k:.012,tall:.234,back:0x265064,fin:0x486c80},
-    {name:'真鲷',size:[29,64],k:.024,tall:.36,back:0xb9533e,fin:0xd57245}
+    {name:'黑鲷',size:[24,46],k:.021},
+    {name:'黄鳍鲷',size:[21,42],k:.020},
+    {name:'花鲈',size:[37,82],k:.012},
+    {name:'真鲷',size:[29,64],k:.024}
   ];
-  function createGame(random=Math.random) {
+  const oddities=[
+    {id:'slipper',name:'拖鞋',odd:true,detail:'鱼钩勾住了鞋带。鞋底的浪花还没磨掉。'},
+    {id:'bottle',name:'漂流瓶',odd:true,detail:'纸条上写着“愿你回港时，灯塔正亮着。”'}
+  ];
+  function createGame(random=Math.random,deck=null) {
     const s={phase:'ready',age:0,time:0,aim:.11,bait:0,power:0,down:false,dist:0,
       lateral:0,tension:0,count:0,best:0,card:null,reason:'',wind:0};
     function phase(id){
@@ -43,10 +48,10 @@
     }
     // A catch can become a single card or be released. Only transition after
     // the shared deck accepts it, including its in-memory fallback.
-    function collect(deck){
-      if(s.phase!=='caught'||!s.fish||typeof deck?.collect!=='function')return false;
+    function collect(destination=deck){
+      if(s.phase!=='caught'||!s.fish||typeof destination?.collect!=='function')return false;
       try{
-        const receipt=deck.collect(s.fish);
+        const receipt=destination.collect(s.fish);
         if(receipt){
           s.card=receipt;
           phase('packed');
@@ -71,8 +76,8 @@
       return {x:base.x+Math.sin(a)*dist+Math.cos(a)*s.lateral,
         y:base.y+Math.cos(a)*dist-Math.sin(a)*s.lateral};
     }
-    function encounter(){
-      const far=clamp((s.cast-7)/12),w=[[4,3,1,2],[3,6,1,1],[1,1,6,1]][s.bait];
+    function encounterFish(far){
+      const w=[[4,3,1,2],[3,6,1,1],[1,1,6,1]][s.bait];
       const odds=[w[0],w[1]*(1.4-far),w[2]*(.7+far),w[3]*(.4+1.3*far)];
       let r=random()*odds.reduce((a,b)=>a+b);
       const id=odds.findIndex(weight=>(r-=weight)<=0);
@@ -80,6 +85,15 @@
       const kg=Math.round(cm**3*type.k*(.92+.16*random())/10)/100;
       s.fish={id,name:type.name,cm,kg};
       s.strength=clamp(kg/4.6);
+    }
+    function encounter(){
+      // Preserve the first fish tutorial and the original conditional bait odds.
+      const far=clamp((s.cast-7)/12);
+      const roll=deck && !deck.firstCatch && typeof deck.collect==='function'?random():1;
+      if(roll<.10){
+        s.fish={...oddities[roll<.05?0:1]};
+        s.strength=.12;
+      }else encounterFish(far);
       s.delay=3.4+random()*3.8+far*.45;
       s.window=2.1-.52*s.strength;
       phase('wait');
@@ -87,7 +101,8 @@
     // An unattended reel can lose the fish both ways. The clutch slips
     // during a run. Brief excursions past the markings are recoverable.
     function fight(dt){
-      if(s.age>=s.next){
+      const odd=s.fish.odd;
+      if(!odd&&s.age>=s.next){
         s.surge=!s.surge;
         s.next=s.age+(s.surge? .76+.53*s.strength:1.9+random()*1.4);
       }
@@ -97,15 +112,19 @@
       s.stress=s.tension>.91?s.stress+dt:Math.max(0,s.stress-2*dt);
       s.loose=s.tension<.11?s.loose+dt:Math.max(0,s.loose-2*dt);
       if(s.stress>.52)return lost('鱼线断了，张力变红时松手');
-      if(s.loose>1.24)return lost('鱼脱钩了，松线时及时收线');
+      if(s.loose>1.24)return lost(odd?'东西滑掉了，松线时及时收线':'鱼脱钩了，松线时及时收线');
       const engaged=s.down && s.tension>.14;
       const pace=engaged?(3.82-force*.8)*(s.tension>.86? .47:1)*(run? .58:1):0;
       s.dist=clamp(s.dist+dt*((s.down?0:.19)+run*.65-pace),1.55,s.cast+1.3);
       s.wind+=pace*dt*4.45;
-      s.lateral=(.99*Math.sin(s.age*2.26)+.29*Math.sin(s.age*4.5))*smooth(s.age/.7)*clamp((s.dist-1.55)*.33);
+      const drift=odd? .16*Math.sin(s.age*1.17):.99*Math.sin(s.age*2.26)+.29*Math.sin(s.age*4.5);
+      s.lateral=drift*smooth(s.age/.7)*clamp((s.dist-1.55)*.33);
       if(s.dist<=1.55){
-        s.count++;s.record=s.fish.kg>s.best;
-        s.best=Math.max(s.fish.kg,s.best);
+        s.record=!odd&&s.fish.kg>s.best;
+        if(!odd){
+          s.count++;
+          s.best=Math.max(s.fish.kg,s.best);
+        }
         phase('land');
       }
     }
@@ -121,7 +140,7 @@
           s.lateral=.21*Math.sin(s.age*1.17);
           if(s.age>=s.delay)phase('bite');
           break;
-        case 'bite':if(s.age>s.window)lost('鱼饵被叼走了，下次早点提竿');break;
+        case 'bite':if(s.age>s.window)lost(s.fish.odd?'东西漂走了，下次早点提竿':'鱼饵被叼走了，下次早点提竿');break;
         case 'fight':fight(dt);break;
         case 'land':if(s.age>=1.03)phase('caught');break;
         case 'release':if(s.age>=1.04)reset();break;
@@ -141,89 +160,107 @@
   }
   global.createPierAngling=createGame;
 
-  // The mouth is the origin. Cross sections narrow to a caudal peduncle,
-  // with curved fins, separate gill covers, scales, eye rims and a forked tail.
-  function buildFish(T,id){
-    const spec=fish[id],root=new T.Group(),body=new T.Group();
-    root.add(body);
-    const N=24,M=30,pos=[],rgb=[],idx=[],color=new T.Color();
-    function colour(hex){
-      const c=new T.Color(hex);
+  // The line catches the strap or the neck cord at the origin. Batch the
+  // opaque pieces into one draw. Only the glass needs a transparent pass.
+  function oddModel(T,item){
+    const root=new T.Group(),xyz=[],normals=[],rgb=[],faces=[];
+    root.name=item.name;
+    function part(g,hex){
+      const c=new T.Color(hex),n=xyz.length/3;
       if(T.ColorManagement.legacyMode)c.convertSRGBToLinear();
-      return c;
+      xyz.push(...g.attributes.position.array);
+      normals.push(...g.attributes.normal.array);
+      for(let i=0;i<g.attributes.position.count;i++){
+        rgb.push(c.r,c.g,c.b);
+        if(!g.index)faces.push(n+i);
+      }
+      if(g.index)for(const i of g.index.array)faces.push(n+i);
     }
-    const light=colour(0xfaf6dd),side=colour(id===3?0xffb699:0xbad5d5),back=colour(spec.back),gold=colour(spec.fin);
-    const section=t=>{
-      const profile=Math.pow(Math.sin(Math.PI*t),.68)*(1.22-.58*t);
-      return {x:-.81*t,w:.013+profile*.088,
-        h:.015+profile*spec.tall*.5,z:.026*Math.sin(Math.PI*t)-.022*t};
+    const tube=(points,r,color)=>part(new T.TubeGeometry(
+      new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),14,r,7),color);
+    const ivory=0xfff3cc,navy=0x183e61,red=0xcf3431;
+    if(item.id==='slipper'){
+      const sole=new T.Shape();
+      sole.moveTo(-.19,-.06);
+      sole.bezierCurveTo(-.23,.18,.16,.24,.19,.025);
+      sole.bezierCurveTo(.22,-.19,.125,-.32,.15,-.58);
+      sole.bezierCurveTo(.19,-.93,-.20,-.89,-.16,-.58);
+      sole.bezierCurveTo(-.13,-.35,-.17,-.23,-.19,-.06);
+      function layer(y,depth,color){
+        const g=new T.ExtrudeGeometry(sole,{depth,curveSegments:7,bevelSegments:2,bevelSize:.007,bevelThickness:.005});
+        part(g.rotateX(Math.PI/2).translate(0,y,0),color);
+      }
+      layer(.19,.036,navy);layer(.154,.013,ivory);layer(.141,.03,0xff951a);
+      for(const side of [-1,1]){
+        tube([[.14*side,.115,-.38],[.147*side,.026,-.29],[.095*side,-.024,-.125],
+          [0,0,0],[0,.112,-.012]],.029,ivory);
+      }
+      for(let i=0;i<3;i++){
+        const z=-.53-i*.054;
+        tube([[-.11,.105,z],[-.066,.105,z+.019],[0,.105,z-.006],[.066,.105,z+.019],[.11,.105,z]],.009,i===1?navy:ivory);
+      }
+      part(new T.SphereGeometry(.028,10,6).translate(0,-.024,0),navy);
+    }else{
+      const lathe=profile=>new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),24).rotateX(Math.PI/2);
+      const glass=lathe([[0,-.85],[.155,-.85],[.18,-.824],[.18,-.324],[.168,-.255],
+        [.095,-.19],[.071,-.139],[.071,.035],[.051,.035],[.051,-.08]]);
+      const shell=new T.Mesh(glass,new T.MeshPhongMaterial({color:0x3ac9ce,transparent:true,
+        opacity:.42,shininess:94,specular:0xb6ffff,depthWrite:false}));
+      shell.renderOrder=25;
+      root.add(shell);
+      const ring=(z,r,d,c)=>part(new T.TorusGeometry(r,d,8,24).translate(0,0,z),c);
+      ring(.045,.072,.019,0x207b85);ring(-.825,.16,.019,0x217882);
+      ring(0,.074,.013,red);ring(-.027,.074,.013,red);
+      tube([[0,-.08,0],[.08,-.09,-.053],[.147,-.113,-.17]],.012,red);
+      part(lathe([[0,-.057],[.05,-.057],[.064,.122],[.058,.132],[0,.132]]),0xbe7739);
+      // A rolled letter tied with a ribbon, canted against the inside wall.
+      const letter=(g,c)=>part(g.rotateX(Math.PI/2).rotateY(-.24).translate(0,0,-.53),c);
+      letter(new T.CylinderGeometry(.084,.084,.54,18),ivory);
+      letter(new T.CylinderGeometry(.087,.087,.055,18),red);
+      for(const z of [.14,.17,.20])letter(new T.BoxGeometry(.08,.009,.012).translate(0,z,.08),0x916039);
+      tube([[-.115,-.135,-.35],[-.115,-.135,-.61],[-.111,-.138,-.68]],.008,0xd4ffff);
+    }
+    const solid=new T.BufferGeometry();
+    solid.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    solid.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+    solid.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    solid.setIndex(faces);
+    root.add(new T.Mesh(solid,new T.MeshPhongMaterial({vertexColors:true,shininess:31})));
+    return {root};
+  }
+
+  // Scale the canvas weave and edge stitches in millimetres. Fade them below
+  // one pixel to keep the cloth steady as the walking camera pulls away.
+  function finishCanvas(material){
+    material.customProgramCacheKey=()=>'pier-canvas-1';
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec4 vSeat;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\nvSeat=vec4(position*1000.,normal.y);');
+      shader.fragmentShader='varying vec4 vSeat;\n'+shader.fragmentShader.replace(
+        '#include <color_fragment>',`#include <color_fragment>
+        vec2 cloth=vec2(vSeat.x,vSeat.z+vSeat.y);
+        float pitch=max(.01,length(fwidth(cloth)));
+        float weave=cos(3.14*cloth.x)*cos(3.14*cloth.y);
+        float denim=step(diffuseColor.r*2.,diffuseColor.b);
+        diffuseColor.rgb*=1.+denim*.24*weave*(1.-smoothstep(.32,1.45,pitch));
+        vec2 p=vSeat.xz-vec2(0.,586.);
+        vec2 hem=abs(p)-vec2(108.,42.);
+        float edge=max(hem.x,hem.y);
+        float along=hem.x>hem.y?p.y:p.x;
+        float thread=(1.-smoothstep(.35,.95+pitch,abs(edge)))*step(.34,fract(along/6.));
+        float pocket=step(vSeat.y,-183.)*step(vSeat.w,-.25)*denim;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.47,.32),pocket*thread*.68/(1.+pitch));
+        // Two arcs and a forked tail, woven into the outside of the pouch.
+        vec2 q=p-vec2(12.,0.);
+        float arc=abs(abs(q.y)-19.+.009*q.x*q.x);
+        float tail=max(abs(q.x+56.)-11.,abs(q.y)-.83*(-q.x-42.));
+        float mark=min(max(arc-2.6,abs(q.x)-46.),tail);
+        mark=min(mark,length(q-vec2(25.,3.))-3.4);
+        mark=min(mark,max(abs(q.x+5.)-9.,abs(q.y-15.+.4*(q.x+5.))-5.));
+        float ink=1.-smoothstep(-.8,pitch+.15,mark);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.61,.27),ink*pocket);
+        `);
     };
-    for(let i=0;i<=M;i++){
-      const t=i/M,q=section(t);
-      for(let j=0;j<N;j++){
-        const a=j/N*tau,b=Math.sin(a);
-        pos.push(q.x,q.w*Math.cos(a),q.z+q.h*b);
-        color.copy(side).lerp(b>0?back:light,b>0?smooth(b):smooth(-b));
-        const bar=(id===0||id===1)&&i>6? .21*Math.pow(Math.cos(i*.81),6)*smooth(b+.9):0;
-        const fleck=id===2&&i>7&&b>.2&&Math.sin(i*4.28+2.1*j)> .85? .49:0;
-        color.multiplyScalar(1-bar-fleck+.055*Math.cos((i+j)*Math.PI));
-        rgb.push(color.r,color.g,color.b);
-        if(i){
-          const k=i*N+j,n=i*N+(j+1)%N;
-          idx.push(k-N,k,n,n,n-N,k-N);
-        }
-      }
-    }
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-    g.setIndex(idx);g.computeVertexNormals();
-    const skin=new T.MeshPhongMaterial({vertexColors:true,shininess:62,specular:0x657782,side:T.DoubleSide});
-    body.add(new T.Mesh(g,skin));
-    const finMat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:17});
-    function fan(parent,base,edge){
-      const v=[],c=[],indices=[];
-      for(let i=0;i<edge.length;i++){
-        const t=i/(edge.length-1);
-        v.push(...base(t),...edge[i]);
-        color.copy(gold).multiplyScalar(.6+.34*(i%2));c.push(color.r,color.g,color.b);
-        color.copy(gold).lerp(light,i%2? .26:.055);c.push(color.r,color.g,color.b);
-        const k=2*i;
-        if(i)indices.push(k-2,k,k-1,k-1,k,k+1);
-      }
-      const geo=new T.BufferGeometry();
-      geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));
-      geo.setIndex(indices);geo.computeVertexNormals();parent.add(new T.Mesh(geo,finMat));
-    }
-    const tail=new T.Group();tail.position.set(-.76,0,-.018);body.add(tail);
-    fan(tail,t=>[-.005,0,.084*(t-.5)],Array.from({length:17},(_,j)=>{
-      const h=j/8-1;return [-.153-.087*h*h,0,.136*h];
-    }));
-    const rim=(t,s=1)=>{const q=section(t);return [q.x,0,q.z+(q.h-.008)*s];};
-    for(const sign of [1,-1]){
-      const start=sign>0? .25:.57;
-      const u=t=>start+t*(.89-start);
-      fan(body,t=>rim(u(t),sign),Array.from({length:24},(_,i)=>{
-        const t=i/23,p=rim(u(t),sign);
-        p[0]-=.047;p[2]+=sign*Math.sin(Math.PI*t)**.57*(.077+.021*(i%2)+.019*Math.sin(t*8.7));
-        return p;
-      }));
-      fan(body,t=>[-.193-.054*t,sign*.083,.01-.061*t],
-        [[-.38,sign*.114,-.074],[-.40,sign*.115,-.086],[-.346,sign*.12,-.114],[-.299,sign*.114,-.119]]);
-    }
-    function oval(x,y,z,l,w,h,col){
-      const item=new T.Mesh(new T.SphereGeometry(1,14,10),new T.MeshPhongMaterial({color:col,shininess:70}));
-      item.position.set(x,y,z);item.scale.set(l,w,h);body.add(item);return item;
-    }
-    oval(-.025,0,-.002,.034,.031,.016,0x96766b);
-    oval(-.027,0,.005,.033,.033,.007,0x302320);
-    for(const k of [-1,1]){
-      oval(-.188,k*.077,.009,.063,.016,spec.tall*.32,id===3?0xd68461:0x7a9c9c).rotation.y=-.23;
-      const h=spec.tall*.18;
-      oval(-.112,.059*k,h,.033,.017,.034,0xe6b75a);
-      oval(-.113,.069*k,h,.025,.014,.026,0x071725);
-      oval(-.105,.082*k,h+.01,.007,.004,.007,0xffffff);
-    }
-    return {root,animate(t,v){tail.rotation.z=Math.sin(t*12)*v;body.rotation.y=.062*Math.sin(t*9)*v;}};
   }
 
   function buildGear(ctx){
@@ -232,105 +269,56 @@
     const group=(parent,x=0,y=0,z=0)=>{
       const node=new T.Group();parent.add(node);node.position.set(x,y,z);return node;
     };
-    const mats=new Map();
-    const black=0x182733,orange=0xff6725,red=0xee4120,silver=0xc2ced3,ivory=0xf7f1d9,brass=0xe8ab50,teal=0x096477;
-    function form(p,g,c,x,y,z){
-      if(!mats.has(c))mats.set(c,new T.MeshPhongMaterial({color:c,shininess:c===silver?76:27,specular:c===silver?0x657078:0x151718}));
-      const mesh=new T.Mesh(g,mats.get(c));mesh.position.set(x,y,z);p.add(mesh);
-      return mesh;
-    }
-    const box=(p,x,y,z,w,d,h,c)=>form(p,new T.BoxGeometry(w,d,h),c,x,y,z);
-    function cyl(p,x,y,z,r,h,c,axis='z',end=r){
-      const mesh=form(p,new T.CylinderGeometry(end,r,h,16),c,x,y,z);
-      if(axis==='x')mesh.rotation.z=-Math.PI/2;
-      if(axis==='z')mesh.rotation.x=Math.PI/2;
-      return mesh;
-    }
-    const ring=(p,x,y,z,r,h,c)=>form(p,new T.TorusGeometry(r,h,6,28),c,x,y,z);
-    const gear=group(scene,kit.x,kit.y,base.z);
+    // CC0 https://grab3d.com/kits/cozy-camping-outdoor/ — camping-chair,
+    // bucket, cooler-box, tackle-box, fishing-rod. Refit in Blender. The blank's
+    // four bend targets carry matching guide centres in glTF custom data.
+    const gear=group(scene,kit.x,kit.y,seat.z),lod=new T.LOD();
+    gear.add(lod);
+    const near=new T.Group(),stool=group(near,seat.x-kit.x,seat.y-kit.y);
+    lod.addLevel(near,0);lod.addLevel(new T.Group(),56);
     gear.name='Pier 02 • fishing tackle';
-    for(const k of [-1,1]){
-      box(gear,k*.211,0,.027,.083,.334,.052,black);
-      box(gear,k*.20,-.201,.317,.055,.024,.093,black);
-      box(gear,k*.20,-.218,.33,.033,.016,.044,brass);
-    }
-    box(gear,0,0,.181,.568,.388,.285,teal);
-    box(gear,0,0,.316,.582,.395,.02,black);
-    box(gear,0,0,.36,.601,.418,.071,ivory);
-    box(gear,0,0,.402,.545,.361,.018,0xbfcabd);
-    box(gear,0,-.196,.182,.238,.012,.079,ivory);
-    for(let i=0;i<3;i++)box(gear,(i-1)*.042,-.204,.182,.019,.007,.058,teal).rotation.y=.41;
-    cyl(gear,-.479,0,.127,.117,.246,0x24586a,'z',.145);
-    cyl(gear,-.479,0,.252,.135,.011,0x0c2532);
-    for(const z of [.071,.236,.256])ring(gear,-.479,0,z,z===.071? .122:.146,.009,silver);
-    for(const side of [-1,1])cyl(gear,.236,side*.133,.48,.022,.153,black);
-    const parked=group(gear,.236,.129,.52);
-    parked.rotation.x=-.188;parked.rotation.y=.147;
-    cyl(parked,0,0,.83,.017,1.96,black,'z',.007);
-    cyl(parked,0,0,.071,.024,.26,0xbb8742);
-    cyl(parked,0,-.07,.168,.069,.063,silver,'x');
-    for(const z of [.23,.68,1.06,1.41,1.79]){
-      cyl(parked,0,0,z,.015,.049,orange);
-      ring(parked,0,-.026,z,.019,.004,silver);
-    }
-    // Batch rigid fittings by their common parent. When not fishing the
-    // entire tackle box, bait pail and spare rod cost only two draws.
-    const tackleMat=new T.MeshPhongMaterial({vertexColors:true,shininess:38,specular:0x30383e});
-    function batch(parent){
-      const xyz=[],normal=[],rgb=[],idx=[];
-      for(const mesh of [...parent.children]){
-        if(!mesh.isMesh)continue;
-        mesh.updateMatrix();
-        const geo=mesh.geometry.applyMatrix4(mesh.matrix);
-        const {position:p,normal:n}=geo.attributes,c=mesh.material.color;
-        const offset=xyz.length/3;
-        for(let i=0;i<p.count;i++){
-          xyz.push(p.getX(i),p.getY(i),p.getZ(i));
-          normal.push(n.getX(i),n.getY(i),n.getZ(i));
-          rgb.push(c.r,c.g,c.b);
-        }
-        for(let i=0;i<geo.index.count;i++)idx.push(offset+geo.index.getX(i));
-        parent.remove(mesh);
-      }
-      const geo=new T.BufferGeometry();
-      for(const [name,data] of [['position',xyz],['normal',normal],['color',rgb]])
-        geo.setAttribute(name,new T.Float32BufferAttribute(data,3));
-      geo.setIndex(idx);
-      parent.add(new T.Mesh(geo,tackleMat));
-    }
-    // Build the jointed rig on the first harbour visit and reuse it.
     const rig=group(scene);rig.name='Pier angling';rig.visible=false;
-    const axis=group(rig,base.x,base.y,base.z),grip=group(axis,.347,-.061,.943);
-    cyl(grip,-.108,0,0,.024,.49,black,'x');
-    for(const x of [-.273,.102])cyl(grip,x,0,0,.029,.144,0xc48e52,'x');
-    for(const x of [-.353,-.202,-.08,.055,.177])cyl(grip,x,0,0,.03,.014,brass,'x');
-    cyl(grip,-.011,0,-.071,.014,.123,silver);
-    cyl(grip,.005,0,-.105,.051,.102,black,'y');
-    cyl(grip,.062,0,-.096,.054,.093,brass,'x');
-    for(const x of [.019,.093])cyl(grip,x,0,-.096,.061,.01,silver,'x');
-    const crank=group(grip,.002,.054,-.108);
-    cyl(crank,0,.039,0,.011,.112,brass,'y');
-    box(crank,0,.082,.026,.018,.014,.07,silver);
-    cyl(crank,0,.111,.058,.015,.078,black,'y');
-    const count=16,step=2.57/count;
-    const sections=Array.from({length:count},(_,i)=>{
-      const piece=group(grip);
-      const r=.0165-i*.00069;
-      cyl(piece,.5*step,0,0,r,step+.006,i>13?orange:0x182934,'x',r-.00069);
-      if(i%3===0 || i===13){
-        cyl(piece,.026,0,0,r+.0018,.03,brass,'x');
-        ring(piece,.026,0,-1.9*r,r*.98,.0033,silver).rotation.y=Math.PI/2;
-      }
-      return piece;
+    const axis=group(rig),grip=group(axis,.347,-.061,.943),float=group(rig);
+    const crank=group(grip,.002,.054,-.108),rotor=group(grip,.002,0,-.108);
+    const parked=group(near,.304,.025,.279);
+    parked.rotation.set(0,-1.485,0,'ZYX');
+    const guideCount=8,guideStride=guideCount*3;
+    let blank=null,guideCenters=null;
+    global.MarineRefit.mount(T,near,'pier-angler',asset=>{
+      const part=name=>asset.getObjectByName(name);
+      const chair=part('SurfChair');
+      stool.add(chair);
+      finishCanvas(chair.material);
+      blank=part('RodBlank');
+      guideCenters=blank.userData.guideCenters;
+      grip.add(blank);
+      const spool=part('RodRotor');
+      spool.position.sub(rotor.position);
+      rotor.add(spool);crank.add(part('RodCrank'));float.add(part('RodFloat'));
+      // Share the same meshes and texture atlas between fishing and storage.
+      for(const node of grip.children)parked.add(node.clone(true));
     });
-    const float=group(rig);
-    cyl(float,0,0,.014,.031,.409,ivory);
-    cyl(float,0,0,.206,.027,.149,red);
-    cyl(float,0,0,.047,.033,.048,black);
-    cyl(float,0,0,.149,.029,.022,0xfbe452);
-    form(float,new T.SphereGeometry(.082,16,12).scale(1,1,1.26),orange,0,0,-.006);
-    ring(float,0,0,.004,.08,.01,ivory);
-    for(const parent of [gear,parked,grip,crank,float,...sections])batch(parent);
+    // Soft contact patches on the planking share one draw and no shadow pass.
+    const shadeXYZ=[],rgba=[],faces=[];
+    function shade(x,y,w,d,alpha){
+      const n=shadeXYZ.length/3;
+      shadeXYZ.push(x,y,.001);rgba.push(.01,.018,.022,alpha);
+      for(let i=0;i<16;i++){
+        const a=tau*i/16;
+        shadeXYZ.push(x+w*Math.cos(a),y+d*Math.sin(a),.001);
+        rgba.push(.01,.018,.022,0);
+        faces.push(n,n+1+i,n+1+(i+1)%16);
+      }
+    }
+    shade(0,0,.48,.36,.74);shade(-.479,0,.215,.202,.77);
+    shade(stool.position.x,stool.position.y,.408,.348,.31);
+    for(const x of [-1,1])for(const y of [-1,1])
+      shade(stool.position.x+.253*x,stool.position.y+.054+.145*y,.085,.068,.59);
+    const shadeGeo=new T.BufferGeometry();
+    shadeGeo.setAttribute('position',new T.Float32BufferAttribute(shadeXYZ,3));
+    shadeGeo.setAttribute('color',new T.Float32BufferAttribute(rgba,4));
+    shadeGeo.setIndex(faces);
+    near.add(new T.Mesh(shadeGeo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false})));
     const wakes=Array.from({length:3},()=>{
       const mesh=new T.Mesh(new T.RingGeometry(.93,1,48),new T.MeshBasicMaterial({
         transparent:true,color:0xc4ffff,depthWrite:false,side:T.DoubleSide
@@ -338,13 +326,13 @@
       mesh.renderOrder=26;rig.add(mesh);return mesh;
     });
     const points=new T.BufferGeometry();
-    points.setAttribute('position',new T.BufferAttribute(new Float32Array(25*3),3).setUsage(T.DynamicDrawUsage));
+    points.setAttribute('position',new T.BufferAttribute(new Float32Array((25+guideCount)*3),3).setUsage(T.DynamicDrawUsage));
     const line=new T.Line(points,new T.LineBasicMaterial({color:0xe6ffff,transparent:true,opacity:.87,depthWrite:false}));
     line.frustumCulled=false;line.renderOrder=27;rig.add(line);
     const start=V(),tip=V(),end=V(),aim=V(),pick=V(),view=V(),pivot=V(),last=V();
     const cache=new Map();
     let specimen=null,prev='',zoom=1;
-    function display(s,q,camera,robot,pos){
+    function display(s,q,camera,robot,pos,rise){
       const p=s.phase,t=s.time,age=s.age;
       const won=p==='caught'||p==='packed',land=p==='land',release=p==='release';
       const fight=p==='fight',cast=p==='cast',bite=p==='bite',wait=p==='wait';
@@ -358,29 +346,48 @@
         show? .62+.52*(land?smooth(age/.6):1):fishing? .15+.022*Math.sin(t*1.13):.39;
       const flex=.046+load*.74+flick*.54+(s.surge&&fight? .13:0)+(show? .23:0);
       const yawRod=yaw+(fight? .06*Math.sin(t*4):0);
-      Object.assign(pos,base,{yaw:yawRod});
+      Object.assign(pos,seat,{yaw:yawRod});
+      const drop=robot.angling(t,pitch,load,s.wind,yawRod-Math.PI/2,rise);
+      robot.root.rotation.set(0,0,Math.PI/2);robot.root.visible=true;
+      robot.root.position.set(seat.x,seat.y,seat.z+drop);
+      robot.root.scale.setScalar(1);
+      axis.position.copy(robot.root.position);
+      axis.position.y+=robot.body.position.x-.028;
       axis.rotation.z=yawRod;
-      robot.root.rotation.set(0,0,yawRod);robot.root.visible=true;
-      robot.root.position.copy(axis.position);robot.root.scale.setScalar(1);
       grip.rotation.y=-pitch;
       crank.rotation.y=s.wind;
-      robot.angling(t,pitch,load,s.wind);
-      let x=.157,z=0;
-      for(let i=0;i<count;i++){
-        const bend=flex*((i+.5)/count)**1.55,part=sections[i];
-        part.position.set(x,0,z);part.rotation.y=bend;
-        x+=step*Math.cos(bend);z-=step*Math.sin(bend);
-      }
-      grip.localToWorld(tip.set(x,0,z-.012));
+      rotor.rotation.x=-s.wind*4.8;
+      // Match the monofilament to the same pair of shape keys as the rod.
+      const bend=clamp(flex)*4,lo=Math.min(3,Math.floor(bend)),mix=bend-lo;
+      const linePos=points.attributes.position;
+      let vertex=0;
+      axis.updateMatrixWorld(true);
+      if(blank){
+        const weights=blank.morphTargetInfluences;
+        weights.fill(0);
+        if(lo)weights[lo-1]=1-mix;
+        weights[lo]=mix;
+        pick.set(.094,0,.036).applyMatrix4(rotor.matrixWorld);
+        linePos.setXYZ(vertex++,pick.x,pick.y,pick.z);
+        for(let i=0;i<guideStride;i+=3){
+          const index=lo*guideStride+i;
+          tip.fromArray(guideCenters,index).lerp(pick.fromArray(guideCenters,index+guideStride),mix);
+          tip.applyMatrix4(grip.matrixWorld);
+          linePos.setXYZ(vertex++,tip.x,tip.y,tip.z);
+        }
+      }else tip.set(2.69,0,0).applyMatrix4(grip.matrixWorld);
       const portrait=camera.aspect<1,scale=zoom*clamp(1.31/camera.aspect,1,1.82);
       // Orbit with the cast so both the near float and the far splash stay in
       // frame on narrow screens. Ease off the right shoulder near the light.
-      const wide=portrait? .45:1;
+      const wide=portrait? .69:1;
       const a=s.aim*(portrait?1:.82),c=Math.cos(a),sn=Math.sin(a);
-      const side=(.64-.18*smooth(-a/.64))*wide*Math.min(scale,1.78);
-      const back=2.52*scale;
-      camera.position.set(base.x+c*side-sn*back,base.y-sn*side-c*back,base.z+1.97+.35*(scale-1));
-      view.set(base.x+.29*c*wide+4.2*sn,base.y+4.2*c-.29*sn*wide,base.z+(portrait? .39:.18));
+      const side=(.86-.16*smooth(-a/.54))*wide;
+      const back=2.08*scale;
+      const east=c*side-sn*back;
+      // Lift the long portrait orbit above the one-metre rail on the east edge.
+      const height=Math.max(1.37+.36*(scale-1),.87*east+.12);
+      camera.position.set(base.x+east,base.y-sn*side-c*back,base.z+height);
+      view.set(base.x+.46*c*wide+2.65*sn,base.y+2.65*c-.46*sn*wide,base.z+(portrait?-.31:.18)+.25*rise);
       camera.lookAt(view);camera.updateMatrixWorld();
       const wave=ctx.waterAt(q.x,q.y),dip=bite? .245+.063*Math.sin(age*13):
         wait && s.delay-age<1.25? .12*Math.abs(Math.sin(age*8)):0;
@@ -397,15 +404,16 @@
       }
       if((fight||show)&&s.fish){
         if(!cache.has(s.fish.id)){
-          const item=buildFish(T,s.fish.id);cache.set(s.fish.id,item);rig.add(item.root);
+          const item=s.fish.odd?oddModel(T,s.fish):global.CoastalFish.caught(T,s.fish.id);
+          cache.set(s.fish.id,item);rig.add(item.root);
         }
         specimen=cache.get(s.fish.id);
         const showAt=land?smooth(age/1.03):won?1:release?1-smooth(age/.9):0;
         // Raise the catch clear of the edge and present it on the leader.
         pivot.set(portrait?-.144:-.11,.201,-1.54).applyQuaternion(camera.quaternion).add(camera.position);
-        const size=clamp(s.fish.cm*.01,.36,portrait? .45:.74);
+        const odd=s.fish.odd,size=odd?(portrait? .4:.5):clamp(s.fish.cm*.01,.36,portrait? .45:.74);
         if(fight){
-          end.z+=.09+.14*Math.sin(7*t)+(s.surge? .33*Math.sin(Math.PI*clamp((s.next-age)/.94)):0);
+          end.z+=odd? .074+.023*Math.sin(3*t):.09+.14*Math.sin(7*t)+(s.surge? .33*Math.sin(Math.PI*clamp((s.next-age)/.94)):0);
           last.copy(end);
         }else if(land){
           end.lerpVectors(last,pivot,showAt);
@@ -414,30 +422,36 @@
           end.copy(pivot);
           end.z+=.022*Math.sin(3*t);
           last.copy(end);
+        }else if(odd){
+          end.copy(last);end.z-=1.3*(1-showAt);
         }else{
           end.lerpVectors(aim,last,showAt);end.z+=Math.sin(showAt*Math.PI)*.22;
         }
         specimen.root.visible=!release||age<.89;
         specimen.root.scale.setScalar(size);
         specimen.root.position.copy(end);
-        specimen.root.rotation.set(.05*Math.cos(t*4),-.19-.56*showAt,Math.PI-a*showAt+(1-showAt)*(1.3+.37*Math.sin(t*4))+.12*Math.sin(t*2),'ZYX');
-        specimen.animate(t,.38+.41*(1-showAt));
+        if(odd){
+          specimen.root.rotation.set(-.16+.18*Math.cos(t*2)-1.24*(1-showAt),-.28+.14*Math.sin(t*2),-a+.34*Math.cos(t*1.4),'ZYX');
+        }else{
+          specimen.root.rotation.set(.05*Math.cos(t*4),-.19-.56*showAt,Math.PI-a*showAt+(1-showAt)*(1.3+.37*Math.sin(t*4))+.12*Math.sin(t*2),'ZYX');
+          specimen.animate(t,.38+.41*(1-showAt));
+        }
       }else if(specimen)specimen.root.visible=false;
       float.visible=!show&&!fight;
       float.position.copy(end);
       float.rotation.set(.12*Math.sin(t*2.1),.09*Math.sin(t*2.9)+dip,0);
-      line.visible=!release;
+      line.visible=!!blank&&!release;
       const slack=(wait||bite? .24:cast? .12:.039)*Math.min(1,tip.distanceTo(end)/3);
-      for(let i=0;i<=24;i++){
+      for(let i=1;i<=24;i++){
         const u=i/24;
         pick.lerpVectors(tip,end,u);pick.z-=4*u*(1-u)*slack;
-        points.attributes.position.setXYZ(i,pick.x,pick.y,pick.z);
+        linePos.setXYZ(vertex++,pick.x,pick.y,pick.z);
       }
       points.attributes.position.needsUpdate=true;
       const preview=p==='power'||p==='ready';
       for(let i=0;i<wakes.length;i++){
         const ring=wakes[i],f=(t*(fight||bite?1.29:.69)+i/3)%1;
-        ring.visible=fishing||preview||release;
+        ring.visible=fishing||preview||(release&&!s.fish.odd);
         ring.position.copy(aim);ring.position.z+=.017;
         ring.scale.setScalar(preview? .27+f*.31:.09+f*(fight||bite?1.05:.64));
         ring.material.opacity=(1-f)*(fight||bite? .98:.61);
@@ -450,7 +464,7 @@
   }
 
   global.createPierFishing=function(ctx){
-    const game=createGame(),s=game.s;
+    const game=createGame(Math.random,ctx.fishDeck),s=game.s;
     const ui=document.createElement('aside');
     ui.id='pierFishing';ui.hidden=true;ui.setAttribute('aria-label','码头海钓');
     ui.innerHTML=`
@@ -471,7 +485,8 @@
           </svg></div>
           <div class="fishCardData">
             <div><strong id="fishCardName"></strong><span id="fishRarity"></span></div>
-            <div>攻击 <b id="fishAttack"></b><i></i>生命 <b id="fishHealth"></b></div>
+            <div id="fishStats">攻击 <b id="fishAttack"></b><i></i>生命 <b id="fishHealth"></b></div>
+            <div id="fishEffect" hidden></div>
           </div>
         </div>
         <p id="fishHelp"></p>
@@ -482,7 +497,7 @@
         <div id="fishActions">
           <button type="button" aria-label="向左瞄准" title="向左瞄准" data-aim="-1"><svg viewBox="0 0 24 24"><path d="M14 5 7 12l7 7"/></svg><kbd>A</kbd></button>
           <button type="button" aria-label="向右瞄准" title="向右瞄准" data-aim="1"><kbd>D</kbd><svg viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg></button>
-          <button type="button" id="fishRelease" hidden>放生<kbd>R</kbd></button>
+          <button type="button" id="fishRelease" hidden><span>放生</span><kbd>R</kbd></button>
           <button type="button" id="fishAction"><span></span><kbd>空格</kbd></button>
         </div>
       </section>`;
@@ -496,19 +511,25 @@
     const keys=new Set(),touch=new Map();
     const ray=new ctx.T.Raycaster(),ndc=new ctx.T.Vector2();
     const cooler=new ctx.T.Box3(new ctx.T.Vector3(kit.x-.665,kit.y-.27,base.z),new ctx.T.Vector3(kit.x+.35,kit.y+.265,base.z+.54));
-    const rod=new ctx.T.Box3(new ctx.T.Vector3(kit.x+.14,kit.y+.038,base.z+.38),new ctx.T.Vector3(kit.x+.64,kit.y+.56,base.z+2.37));
-    let gear,exit=null,active=false,pointer=null,prevTime=null,heldKey=false;
+    const stool=new ctx.T.Box3(new ctx.T.Vector3(seat.x-.3,seat.y-.24,seat.z),new ctx.T.Vector3(seat.x+.29,seat.y+.216,seat.z+.77));
+    const rod=new ctx.T.Box3(new ctx.T.Vector3(kit.x+.19,kit.y-.09,base.z+.27),new ctx.T.Vector3(kit.x+.58,kit.y+.115,base.z+3.01));
+    let gear,exit=null,active=false,pointer=null,prevTime=null,heldKey=false,standing=false,rise=0;
     const paused=()=>ctx.isPaused()||document.hidden||document.body.classList.contains('chart-open');
     const ready=()=>s.phase==='ready';
     const canCollect=()=>s.phase==='caught'&&typeof ctx.fishDeck?.collect==='function';
     function primary(){
       if(!canCollect()){game.press();return;}
-      if(!game.collect(ctx.fishDeck))return;
+      if(!game.collect())return;
       const card=s.card;
       set(get('fishCardName'),card.name);
       set(get('fishRarity'),card.rarity);
-      set(get('fishAttack'),String(card.attack));
-      set(get('fishHealth'),String(card.health));
+      get('fishStats').hidden=!!s.fish.odd;
+      get('fishEffect').hidden=!s.fish.odd;
+      if(s.fish.odd)set(get('fishEffect'),card.cost+' 费 · '+card.effect);
+      else{
+        set(get('fishAttack'),String(card.attack));
+        set(get('fishHealth'),String(card.health));
+      }
       receipt.dataset.rarity=card.rarity;
       receipt.hidden=false;
     }
@@ -528,8 +549,14 @@
       keys.clear();touch.clear();pointer=null;heldKey=false;
       game.cancel();
     }
+    function stand(){
+      if(!active||standing)return;
+      if(paused()){exit?.();return;}
+      stop();standing=true;
+      ui.hidden=true;gear.rig.visible=false;gear.parked.visible=true;
+    }
     function down(e){
-      if(!active||paused()||pointer||heldKey||e.button!==0)return;
+      if(!active||standing||paused()||pointer||heldKey||e.button!==0)return;
       if(s.phase==='caught'&&e.currentTarget!==action)return;
       e.preventDefault();
       pointer={id:e.pointerId,x:e.clientX,aim:s.aim,track:e.currentTarget!==action};
@@ -550,8 +577,8 @@
       const key=e.code;
       if(!['KeyF','Escape','Space','KeyA','KeyD','KeyR','ArrowLeft','ArrowRight','Digit1','Digit2','Digit3'].includes(key))return;
       e.preventDefault();e.stopImmediatePropagation();
-      if(e.repeat)return;
-      if(key==='KeyF'||key==='Escape'){exit?.();return;}
+      if(e.repeat||standing)return;
+      if(key==='KeyF'||key==='Escape'){stand();return;}
       if(paused())return;
       if(key==='KeyR')letGo();
       else if(key==='Space'){
@@ -566,7 +593,7 @@
         if(paused())game.cancel();else game.release();
       }
     }
-    get('fishExit').onclick=()=>exit?.();
+    get('fishExit').onclick=stand;
     release.onclick=letGo;
     action.addEventListener('pointerdown',down);
     action.addEventListener('pointercancel',stop);
@@ -586,7 +613,7 @@
     }
     const degrees=()=>Math.round(Math.abs(s.aim)*180/Math.PI)+'°';
     function refresh(q,halted,steer){
-      const p=s.phase,forecast=5.2+14.6*s.power;
+      const p=s.phase,forecast=5.2+14.6*s.power,odd=s.fish?.odd;
       const preview=ready()||p==='power',fight=p==='fight',catching=p==='land'||p==='caught'||p==='packed';
       const red=s.tension>.86,loose=s.tension<.18;
       let heading,caption,label,data=s.dist.toFixed(1)+' m',level=0;
@@ -602,25 +629,30 @@
         case 'wait':
           heading='等待咬钩';caption='看浮漂，沉下去再提竿';label='提前收竿';break;
         case 'bite':
-          heading='咬钩了！';caption='按下提竿，保持张力在绿色区间';label='立即提竿';level=1-s.age/s.window;break;
+          heading=odd?'勾到东西了！':'咬钩了！';caption='按下提竿，保持张力在绿色区间';label='立即提竿';level=1-s.age/s.window;break;
         case 'fight':
-          heading=red?'张力过高':loose?'鱼线太松':s.surge?'鱼在挣扎':'遛鱼中';
+          heading=red?'张力过高':loose?'鱼线太松':odd?'有点沉…':s.surge?'鱼在挣扎':'遛鱼中';
           data='剩 '+s.dist.toFixed(1)+' m';
           caption='张力 '+Math.round(100*s.tension)+'%  ·  按住收线，松开卸力';
           label=red?'快松手':s.down?'收线中':'按住收线';level=s.tension;break;
         case 'land':case 'caught':
+          if(odd){
+            heading=s.fish.name;data='海上奇物';caption=s.reason||s.fish.detail;
+            label=p==='land'?'捞起中':canCollect()?'收下奇物卡':'回收再钓';break;
+          }
           heading=s.fish.name;data=s.fish.cm+' cm  ·  '+s.fish.kg.toFixed(2)+' kg';
           caption=p==='land'?'成功上钩':s.reason||(s.record?'本场最重！':'本场第 '+s.count+' 尾 · ')+
             (canCollect()?'收为鱼卡，前往风机对战':'放生后继续垂钓');
           label=p==='land'?'起鱼中':canCollect()?'收入背包':'放生再钓';break;
         case 'packed':
-          heading='鱼卡已收入背包';data='共 '+s.card.count+' 张';
-          caption=s.card.saved===false?'仅本次会话保存，可用于风机对战':'前往风机，使用背包里的鱼卡对战';
+          heading=odd?'奇物卡已收入背包':'鱼卡已收入背包';data='共 '+s.card.count+' 张';
+          caption=s.card.saved===false?'仅本次会话保存，可用于风机对战':'前往风机，使用背包里的卡牌对战';
           label='继续钓鱼';break;
         case 'release':
+          if(odd){heading='已回收';data='';caption='本次未收下奇物卡';label='回收中';break;}
           heading='放归大海';data='';caption=s.fish.name+' 游回了海里';label='放生中';break;
         case 'miss':
-          heading='鱼儿跑了';data='';caption=s.reason;label='重新准备';break;
+          heading=odd?'没能捞起':'鱼儿跑了';data='';caption=s.reason;label='重新准备';break;
       }
       if(ui.dataset.phase!==p)ui.dataset.phase=p;
       ui.classList.toggle('fishDanger',fight&&red);
@@ -633,6 +665,7 @@
       set(action.firstElementChild,label);
       receipt.hidden=p!=='packed';
       release.hidden=!canCollect();
+      if(!release.hidden)set(release.firstElementChild,odd?'回收':'放生');
       release.disabled=halted;
       action.disabled=halted||p==='release'||p==='land'||p==='cast';
       baitList.hidden=!preview;
@@ -659,23 +692,33 @@
       steer=clamp(steer,-1,1);
       // Human reaction windows run on elapsed play time, independent of ocean time scaling.
       const elapsed=prevTime===null?dt:t-prevTime;prevTime=t;
+      if(standing){
+        rise=clamp(rise+clamp(elapsed,0,.15)/.42);
+        if(rise===1||halted){exit?.();return;}
+        gear.display(s,game.target(),camera,robot,pos,smooth(rise));
+        return;
+      }
       if(!halted)game.tick(elapsed,steer);
       if(!halted&&canCollect()&&ctx.fishDeck.firstCatch)primary();
-      const projection=gear.display(s,game.target(),camera,robot,pos);
+      const projection=gear.display(s,game.target(),camera,robot,pos,0);
       refresh(projection,halted,steer);
     }
     return {
       get active(){return active;},
+      blocks(x,y){
+        return (Math.abs(x-seat.x)<.374&&Math.abs(y-seat.y)<.30)||
+          (x>kit.x-.76&&x<kit.x+.44&&Math.abs(y-kit.y)<.33);
+      },
       near(pos){return !active && pos.z>.78&&pos.z<1.24&&Math.hypot(pos.x-base.x,pos.y-base.y)<2.8;},
       hit(e,camera){
         const rect=e.target.getBoundingClientRect();
         ndc.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
         ray.setFromCamera(ndc,camera);
-        return ray.ray.intersectsBox(cooler)||ray.ray.intersectsBox(rod);
+        return ray.ray.intersectsBox(stool)||ray.ray.intersectsBox(cooler)||ray.ray.intersectsBox(rod);
       },
       enter(onExit){
         enable(true);stop();game.reset();prevTime=null;
-        active=true;exit=onExit;
+        active=true;exit=onExit;standing=false;rise=0;
         gear.rig.visible=true;gear.parked.visible=false;
         ui.hidden=false;document.body.classList.add('angling-mode');
       },

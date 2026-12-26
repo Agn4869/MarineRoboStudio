@@ -171,7 +171,7 @@
       const yaw = Math.atan2(forward.y, forward.x);
       const x = pivot.position.x - length * .5 * Math.cos(yaw);
       const y = pivot.position.y - length * .5 * Math.sin(yaw);
-      const scale = length / (isTender ? 5 : 10.8);
+      const scale = length / (isTender ? 6.5 : 10.8);
       const strength = Math.min(1, Math.max(0, (speed - .09) * .84)) *
         Math.min(1, .07 + .68 * Math.sqrt(Math.max(0, speed) / 6) + .42 * flow);
       const power = Math.min(1, 1.84 * flow);

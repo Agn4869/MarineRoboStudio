@@ -3,7 +3,9 @@
 window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
   const {T,camera,canvas,el}=ctx;
   const clamp=(x,a,b)=>Math.min(b,Math.max(x,a));
+  let originalFov=null;
   let mode='',entry=null,x=0,y=0,phase=0,yaw=0,pitch=0,drag,orientation=0;
+  let instruments=false,focus=0;
   const keys=new Set();
   const station=()=>ctx.currentBridge();
   const walks=()=>mode==='walk'||mode==='approach'||mode==='return';
@@ -12,7 +14,7 @@ window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
   el('homeView').after(view);
   const bar=document.createElement('div');
   bar.id='bridgeControls';bar.hidden=true;
-  bar.innerHTML='<button data-seat="c"></button><button data-seat="e"></button><button data-seat="f"></button>';
+  bar.innerHTML='<button data-seat="v"></button><button data-seat="c"></button><button data-seat="e"></button><button data-seat="f"></button>';
   document.body.appendChild(bar);
   const button=id=>bar.querySelector('[data-seat="'+id+'"]');
   const label=(key,s)=>{
@@ -23,7 +25,12 @@ window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
   };
   function stop(){keys.clear();drag=null;release();}
   function change(next){
-    stop();mode=next;yaw=0;pitch=mode==='eye'?.277:.151;
+    stop();mode=next;yaw=0;instruments=false;focus=0;pitch=mode==='eye'?.177:.115;
+    if(mode==='eye')originalFov??=camera.fov;
+    else if(originalFov!==null){
+      camera.fov=originalFov;originalFov=null;
+      camera.updateProjectionMatrix();
+    }
     bar.hidden=!mode;
     document.body.classList.toggle('inside-bridge',!!mode);
     view.textContent=walks()?'甲板漫步':mode==='shoulder'?'舱内跟随':'舱内驾驶';
@@ -49,6 +56,7 @@ window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
   }
   function manage(key){
     const {boat}=ctx.current(),standing=Math.hypot(boat.u,boat.v)<.55;
+    if(key==='v'&&mode==='eye'){instruments=!instruments;yaw=0;pitch=.177;return;}
     if(key==='escape'){change('');el('homeView').click();return;}
     if(key==='c'){
       if(walks())return;
@@ -86,7 +94,7 @@ window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
   function keydown(e){
     if(!ctx.env.harborMode||!station()||ctx.freeView()||ctx.room?.visible)return false;
     const id=e.code;
-    if((id==='KeyC'||id==='KeyE')||mode&&(id==='KeyF'||id==='Escape')){
+    if(id==='KeyC'||id==='KeyE'||(mode==='eye'&&id==='KeyV')||mode&&(id==='KeyF'||id==='Escape')){
       e.preventDefault();e.stopImmediatePropagation();
       if(!e.repeat)manage(id==='Escape'?'escape':id[3].toLowerCase());
       return true;
@@ -161,7 +169,7 @@ window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
     q.rotateZ(orientation);
     if(walk)avatar.walk(t,phase,step,0);
     else{
-      avatar.steer(t,rud,boat.roll||0,boat.pitch||0,true);
+      avatar.steer(t,rud,boat.roll||0,boat.pitch||0,true,false,c.helmTilt);
       avatar.helm.visible=avatar.post.visible=false;
     }
     if(!mode){
@@ -170,13 +178,21 @@ window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
       return true;
     }
     const eye=mode==='eye',side=c.scale<1?.158:.302;
-    const rear=walk?1.13:s<1?.648:.903,offset=walk||eye?0:side;
-    const ahead=eye?-.026:-rear*s;
+    // Look down from the same seat. Keep both lower arms on the physical wheel.
+    focus+=((instruments?1:0)-focus)*(1-Math.exp(-10*dt));
+    const rear=walk?1.13:s<1?.648:.903,offset=walk?0:eye?(.046+.058*focus)*s:side;
+    const ahead=eye?(.066-.207*focus)*s:-rear*s;
+    if(eye){
+      // Frame the screen edges and both hands without losing the horizon.
+      const fov=clamp(2*Math.atan(1.17/camera.aspect)*180/Math.PI,68-5*focus,86);
+      if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix();}
+    }
     const approach=clamp((c.aft-.21-x)*1.86,0,1);
-    const h=eye?1.25:walk?1.157+.308*approach:s<1?1.267:1.328;
+    const h=eye?1.276+.014*focus:walk?1.157+.308*approach:s<1?1.267:1.328;
     camera.position.set(x+ahead,y+offset,z+h*s).applyMatrix4(frame.matrixWorld);
     const rot=frame.getWorldQuaternion(lookRotation);
-    forward.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch)).applyQuaternion(rot);
+    const tilt=pitch+.172*focus;
+    forward.set(Math.cos(yaw)*Math.cos(tilt),Math.sin(yaw)*Math.cos(tilt),-Math.sin(tilt)).applyQuaternion(rot);
     const oldUp=up.copy(camera.up);
     camera.up.set(0,0,1).applyQuaternion(rot);
     camera.lookAt(look.copy(camera.position).add(forward));
@@ -188,6 +204,7 @@ window.createBridgePilot = function(ctx,showPrompt,hidePrompt,leave,release){
       for(const child of avatar.torso.children)if(child.isMesh)child.visible=false;
     }
     const stopped=Math.hypot(boat.u,boat.v)<.55;
+    label('v',eye?(instruments?'看航道':'看仪表'):'');
     label('c',walk?'':eye?'舱内跟随':'船外跟随');
     label('e',walk?(mode==='approach'?'':x<c.aft-.1?'下船':'返回甲板'):stopped?'离舵':'');
     label('f',walk?(mode==='approach'?'停下':x>c.x-.5?'掌舵':'走到舵位'):stopped?'下船':'停车');

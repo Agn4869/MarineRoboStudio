@@ -5,7 +5,7 @@
   const plan={
     launch:{aft:-3.36,stern:-4.58,deck:1.106,floor:1.36,x:1.30,y:-.385,w:1.10,door:.45,head:2.86,scale:1,code:'K 108'},
     ship:{aft:-1.04,stern:-3.18,deck:.307,floor:.421,x:.65,y:-.363,w:.907,door:.416,head:1.983,scale:1,code:'M 09'},
-    tender:{aft:-.505,stern:-1.48,deck:.276,floor:.349,x:.194,y:-.212,w:.575,door:.304,head:1.576,scale:.89,code:'T 50'}
+    tender:{aft:-.65,stern:-2.32,deck:.276,floor:.349,x:.23,y:-.229,w:.68,door:.304,head:1.71,scale:.89,code:'T 65'}
   };
   const PI=Math.PI;
   const gray=0xa2b0b5,ice=0xe4eae7,ink=0x102029,graphite=0x25333b,soft=0x43525a,
@@ -65,7 +65,7 @@
       put(g,0,0,0,color);
     }
     const ring=(x,y,z,r,t,c)=>put(new T.TorusGeometry(r,t,9,48).rotateY(PI/2),x,y,z,c);
-    if(key==='ship'){
+    if(key==='ship'&&!model.userData?.blenderShip){
       // Faceted, reverse-rake bridge with constant-width gasket reveals.
       for(const s of [-1,1]){
         const outline=(z,b,f)=>[[f,0,z],[f,s*b*.69,z],[f-.278,s*b,z],[.4,s*b,z],[A,s*b,z],[A,s*D,z]];
@@ -83,8 +83,6 @@
           for(let i=0;i<4;i++)pipe(points[i],points[(i+1)%4],.022,ink);
           pipe(sill[j],sill[j+1],.029,graphite);
         }
-        pipe([1.827,.09*s,1.158],[1.911,.35*s,1.557],.013,ink);
-        pipe([1.86,.34*s,1.267],[1.96,.37*s,1.835],.016,graphite);
         for(let i=0;i<9;i++)block(-.832+i*.043,1.018*s,.773,.021,.025,.21,soft).rotation.y=-.14;
         bend([[-.9,s,1.053],[-.82,1.066*s,1.142],[-.06,1.066*s,1.142],[.005,s,1.053]],.015,steel);
         pipe([-.63,.53*s,2.131],[-.242,.441*s,2.78],.042,gray);
@@ -190,17 +188,13 @@
     }
     bridge.add(lights);
     root.bakeVesselParts(T,lights,new T.MeshBasicMaterial({vertexColors:true}));
-    if(!compact){
-      for(let i=0;i<7;i++)block(X+.319*S+i*.025,0,H-.056,.013,.294,.016,graphite);
-    block(X+.431*S,0,H-.094,.293,.339,.063,ink,.019);
-    for(let j=-3;j<=3;j++)block(X+.279*S-(1-S)*.222,j*.036,H-.09,.022,.021,.024,j===-3?safety:steel);
-    }
-
     for(const s of [-1,1]){
       block(b+l/2,s*.74*W,H-.065,l*.74,.048,.026,0xf4e8cd,.012);
       block(X+.46*S,s*.918*W,H-.10,.42*S,.134,.148,graphite,.026);
       for(let j=-2;j<=2;j++)block(X+(.46+j*.052)*S,s*.85*W,H-.109,.018,.01,.076,ink);
     }
+    const standby=new T.Group();
+    standby.name='Standby console';
     if(!compact){
       const u=large?-1.694:-.341,w=large?1.81:.92;
       for(const s of large?[-1,1]:[1]){
@@ -212,6 +206,7 @@
         pipe([u-w*.44,y,F+.079],[u+w*.44,y,F+.079],.014,steel);
       }
       // A dedicated port watch chair. The starboard helm remains a standing station.
+      batch=standby;
       const sx=X-.142,sy=.515;
       pipe([sx,sy,F],[sx,sy,F+.45],.048,steel);
       pipe([sx,sy,F],[sx,sy,F+.028],.143,soft);
@@ -220,7 +215,9 @@
       block(sx-.238,sy,F+.694,.098,.38,.413,ink,.041).rotation.y=-.164;
       for(const s of [-1,1])block(sx-.072,sy+s*.217,F+.684,.31,.055,.071,soft,.018);
     }
-    // A padded instrument brow, real binnacle, twin Morse controls and a VHF handpiece.
+    // A small procedural backup keeps both MFDs and steering operational
+    // offline, before the detailed model loads or if the asset is unavailable.
+    batch=standby;
     const desk=X+.742*S, Z=F+.785*S;
     const dashW=compact?.992:W*1.85;
     block(desk+.039,0,F+.346*S,.37*S,dashW-.071,.68*S,soft,.064);
@@ -229,10 +226,16 @@
     block(desk+.057*S,0,Z+.092*S,.256*S,dashW,.309*S,graphite,.036).rotation.y=.197;
     block(desk+.049*S,0,Z+.259*S,.323*S,dashW+.038,.041*S,black,.022);
     const bezel=compact?.245:.417, zScreen=Z+.081*S;
-    const display=document.createElement('canvas');display.width=1024;display.height=256;
-    const ctx=display.getContext('2d'),tex=new T.CanvasTexture(display);
-    tex.encoding=T.sRGBEncoding;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false;
-    const screenMat=new T.MeshBasicMaterial({map:tex,toneMapped:false});
+    const electronics=root.MarineElectronics?.create(cfg);
+    const screens=(electronics?[electronics.left,electronics.right]:[null,null]).map(panel=>{
+      const display=panel||document.createElement('canvas');
+      if(!electronics){display.width=640;display.height=400;}
+      const tex=new T.CanvasTexture(display);
+      tex.encoding=T.sRGBEncoding;
+      tex.anisotropy=4;
+      return new T.MeshBasicMaterial({map:tex,toneMapped:false});
+    });
+    const backupScreens=[];
     for(let i=0;i<2;i++){
       const y=i?(compact?.078:.038):compact?.399:.532;
       const cx=desk-.101*S;
@@ -240,8 +243,8 @@
         block(cx+offset,y,zScreen,.031,bezel+w,.189*S+h,c,.014).rotation.y=.196;
       }
       const g=new T.PlaneGeometry(bezel,.186*S);
-      for(let j=0;j<4;j++)g.attributes.uv.setX(j,(i+g.attributes.uv.getX(j))*.5);
-      const face=new T.Mesh(g,screenMat);
+      const face=new T.Mesh(g,screens[i]);
+      backupScreens.push(face);
       face.position.set(cx-.018,y,zScreen);
       face.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,-1,0),V(.195,0,.9808),V(-.9808,0,.195)));
       bridge.add(face);
@@ -275,22 +278,26 @@
       block(desk-.224,.776,Z-.054,.107,.092,.192,graphite,.033).rotation.x=-.15;
       for(let j=0;j<5;j++)block(desk-.281,.782,Z-.025+j*.009,.009,.048,.004,black);
     }
-    const tx=X+.526*S,ty=compact?-.402:Y-.299;
+    const tx=X+.449*S,ty=Y-.307*S;
     block(tx,ty,F+.746*S,.193,.183,.134,graphite,.032);
     const levers=new T.Group();
     levers.name='Throttle';batch=levers;
-    bridge.add(levers);levers.position.set(tx,ty,F+.793*S);
+    bridge.add(levers);levers.position.set(tx,ty,F+.781*S);levers.scale.setScalar(S);
     for(const y of [ty-.039,ty+.039]){
       pipe([tx,y,F+.793*S],[tx-.026,y,F+.928*S],.013,steel);
       pipe([tx-.026,y-.028,F+.928*S],[tx-.026,y+.028,F+.928*S],.024,ink,.024,18);
       pipe([tx-.026,y-.004,F+.928*S],[tx-.026,y+.004,F+.928*S],.025,safety);
     }
     for(const child of levers.children)child.position.sub(levers.position);
-    batch=fixed;
+    batch=standby;
     wheel.name='Helm';
     // An anchored helm. Its local frame matches the two hand IK targets on G1.
-    const wx=X+.32*S,wz=F+.941*S;
-    pipe([wx+.06*S,Y,wz],[desk-.063*S,Y,wz-.057*S],.026,graphite,.044,24);
+    // Positive Y pitch sends the top of the rim towards the windscreen.
+    // The temporary column and the Blender bearing share the console normal.
+    const wx=X+.32*S,wz=F+.941*S,tilt=cfg.helmTilt=.48;
+    const axis=V(-Math.cos(tilt),0,Math.sin(tilt));
+    const spindle=d=>[wx-d*S*axis.x,Y,wz-d*S*axis.z];
+    pipe(spindle(.052),spindle(.423),.026*S,graphite,.044*S,24);
     batch=wheel;
     ring(0,0,0,.14,.014,black);
     ring(-.008,0,0,.139,.004,soft);
@@ -301,9 +308,10 @@
     pipe([-.012,0,0],[.069,0,0],.037,steel,.048,24);
     pipe([-.016,0,0],[-.012,0,0],.025,ink,.025,24);
     put(new T.TorusGeometry(.14,.0147,9,5,.106).rotateY(PI/2).rotateX(-.053),0,0,0,honey);
-    wheel.position.set(wx,Y,wz);wheel.rotation.order='YXZ';wheel.rotation.y=-.24;wheel.scale.setScalar(S);bridge.add(wheel);
+    wheel.position.set(wx,Y,wz);wheel.rotation.order='YXZ';wheel.rotation.y=tilt;wheel.scale.setScalar(S);bridge.add(wheel);
     const finish=new T.MeshPhongMaterial({vertexColors:true,shininess:30,specular:0x242729,side:T.DoubleSide});
-    bridge.add(fixed);
+    bridge.add(fixed,standby);
+    root.bakeVesselParts(T,standby,finish);
     root.bakeVesselParts(T,fixed,finish);root.bakeVesselParts(T,wheel,finish);root.bakeVesselParts(T,levers,finish);
     if(clear.children.length){
       const glass=new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.215,
@@ -311,37 +319,90 @@
       const pane=root.bakeVesselParts(T,clear,glass);pane.renderOrder=14;bridge.add(clear);
     }
     let last=-1;
+    const high=new T.Group();
+    high.position.set(X,Y,F);
+    high.scale.setScalar(S);
+    bridge.add(high);
+    const pointers=[[],[]];
+    root.MarineRefit?.mount(T,high,'helm-refit',asset=>{
+      const meshes=[];
+      asset.traverse(node=>{if(node.isMesh)meshes.push(node);});
+      // Keep the standby set intact if a stale or incomplete model was loaded.
+      if(!['GlassPort','GlassStbd','LeatherHelm','TwinMorse'].every(
+        key=>meshes.some(m=>m.name.startsWith(key)))){
+        asset.visible=false;
+        return;
+      }
+      for(const o of [wheel,levers]){
+        for(const child of o.children)child.geometry.dispose();
+        o.clear();
+      }
+      // The 30 detailed draws are only useful at boarding distances. Keep
+      // the baked console as a single distant silhouette for idle boats.
+      if(T.LOD){
+        const lod=new T.LOD(),detail=new T.Group();
+        detail.add(high,wheel,levers);
+        lod.addLevel(detail,0);
+        lod.addLevel(standby,10*S);
+        lod.name='Helm detail';
+        bridge.add(lod);
+      }else bridge.remove(standby);
+      for(const face of backupScreens){bridge.remove(face);face.geometry.dispose();}
+      // Blender exports glTF UVs from the upper left. The provisional Three
+      // planes above have their origin at the opposite corner.
+      for(const m of screens){m.map.flipY=false;m.map.needsUpdate=true;}
+      const illumination=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+      for(const o of meshes){
+        const name=o.name;
+        if(o.material.name==='Status lights')o.material=illumination;
+        o.receiveShadow=true;
+        if(name.startsWith('Glass'))o.material=screens[name==='GlassPort'?0:1];
+        else if(name.startsWith('LeatherHelm')||name.startsWith('TwinMorse')){
+          (name.startsWith('LeatherHelm')?wheel:levers).add(o);
+          o.position.set(0,0,0);
+        }else if(name.startsWith('Pointer'))pointers[name.startsWith('PointerSpeed')?0:1].push(o);
+        else if(name.startsWith('ObserverSeat'))o.visible=!compact;
+      }
+      last=-1;
+    });
+    function backupPanel(i,boat,rudder){
+      const c=screens[i].map.image.getContext('2d');
+      const label=(str,x,y,size,color='#c8f5ee')=>{
+        c.fillStyle=color;c.font='600 '+size+'px Consolas, monospace';c.fillText(str,x,y);
+      };
+      c.fillStyle='#071921';c.fillRect(0,0,640,400);
+      c.fillStyle='#113844';c.fillRect(0,0,640,62);
+      label(i?'NAV    '+cfg.code:'GNSS     /     ENU',20,43,31);
+      if(i){
+        label('SOG   KT',32,135,32);label('HDG   DEG',332,135,32);
+        label((Math.hypot(boat.u,boat.v)*1.94384).toFixed(1),25,259,100);
+        const deg=((boat.heading*180/PI)%360+360)%360;
+        label(String(Math.round(deg)%360).padStart(3,'0')+'°',327,259,100);
+        c.fillStyle='#215055';c.fillRect(56,329,528,6);
+        c.fillStyle='#ffc277';c.fillRect(314+rudder*290,309,13,44);
+      }else{
+        label('E   '+boat.east.toFixed(1)+' m',32,154,44);
+        label('N   '+boat.north.toFixed(1)+' m',32,235,44);
+        label('RUD    '+Math.round(rudder*180/PI)+'°',32,330,43,'#edc07b');
+      }
+    }
+    const wipers=root.MarineWipers?.(T,bridge,key);
     function update(t,boat,rudder,near,thrust=0){
+      wipers?.(t,near);
       levers.rotation.y=.58*Math.max(-1,Math.min(1,thrust/30));
       wheel.rotation.x=1.96*rudder;
-      if(last>=0&&(!near||Math.abs(t-last)<.13))return;
+      if(last>=0&&!near)return;
+      const speed=Math.min(1,Math.hypot(boat.u,boat.v)*1.94384/16);
+      const steering=Math.max(-1,Math.min(1,rudder*180/(40*PI)));
+      for(const o of pointers[0])o.quaternion.setFromAxisAngle(axis,2.34-speed*4.68);
+      for(const o of pointers[1])o.quaternion.setFromAxisAngle(axis,-steering*2.34);
+      if(last>=0&&Math.abs(t-last)<.1)return;
       last=t;
-      const c=ctx,deg=((boat.heading*180/PI)%360+360)%360;
-      c.fillStyle='#071921';c.fillRect(0,0,1024,256);
-      c.fillStyle='#113844';c.fillRect(0,0,1024,43);
-      function label(str,x,y,sz,color='#ddf3ee'){
-        c.fillStyle=color;c.font='600 '+sz+'px Consolas, monospace';c.fillText(str,x,y);
+      if(electronics)electronics.update(t,boat,rudder,thrust);
+      for(let i=0;i<2;i++){
+        if(!electronics)backupPanel(i,boat,rudder);
+        screens[i].map.needsUpdate=true;
       }
-      label('PPI   /   100 m',18,30,23);label('MRS    '+cfg.code,539,30,23);
-      label('NAV',919,30,22,'#87efc4');
-      c.save();c.translate(123,148);
-      c.strokeStyle='#3d827f';c.lineWidth=1.6;
-      for(const r of [31,61,92]){c.beginPath();c.arc(0,0,r,0,PI*2);c.stroke();}
-      for(let i=0;i<12;i++){c.rotate(PI/6);c.fillStyle='#32686a';c.fillRect(0,-92,1.4,92);}
-      c.rotate(-boat.heading);
-      c.fillStyle='#e4bb68';
-      for(const [e,n] of [[-44,46],[44,-38],[11,-78],[-44,-56],[16,-25],[16,-52]]){
-        const x=(e-boat.east)*.92,y=(boat.north-n)*.92;
-        if(x*x+y*y<8200)c.fillRect(x-4,y-4,8,8);
-      }
-      c.restore();label('▲',112,159,23,'#68ffe0');
-      label('E   '+boat.east.toFixed(1)+' m',248,104,26);label('N   '+boat.north.toFixed(1)+' m',248,145,26);
-      label('RUD   '+Math.round(rudder*180/PI)+'°',248,202,23,'#edc07b');
-      label('SOG    KT',544,92,24,'#82bdc5');label('HDG   DEG',798,92,24,'#82bdc5');
-      label((Math.hypot(boat.u,boat.v)*1.94384).toFixed(1),540,176,65,'#90f2dc');
-      label(String(Math.round(deg)%360).padStart(3,'0')+'°',793,176,65);
-      c.fillStyle='#215055';c.fillRect(547,210,429,5);c.fillStyle='#ffc277';c.fillRect(759+rudder*305,201,7,24);
-      tex.needsUpdate=true;
     }
     update(0,{heading:0,east:0,north:0,u:0,v:0},0,true);
     return {cfg,update,bridge};

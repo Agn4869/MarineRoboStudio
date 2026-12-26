@@ -95,7 +95,7 @@
     const stairs=y=>Math.abs(y+35.2)<.84||Math.abs(y+46.14)<.84;
     function deck(x,y){
       if(x>=30&&x<=45.04&&Math.abs(y+38)<=1.51)return 1.82+(x-30)*Math.tan(.177);
-      if(x>=20.56&&x<=22.18&&stairs(y))return 1.01+.81*Math.min(1,(x-20.56)/1.44);
+      if(x>=20.56&&x<=22.18&&stairs(y))return site.stairHeight?.(x,y) ?? (1.01+.81*Math.min(1,(x-20.56)/1.44));
       if(x>=22&&x<=30&&y>=-47.38&&y<=-28.62)return 1.82;
       for(const f of site.footprints){
         if(f.x<22&&Math.abs(x-f.x)<=f.w+.015&&Math.abs(y-f.y)<=f.d+.015)return 1.01;
@@ -106,11 +106,28 @@
       if(light?.rail(x,y))return true;
       if(x>21.62&&x<22.35&&y>=-47.45&&y<=-28.55&&!stairs(y))return true;
       if(x>23.72&&x<29.77&&y>-46.13&&y< -38.86)return true;
-      if(Math.hypot(x-24.37,y+31.7)<.91)return true;
-      for(const [cx,cy] of site.cargo){
-        if(Math.abs(x-cx)<.8 && Math.abs(y-cy)<.78)return true;
+      if(x>=20.48&&x<=30.3&&y>=-53&&y<=-23){
+        // The end rail has a gap at each rescue ladder. The upper stair sides
+        // are solid but leave the whole central passage clear.
+        if(!swimming){
+          const d=Math.abs(y+38);
+          if(Math.abs(x-21.845)<.216 && ((d>9.6&&d<11.38)||(d>12.09&&d<14.76)))return true;
+          if(x>=20.52&&x<=22.18&&Math.abs(Math.min(Math.abs(y+35.2),Math.abs(y+46.14))-.945)<.206)return true;
+        }
+        if(x>22&&x<30){
+          if(site.crane?.blocks){
+            if(site.crane.blocks(x,y))return true;
+          }else{
+            if(Math.hypot(x-24.37,y+31.7)<.93)return true;
+            for(const [cx,cy] of site.cargo)if(Math.abs(x-cx)<.82&&Math.abs(y-cy)<.78)return true;
+          }
+          // Guard the deck floodlights, flotation rings and four separate drums.
+          if((x-29.54)**2+(Math.abs(y+38)-8.65)**2<.29**2)return true;
+          if(Math.abs(x-22.48)<.31&&Math.min(Math.abs(y+44.64),Math.abs(y+38.13),Math.abs(y+32.9))<.4)return true;
+          const u=Math.abs(x-28.41)-.32,v=Math.abs(y+36.665)-.325;
+          if(u*u+v*v<.492**2)return true;
+        }
       }
-      if(x>27.55&&x<29.22&&y>-37.47&&y< -35.91)return true;
       if(!swimming && x>=30&&x<43.63&&Math.abs(Math.abs(y+38)-1.53)<.20)return true;
       for(const grove of env.islandSurfaces){
         const dx=x-grove.isl.x,dy=y-grove.isl.y;
@@ -135,6 +152,10 @@
       if(x>23.72&&x<29.77&&y>-46.13&&y< -38.86)return z<6.4;
       // A camera looking toward the workshop passes above the oil drums.
       if(x>27.55&&x<29.22&&y>-37.47&&y< -35.91)return z<2.82;
+      if(x>=22&&x<30&&y>-36.6&&y< -28.4){
+        if(site.crane?.blocks?.(x,y,z,z+.045,.092))return true;
+        if(Math.hypot(x-29.54,y+29.4)<.19&&z<6.48)return true;
+      }
       if(x>20&&x<44)return z<3.14&&blocked(x,y);
       return z<8.5 && blocked(x,y);
     }

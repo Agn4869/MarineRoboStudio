@@ -17,6 +17,30 @@
     const boats = new Map(), pending = new Map();
     let active, hold = false, skip;
     const canFit = (r, b) => r.length + r.leg < b.length && r.beam < b.beam;
+    // The saved home plan is independent of temporary practice-lane swaps.
+    // Validate all six slips before moving even one hull.
+    function plan(defaults = false) {
+      return layout.map(([key, home, name, leg]) => {
+        const r = boats.get(key);
+        return {key, name, length:r.length+leg, beam:r.beam, berth:defaults ? home : r.home};
+      });
+    }
+    function arrange(slips) {
+      if (!Array.isArray(slips) || slips.length !== boats.size || new Set(slips).size !== boats.size) return false;
+      const berth = slips.map(id=>site.berths.find(b=>b.id===id));
+      const fleet = [...boats.values()];
+      if (fleet.some((r,i)=>!berth[i] || !canFit(r,berth[i]))) return false;
+      skip=null;
+      fleet.forEach((r,i)=>{
+        r.home=berth[i].id;
+        if (group.visible) place(r,berth[i]);
+      });
+      if (active) {
+        site.berth=active.slip;
+        hold=true;
+      }
+      return true;
+    }
     function place(r, b) {
       r.slip = b;
       r.east = b.quay - (b.length + r.leg) / 2;
@@ -144,7 +168,7 @@
         length:r.length,beam:r.beam,leg:r.leg
       }));
     }
-    return {enter, select, stage, load, sync, update, record, list, secure,
+    return {enter, select, stage, load, sync, update, record, list, secure, plan, arrange,
       keys:[...boats.keys()], get held(){return hold;}};
   }
   root.createHarborFleet=create;
