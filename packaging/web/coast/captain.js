@@ -301,12 +301,12 @@
     }
     const reef=atLight==='reef';
     if(reef){
-      // A shoulder-width swim lane between PL-01 and the seaward edge of the bank.
-      Object.assign(pos,{x:9.68,y:3.63,yaw:2.25,z:-6.26});
-      camPitch=.235;camDist=2.49;
+      // Start in open sand inside the same channel used by the submarine.
+      Object.assign(pos,{x:-19.49,y:-77.72,yaw:1.77,z:-6.88});
+      camPitch=.11;camDist=2.42;
     }
     setWalking(true,true,atWind||reef);
-    if(reef)submersion=5.26;
+    if(reef)submersion=5.88;
     if(atLight==='subdock')camYaw+=.34;
     if(['ladder','dive','cockpit','reefsub'].includes(atLight))enterTrip(atLight);
     if(atLight==='fish' && fishing)operateRod();

@@ -3,7 +3,8 @@
 window.createReefGarden=function(T,scene,finish,floor,low,options){
   'use strict';
   const {sin,cos,PI,sqrt,abs,max,min,pow,hypot}=Math,tau=2*PI;
-  const coastal=!!options?.coastal;
+  const outer=options?.outer===true,coastal=outer||!!options?.coastal;
+  const canyon=outer&&options.canyon===true;
   let seed=177041;
   function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;}
   const range=(a,b)=>a+(b-a)*rand(),angle=()=>tau*rand(),pick=a=>a[Math.floor(rand()*a.length)];
@@ -129,7 +130,7 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
     if(coastal){
       // The survey strip may cross a sloping shelf. Keep the lowest ring
       // embedded and round off the occasional high tip on its downhill side.
-      const limit=floor(x,y)+1.62;
+      const limit=floor(x,y)+(canyon?3.72:outer?2.82:1.62);
       if(z>limit)z=limit+.18*(1-Math.exp((limit-z)/.18));
     }else{
       const mid=channel(y),d=abs(x-mid);
@@ -271,10 +272,10 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
       }
     }
   }
-  function seaFan(x,y,z,s){
+  function seaFan(x,y,z,s,facing){
     // Curved veins branch outwards in a bowed plane; sparse cross-links
     // form the meshes of a gorgonian rather than a solid sheet.
-    const c=pick(fans),a=range(-1.2,1.2),A=cos(a),B=sin(a),phase=angle(),width=range(.7,1.1);
+    const c=pick(fans),a=facing??range(-1.2,1.2),A=cos(a),B=sin(a),phase=angle(),width=range(.7,1.1);
     const n=detail?17:10,h=detail?8:6;
     function line(p,q,w){
       const [u,v,m]=p,[U,V,M]=q;
@@ -357,7 +358,7 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
     for(let i=0;i<n;i++){
       const a=i*2.4+range(-.13,.13),r=sqrt((i+.4)/n);
       // Keep a spiral of full-length tentacles in the distant silhouette.
-      if(extra)idx=i%3?extra:main;
+      if(extra)idx=i%(canyon?5:3)?extra:main;
       tentacle(x,y,z,s,a,r,body,end,focus);
     }
     idx=main;
@@ -506,8 +507,8 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
   }
   // Low branching coral on the edge of the sand. Branches fan upward from
   // the same central mound before splitting into smaller terminal forks.
-  function antlers(x,y,s,extra){
-    const base=floor(x,y),h=s*.46,c=pick(fingers),ivory=c.clone().lerp(pale,.61);
+  function antlers(x,y,s,extra,base=floor(x,y)){
+    const h=s*.46,c=pick(fingers),ivory=c.clone().lerp(pale,.61);
     const n=coastal?(low?6:11):low?12:17,phase=angle();
     const main=idx;
     boulder(x,y,base,s*.8,s*.74,h,pick(limestone),0,true);
@@ -517,8 +518,8 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
       const length=s*range(.68,1.15)-d*.32;
       const dx=u*d*.57,dy=v*d*.57;
       stalk(X,Y,Z,dx,dy,length,w,c,ivory);
-      if(extra)idx=extra;
       for(let j=0;j<3;j++){
+        if(extra)idx=canyon&&j===1?main:extra;
         const t=.33+j*.24,b=a+2.38*j+range(-.28,.28);
         const U=X+t*dx,V=Y+t*dy,W=Z+t*length;
         const r=s*range(.16,.38),p=r*cos(b),q=r*sin(b),l=s*range(.24,.45);
@@ -562,9 +563,191 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
     }
     seed=saved;
   }
+  // A continuous windward ridge and a lower, sheltered shoulder. Mirror
+  // the high end and vary the two summits independently from bank to bank.
+  function* outerPatch(){
+    pos=[];tint=[];kind=[];idx=[];
+    // The two banks use arithmetic seed sequences. Break up their otherwise
+    // correlated first samples before choosing a summit or gully position.
+    if(canyon){
+      seed=Math.imul(seed^(seed>>>13),0x45d9f3b)>>>0;
+      seed^=seed>>>16;
+    }
+    const main=idx,extra=[],phase=angle(),sign=rand()<.5?-1:1;
+    const ax=canyon?range(-1.75,-.87):range(-.89,-.39);
+    const ay=sign*(canyon?range(.19,2.28):range(.59,1.13));
+    const bx=canyon?range(-.79,.89):range(.17,.79);
+    const by=-sign*(canyon?range(1.14,2.64):range(1.51,2.05));
+    const rock=pick(limestone),crust=pick(algal),shelf=pick(plates);
+    const half=canyon?4.84:4.58;
+    const nx=low?14:20,ny=low?18:26,dx=6.88/nx,dy=2*half/ny;
+    // On the canyon walls -X is the seaward back of the reef. A winding
+    // scarp and a diagonal gully divide each high wall into unequal spurs.
+    const cut=canyon?range(-3.78,3.78):0,depth=canyon?range(.26,.62):0;
+    const lean=canyon?range(-.67,.67):0,tilt=canyon?angle():0,level=canyon?range(.76,1.01):1;
+    const smooth=T.MathUtils.smoothstep;
+    function escarpment(x,y,crest,flank,wear){
+      const across=x+.48*sin(.87*y+tilt)+.29*cos(1.74*y-phase);
+      const wall=1-smooth(across,-1.46,2.15),apron=1-smooth(across,1.45,3.25);
+      const cleft=Math.exp(-1.24*(y-lean*x-cut)**2);
+      const lip=3.7+.55*cos(x*1.9+tilt)+.26*sin(3.6*x-phase);
+      const ends=1-(.31+.62*smooth(x,-.9,2.04))*smooth(abs(y),lip-.36,4.78);
+      const ledge=.33*sin(1.28*y+tilt)+.16*cos(3.35*y+phase+1.8*x);
+      const relief=1.78*wall+1.23*apron+.44*crest+.53*flank+ledge+wear;
+      return level*smooth(x,-3.44,-2.73)*ends*(1-depth*cleft)*max(0,relief);
+    }
+    // The entire outer ring is below the sand. No vertical walls or open
+    // bottom edges appear when neighbouring banks sit on different slopes.
+    for(let j=0;j<=ny;j++){
+      if(j%7===0)yield;
+      for(let i=0;i<=nx;i++){
+        const x=i*dx-3.44,y=j*dy-half,k=j*(nx+1)+i;
+        const u=(x+.25*sin(1.6*y+phase))/3.14,v=(y+.25*cos(1.3*x-phase))/4.37;
+        const rim=pow(max(0,1-u*u-v*v),.68);
+        const crest=Math.exp(-.59*(x-ax)**2-.30*(y-ay)**2);
+        const flank=Math.exp(-.47*(x-bx)**2-.43*(y-by)**2);
+        const shelfWear=.13*sin(4.2*x+1.3*y+phase)*cos(2.6*y)+range(-.088,.088);
+        const rise=canyon?escarpment(x,y,crest,flank,shelfWear):rim*(.81+1.26*crest+1.02*flank+shelfWear);
+        const z=floor(x,y)+(i&&i<nx&&j&&j<ny?rise:0)-.24;
+        const pigment=rock.clone().lerp(crust,.5+.38*sin(3*u+4*v+phase));
+        vertex(x,y,z,pigment,.36+.28*rise+.52*shelfWear);
+        if(i&&j)idx.push(k-nx-2,k-nx-1,k-1,k-1,k-nx-1,k);
+      }
+    }
+    // Use the actual triangles, including their erosion, to seat every
+    // colony. The lower ring of each supporting rock reaches the local bed.
+    function bed(x,y){
+      const u=(x+3.44)/dx,v=(y+half)/dy,i=Math.floor(u),j=Math.floor(v);
+      const a=u-i,b=v-j,k=3*(i+j*(nx+1))+2,row=3*(nx+1);
+      return max(floor(x,y),a+b<=1
+        ?pos[k]*(1-a-b)+pos[k+3]*a+pos[k+row]*b
+        :pos[k+3+row]*(a+b-1)+pos[k+3]*(1-b)+pos[k+row]*(1-a));
+    }
+    function seat(x,y,r,h){
+      const z=bed(x,y);
+      boulder(x,y,z,r,r*range(.84,1.17),h,pick([rock,crust]),0,true);
+      return z+.83*h;
+    }
+    // Pale elkhorn on the exposed summit. The fan below faces the channel,
+    // leaving a clear band of water over the anemone on the near terrace.
+    detail=!low;
+    const base=max(floor(ax,ay)+(canyon?1.96:1.59),bed(ax,ay)-.25);
+    boulder(ax,ay,base-.69,1.19,1.09,.91,rock,0,true);
+    antlers(ax,ay,range(.93,1.01),extra,base);
+    yield;
+    const fanZ=seat(bx,by,.92,.53);
+    seaFan(bx,by,fanZ,canyon?range(.76,1.05):1.09,PI*.5+range(-.49,.49));
+    yield;
+    const hx=range(1.53,1.69),hy=range(-.16,.16);
+    const host=seat(hx,hy,.86,.63);
+    anemone(hx,hy,host,.65,Math.floor(rand()*5),extra);
+    yield;
+    // Moving a summit along the canyon can bring it under a shelf. Reserve
+    // the mature crowns before placing the smaller secondary colonies.
+    const crowns=[[ax,ay,.68],[bx,by,.52],[hx,hy,.54]];
+    function crowded(x,y,r){
+      return canyon&&crowns.some(([u,v,w])=>hypot(x-u,y-v)<r+w);
+    }
+    // Overlapping shelves face out from the rock, retreating up the slope
+    // so each upper plate exposes a strip of pale growing edge beneath it.
+    detail=false;
+    if(canyon)for(const side of [-1,1]){
+      const x=range(-2.05,-.78),y=side*range(3.74,3.99);
+      crowns.push([x,y,.41]);
+      const h=range(.46,.97),z=bed(x,y);
+      boulder(x,y,z,1.03,.55,h,rock,0,true);
+      const top=z+h*.77;
+      if(side===sign)thicket(x,y,top,.57,pick(fingers),false);
+      else sponge(x,y,top,.53,pick(tubes));
+      yield;
+    }
+    for(const [x,y,r] of [[-1.79,sign*.19,.81],[1.07,sign*1.96,.88],
+        [-.97,-sign*2.34,.83],[-.48,sign*2.86,.69]]){
+      const X=x+range(-.16,.16),Y=y+range(-.19,.19);
+      if(crowded(X,Y,.48))continue;
+      if(canyon)crowns.push([X,Y,.51]);
+      const z=seat(X,Y,r,.79*r),a=Math.atan2(Y,X)+range(-.26,.26);
+      if(canyon&&rand()<.31){
+        boulder(X,Y,z,.91*r,.79*r,.51*r,pick(domes),2,{x:X,y:Y,z:z-.62*r});
+        yield;
+        continue;
+      }
+      const color=rand()<.64?shelf:pick(plates);
+      for(let j=0;j<3;j++){
+        const d=(.55-.19*j)*r;
+        if(j===1)idx=extra;
+        table(X+d*cos(a),Y+d*sin(a),z+r*(.21*j-.39),r*(1.11-.14*j),color);
+        idx=main;
+      }
+      yield;
+    }
+    // Colonies change with exposure. Branching corals grow in groups along
+    // the bright lip, with sponges and softer fingers in the lower pockets.
+    const n=low?12:16;
+    for(let i=0;i<n;i++){
+      if(i%3===0)yield;
+      const a=phase+tau*(i+range(-.18,.18))/n;
+      const x=range(2.12,2.38)*cos(a),y=range(3.07,3.49)*sin(a);
+      if(hypot(x-hx,y-hy)<1.18||crowded(x,y,.26))continue;
+      const s=range(.36,.59),z=seat(x,y,1.06*s,.74*s);
+      idx=canyon&&i%8===1?main:extra;
+      const exposed=sign*y>0;
+      if(i%4===0)antlers(x,y,s,null,z-.34*s);
+      else if(i%4===1)sponge(x,y,z,s,pick(tubes));
+      else if(i%4===2)thicket(x,y,z,s,pick(exposed?fingers:soft),!exposed);
+      else boulder(x,y,z,s,s*.89,.71*s,pick(domes),2,{x,y,z:z-.78*s});
+      idx=main;
+    }
+    // Dense patches in the two saddles, tied into the same limestone.
+    for(const [x,y] of [[-.97,-sign*.95],[.69,sign*.92],[-1.68,sign*1.58]]){
+      yield;
+      if(crowded(x,y,.31))continue;
+      const z=seat(x,y,.71,.43);
+      detail=!low;idx=extra;
+      thicket(x,y,z,.65,pick(fingers),false);
+      detail=false;idx=main;
+    }
+    yield;
+    idx=extra;
+    // Low, spreading growth catches the light on the downslope lips. Keep
+    // the same pigment within each clutch rather than alternating species.
+    const buds=pick(soft),cups=pick(tubes),brain=pick(domes);
+    for(const side of [-1,1]){
+      for(let j=0;j<3;j++){
+        const x=hx+.64-.28*j,y=hy+side*(.47+.22*j),r=.37-.045*j;
+        const z=seat(x,y,.96*r,.61*r);
+        if(!j)table(x,y,z,1.21*r,shelf);
+        else thicket(x,y,z,r,buds,true);
+      }
+      const x=bx+.68,y=by+side*.48;
+      const z=seat(x,y,.41,.34);
+      if(side===sign)sponge(x,y,z,.45,cups);
+      else thicket(x,y,z,.41,buds,true);
+      const toe=range(2.53,2.76),offset=side*range(.39,1.17);
+      for(let j=0;j<3;j++){
+        const a=phase+side*j*2.4,u=toe+.19*j*cos(a),v=offset+.24*j*sin(a);
+        const r=range(.33,.46)*(1-.22*j);
+        boulder(u,v,bed(u,v)-.06,r,r*1.19,r*.78,brain,2,true);
+      }
+      yield;
+    }
+    for(let i=0;i<(low?10:17);i++){
+      const a=phase+i*2.4,x=3.08*cos(a),y=4.19*sin(a);
+      const w=range(.17,.32);
+      boulder(x,y,floor(x,y),w,w,w*.83,crust,0,true);
+      for(let j=0;j<(low?3:6);j++){
+        const u=angle(),r=range(.16,.39);
+        fragment(x+r*cos(u),y+r*sin(u),range(.04,.14),j%3?rock:crust);
+      }
+    }
+    idx=main;
+    yield;
+    bake(1,0,false,extra);
+  }
   // One local outcrop per station, viewed from +X. The host sits on a
   // separate spur so both clownfish have clear water around their orbits.
   function* coastalPatch(){
+    if(outer)return yield* outerPatch();
     pos=[];tint=[];kind=[];idx=[];
     const extra=[],phase=angle(),first=Math.floor(rand()*7);
     const host=floor(1.2,0);
@@ -690,7 +873,7 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
     geo.computeBoundingSphere();
     geo.boundingSphere.radius+=.22;
     const mesh=new T.Mesh(geo,material);
-    mesh.name=coastal?'珊瑚礁 · 浅礁带':'礁坡 '+(side<0?'W':'E')+(row+1)+(near?' · 浅缘':' · 外缘');
+    mesh.name=outer?'珊瑚礁 · 外海礁丘':coastal?'珊瑚礁 · 浅礁带':'礁坡 '+(side<0?'W':'E')+(row+1)+(near?' · 浅缘':' · 外缘');
     patches.push({mesh,core,bounds:geo.boundingBox});
     root.add(mesh);
   }
@@ -723,7 +906,7 @@ window.createReefGarden=function(T,scene,finish,floor,low,options){
     if(camera.isCamera)frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const {mesh,core,bounds} of patches){
       const distance=bounds.distanceToPoint(camera.position);
-      mesh.visible=distance<(coastal?(low?15:20):low?23:34)&&(!camera.isCamera||frustum.intersectsBox(bounds));
+      mesh.visible=distance<(outer?(low?20:26):coastal?(low?15:20):low?23:34)&&(!camera.isCamera||frustum.intersectsBox(bounds));
       mesh.geometry.setDrawRange(0,distance<(coastal?(low?5:7):low?7:11)?Infinity:core);
     }
   }

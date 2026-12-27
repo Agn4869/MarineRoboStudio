@@ -547,8 +547,8 @@
     <script src="coast/view-batches.js?v=29r2"></script>
     <script src="coast/wildlife.js?v=29r3"></script>
     <script src="coast/benthic-life.js?v=32r1"></script>
-    <script src="coast/living-reefs.js?v=32r1"></script>
-    <script src="marine_env.js?v=32r1"></script>
+    <script src="coast/living-reefs.js?v=33r1"></script>
+    <script src="marine_env.js?v=33r1"></script>
     <script src="sensor_suite.js"></script>
     <script src="coast/survey-dynamics.js"></script>
     <script src="coast/survey-panel.js"></script>
@@ -569,7 +569,7 @@
     <script src="coast/waterjet.js"></script>
     <script src="coast/jet-wash.js?v=29r2"></script>
     <script src="coast/wake-track.js?v=27r2"></script>
-    <script src="coast/subsea.js?v=28r5"></script>
+    <script src="coast/subsea.js?v=33r1"></script>
     <script src="coast/formation.js?v=27r2"></script>
     <script src="coast/encounter.js"></script>
     <script src="coast/otter-group.js"></script>
@@ -584,7 +584,7 @@
     <script src="coast/pier-fishing.js?v=30r1"></script>
     <script src="coast/bubble-sub.js"></script>
     <script src="coast/tide-seal.js?v=28r3"></script>
-    <script src="coast/expedition.js?v=32r1"></script>
+    <script src="coast/expedition.js?v=33r1"></script>
     <script src="coast/card-art.js?v=30r1"></script>
     <script src="coast/card-rules.js?v=30r1"></script>
     <script src="coast/duel-hint.js?v=30r1"></script>
@@ -593,7 +593,7 @@
     <script src="coast/voyage-log.js?v=31r1"></script>
     <script src="coast/fish-deck.js?v=30r1"></script>
     <script src="coast/sea-sparks.js?v=28r3"></script>
-    <script src="coast/captain.js?v=32r1"></script>
+    <script src="coast/captain.js?v=33r1"></script>
     <script src="coast/sand-field.js"></script>
     <script src="coast/sand-play.js?v=30r1"></script>
     <script src="coast/display.js?v=29r2"></script>
@@ -1226,7 +1226,7 @@
               east:visitor.x,north:visitor.y,z:visitor.z,yaw:visitor.yaw,pitch:0
             },touring?2.4:1,touring?1.6:1.4,eye);
           } else shoals?.hide();
-          env.livingReefs?.update(simTime,eye,wet && deepLife.checked,el('showFish').checked,sub ? pose : visitor);
+          env.livingReefs?.update(simTime,eye,wet && deepLife.checked,el('showFish').checked,sub ? pose : visitor,sub?1.4:touring?2.15:.56);
           if (wet && deepLife.checked) updateEagleRay(eye,dt);
           else if (rays) rays.visible = false;
         }
@@ -2221,6 +2221,16 @@
           const transmission=Math.exp(-depth*.52)*(1-.23*common.dusk.value);
           scene.fog.color.setRGB(...(below ? [0.039*transmission, 0.274*transmission, 0.342*transmission] : night ? nightFog : conditions.fog));
           scene.fog.density = below ? 0.05+.018*depth : common.air.value.z;
+          const bankLight=below&&deepLife.checked&&!teamMode&&!trialMode
+            ?window.CoastalReefs.channel(eye.position.x,eye.position.y):0;
+          env.bankLight.value=bankLight;
+          if(bankLight>0){
+            const f=scene.fog.color;
+            f.r+=(.033*transmission-f.r)*bankLight;
+            f.g+=(.422*transmission-f.g)*bankLight;
+            f.b+=(.689*transmission-f.b)*bankLight;
+            scene.fog.density+=.009*bankLight;
+          }
           if (below) {
             // r149 applies mesh fog after output encoding. The sky and the
             // refracting surface mix in linear space, so decode just once.

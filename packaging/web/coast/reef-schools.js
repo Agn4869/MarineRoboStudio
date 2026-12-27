@@ -268,8 +268,9 @@
 
   // A conservative height field built once from the actual garden. Propagate
   // peaks into nearby cells so swimmers rise before reaching an overhang.
-  function canopy(scene,coastal){
-    const w=coastal?36:128,h=coastal?68:352,ox=coastal?14:64,oy=coastal?34:28;
+  function canopy(scene,coastal,outer){
+    const w=outer?44:coastal?36:128,h=outer?54:coastal?68:352;
+    const ox=outer?22:coastal?14:64,oy=outer?27:coastal?34:28;
     const top=new Float32Array(w*h).fill(-40);
     scene.traverse(node=>{
       const attrs=node.geometry?.attributes;
@@ -293,15 +294,14 @@
       const a=x*5+ox,b=y*5+oy;
       if(a<0||a>=w-1||b<0||b>=h-1)return -40;
       const i=Math.floor(a),j=Math.floor(b),k=j*w+i,u=a-i,v=b-j;
-      return .55+(1-v)*((1-u)*top[k]+u*top[k+1])+v*((1-u)*top[k+w]+u*top[k+w+1]);
+      return (coastal?.22:.55)+(1-v)*((1-u)*top[k]+u*top[k+1])+v*((1-u)*top[k+w]+u*top[k+w+1]);
     };
   }
 
   global.createReefSchools=function(T,scene,finish,floor,anchors=[],low=false,options={}){
-    const coastal=options.coastal===true;
+    const outer=options.outer===true,coastal=outer||options.coastal===true;
     const clock={value:0},groups=species.map(()=>[]);
     if(options.materialOnly)return skin(T,0,clock,finish);
-    const roof=canopy(scene,coastal);
     let seed=coastal&&Number.isInteger(options.seed)?options.seed>>>0:17291;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const centre=y=>2.6*sin(.105*y);
@@ -311,12 +311,39 @@
         // Equal-volume discs along the school spine keep the fish separated
         // without a quadratic neighbourhood search on the CPU.
         const s=2*(i+.5)/n-1,a=i*2.399963,r=sqrt(1-s*s)*sqrt(random());
-        const size=type===3?(s<0? .23:.184):[.37,.32,.225,0,.252][type]*(.79+.45*random());
+        // Length in metres. Adult anemonefish are much smaller than tangs.
+        const size=coastal
+          ?type===3?(s<0? .121:.089):[.178,.225,.125,0,.164][type]*(.69+.61*random())
+          :type===3?(s<0? .23:.184):[.37,.32,.225,0,.252][type]*(.79+.45*random());
         groups[type].push({x,y,z,phase,s,b:r*cos(a),c:r*sin(a),offset:random()*TAU,
-          size,at:new T.Vector3(),direction:new T.Vector3(),seen:false});
+          size:options.canyon&&type!==3?size*1.21:size,at:new T.Vector3(),direction:new T.Vector3(),seen:false});
       }
     }
-    if(coastal){
+    if(outer){
+      // Mix neighbouring integer seeds before choosing a population. Some
+      // outcrops have just an anemone, some a pair and a few a second shoal.
+      random();random();
+      const occupancy=random(),side=random()<.5?-1:1;
+      // A few crossing shoals live on the lit channel side of each wall.
+      // Keep their orbits staggered, with the upper water free for the ray.
+      if(options.canyon){
+        const gap=options.seed%3;
+        const type=options.schoolSide>0?(gap?1:2):(gap?0:4);
+        const n=type===4?9:type===2?7:4;
+        school(type,low?Math.ceil(n*.58):n,4.14,.1,2.23+.66*random(),(options.seed%37)*.34);
+      }
+      if(occupancy>(options.canyon?.66:.29)){
+        const type=Math.floor(3*random());
+        const count=1+Math.floor(random()*(type===2?5:3));
+        school(type,low?Math.ceil(count*.65):count,
+          side*(.62+.72*random()),-1.77+.51*random(),1.18+.94*random(),random()*TAU);
+        if(occupancy>.83){
+          const other=(type+1+Math.floor(3*random()))%4;
+          school(other===3?4:other,low?2:3,-side*1.14,1.72,2.58+.68*random(),random()*TAU);
+        }
+      }
+      for(const p of anchors)school(3,2,p.x,p.y,p.z,random()*TAU);
+    }else if(coastal){
       // Small side reef. Each flank has a separate territory. The silvery
       // school ranges farther along the ridge, above the resident fish.
       school(0,low?2:3,.38,-2.76,1.18,random()*TAU);
@@ -335,7 +362,9 @@
       school(4,288,0,61,-7,0);
       school(4,92,2,72,-8.7,3.4);
     }
-    // Both banks can reuse the same immutable body plans. Instance matrices
+    if(!groups.some(g=>g.length))return {update(){}};
+    const roof=coastal&&options.roof?(x,y)=>options.roof(x,y)+.21:canopy(scene,coastal,outer);
+    // All banks can reuse the same immutable body plans. Instance matrices
     // and swim clocks remain local so that either patch may be paused.
     const cache=coastal&&options.shared;
     const shapes=cache?(cache.reefFishShapes??=[]):[];
@@ -359,11 +388,11 @@
         const silver=type===4;
         // Keep lateral offsets on the rotating ellipse: fixed world-space
         // offsets make neighbours cross paths at the narrow ends of a turn.
-        const arc=t*(silver? .34:.42+.065*type)+phase+s*(silver?1.38:1.66)+.024*sin(offset+1.5*t);
-        const u=x+((silver?1.91:1.55)+.29*b)*cos(arc)+.16*sin(t*.65+phase+2*s);
-        const v=y+((silver?4.72:1.94)+.26*b)*sin(arc)+.11*cos(t+phase+2*s);
+        const arc=t*(outer?.27+.12*sin(phase):silver?.29:.35+.026*type)+phase+s*(silver?1.38:1.66)+.024*sin(offset+1.5*t);
+        const u=x+((outer?1.54:silver?1.91:1.55)+.29*b)*cos(arc)+.16*sin(t*.65+phase+2*s);
+        const v=y+((outer?2.06:silver?4.72:1.94)+.26*b)*sin(arc)+.11*cos(t+phase+2*s);
         const lift=z+.27*cos(2*arc+phase)+.28*c+.12*sin(1.14*t+offset);
-        out.set(u,v,max(roof(u,v),floor(u,v)+lift));
+        out.set(u,v,max(roof(u,v)+.88*f.size,floor(u,v)+lift));
       }else if(type===4){
         const major=y===61,k=major?1:.65;
         const pulse=4.7*s+phase-.94*(t-48),ribbon=sin(pulse);
@@ -376,7 +405,7 @@
         const a=(t-20.61)*1.12+phase+(s>0?PI-.34:0)+.104*sin(2.1*t+offset);
         const across=(s<0? .288:.206)*sin(a),along=-.121*cos(a)-.078+.02*cos(1.2*t+offset);
         out.set(coastal?x-along:x+.532*across+.847*along,coastal?y+across:y-.847*across+.532*along,
-          z+(s<0? .183:.303)+.016*sin(2.33*t+offset)+.013*sin(a));
+          z+(coastal?(s<0?.196:.34):(s<0? .183:.303))+.016*sin(2.33*t+offset)+.013*sin(a));
       }else{
         const theta=phase+t*(.35+type*.076)+.63*s+.21*b+.09*sin(t+offset);
         const u=x+(2.53+.91*b)*sin(theta)+.21*cos(offset+t*.95);
@@ -393,18 +422,70 @@
       // The whale crosses the channel diagonally. Its exclusion ellipsoid
       // extends along the body, leaving a corridor to pass behind its tail.
       const dx=whale?(.9*x-.436*y)*.395:x,dy=whale? .436*x+.9*y:y;
-      const d2=dx*dx+dy*dy+dz*dz;
+      const d2=dx*dx+dy*dy+dz*dz*(coastal&&dz<0?.72:1);
       if(d2>=r*r*3.24)return;
       // Smooth falloff outside the body. Deflect along the flanks so the
       // school splits above and below the animal, then closes behind it.
       const d=sqrt(d2),k=1-d/(1.8*r),push=r*k*k*(2.25-k);
       const bias=.11*(1-k)+.023;
       delta.set(dx*(whale? .3:.75),dy+bias*cos(offset),dz+bias*sin(offset));
+      // A keel approaching from above displaces the school to either side
+      // before the remaining water column becomes too shallow to pass under.
+      if(coastal&&dz<0)delta.z*=.15;
       if(whale)delta.set(.9*delta.x+.436*delta.y,-.436*delta.x+.9*delta.y,delta.z);
       p.addScaledVector(delta.normalize(),push);
     }
+    const x0=outer?-3.45:-1.94,x1=options.canyon?6.6:outer?3.45:3.49,yMax=outer?4.59:5.88;
+    function aboveReef(p,size){
+      p.z=max(floor(p.x,p.y)+.14+.72*size,roof(p.x,p.y)+.88*size,min(-.35,p.z));
+    }
+    // Check actual interpolated positions. Holding depth below the keel
+    // preserves the side of approach and keeps a fish out of the seabed.
+    function protect(f,eye,near,animals){
+      const p=f.at,pad=.68*f.size+.003;
+      aboveReef(p,f.size);
+      // The normal path exits after one squared distance per collider.
+      // Only a contact can require rechecking the neighbouring obstacles.
+      for(let pass=0;pass<8;pass++){
+        let moved=false;
+        for(let i=0;i<=animals.length;i++){
+          const body=i===animals.length?eye:animals[i];
+          if(!body)continue;
+          const r=(i===animals.length?near:body.radius??1.07)+pad;
+          const dx=p.x-body.x,dy=p.y-body.y,dz=p.z-body.z;
+          const h2=dx*dx+dy*dy,d2=h2+dz*dz;
+          // Extend the underside along the sphere's tangent. A descending
+          // keel thus opens a lane gradually even directly under its centre.
+          const keel=dz<-.75*r&&r>1,under=keel?max(0,(r+.75*dz)*1.512):0;
+          if(keel?h2>=under*under:d2>=r*r)continue;
+          const gap=r+.004;
+          if(dz>.05&&body.z+gap<-.35){
+            const k=gap/sqrt(d2);
+            p.set(body.x+dx*k,body.y+dy*k,body.z+dz*k);
+          }else{
+            const span=keel?under+.004:sqrt(gap*gap-dz*dz),k=span/sqrt(max(h2,1e-10));
+            p.x=body.x+(h2>1e-10?dx*k:span*cos(f.offset));
+            p.y=body.y+(h2>1e-10?dy*k:span*sin(f.offset));
+          }
+          // Home ranges are soft. A passing hull can temporarily displace
+          // a fish onto the next patch instead of trapping it at a seam.
+          aboveReef(p,f.size);
+          if(dz<0&&p.distanceToSquared(body)<r*r){
+            // The outward path climbs a rock back into the hull. Follow
+            // the lower of the two tangents around that rock instead.
+            const scale=.065/sqrt(max(.015,h2)),tx=-dy*scale,ty=dx*scale;
+            const side=roof(p.x+tx,p.y+ty)<roof(p.x-tx,p.y-ty)?1:-1;
+            p.x+=side*tx;p.y+=side*ty;p.z=body.z+dz;
+            aboveReef(p,f.size);
+          }
+          moved=true;
+        }
+        if(!moved)return p.z<=-.3;
+      }
+      return false;
+    }
     const frustum=new T.Frustum(),clip=new T.Matrix4(),bound=new T.Sphere();
-    const extent=coastal?new T.Box3(new T.Vector3(-2.4,-6.4,-13),new T.Vector3(4,6.4,0)):null;
+    const extent=coastal?new T.Box3(new T.Vector3(x0-2.6,-yMax-2.6,-13),new T.Vector3(x1+2.6,yMax+2.6,0)):null;
     let previous=null;
     function update(t,camera,animals=[]){
       const elapsed=previous===null?0:t-previous;
@@ -412,7 +493,8 @@
       const dt=jump?0:elapsed;
       const steer=1-Math.exp(-7*dt),follow=1-Math.exp(-12*dt);
       previous=t;clock.value=t;
-      const eye=camera.position,far=coastal?(low?14:19):low?23:36;
+      const eye=camera.position,far=outer?(low?11:16):coastal?(low?14:19):low?23:36;
+      const near=max(.23,camera.near||0);
       if(camera.isCamera){
         camera.updateMatrixWorld();
         frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -427,18 +509,23 @@
         for(const f of fish){
           if(abs(eye.y-f.y)>far+6){f.seen=false;continue;}
           slot(f,type,t,target);
+          const x=target.x,y=target.y,z=target.z;
           const dist=target.distanceToSquared(eye);
           if(dist>far*far){f.seen=false;continue;}
           for(let i=0;i<animals.length;i++){
-            if(animals[i])avoid(target,animals[i],coastal?1.07:radii[i]||1.2,!coastal&&i===4,f.offset);
+            const body=animals[i];
+            if(body)avoid(target,body,coastal?(body.radius??1.07)+.68*f.size:radii[i]||1.2,!coastal&&i===4,f.offset);
           }
-          avoid(target,eye,type===3? .35:1.01,false,f.offset);
+          avoid(target,eye,coastal?near+.8*f.size+.08:type===3? .35:1.01,false,f.offset);
           if(coastal){
-            target.x=max(-1.94,min(3.49,target.x));
-            target.y=max(-5.88,min(5.88,target.y));
+            if(type===3||target.x!==x||target.y!==y||target.z!==z){
+              target.x=max(x0,min(x1,target.x));target.y=max(-yMax,min(yMax,target.y));
+              aboveReef(target,f.size);
+            }
+          }else{
+            target.z=max(floor(target.x,target.y)+.18,min(-.42,target.z));
+            if(type!==3)target.z=max(roof(target.x,target.y),target.z);
           }
-          target.z=max(floor(target.x,target.y)+.18,min(-.42,target.z));
-          if(type!==3)target.z=max(roof(target.x,target.y),target.z);
           if(jump||!f.seen){
             slot(f,type,t+.045,ahead);
             slot(f,type,t,f.at);
@@ -446,11 +533,13 @@
             f.at.copy(target);f.seen=true;
           }else if(dt>0){
             delta.subVectors(target,f.at);
-            if(delta.lengthSq()>1e-8){
+            const d2=delta.lengthSq();
+            if(d2>1e-8){
               f.direction.lerp(delta.normalize(),min(.48,steer)).normalize();
             }
-            f.at.lerp(target,follow);
+            f.at.lerp(target,coastal&&d2>.01?min(follow,2.2*dt/sqrt(d2)):follow);
           }
+          if(coastal&&!protect(f,eye,near,animals))continue;
           // Retain motion history out of frame but only upload visible fish.
           if(camera.isCamera&&!frustum.intersectsSphere(bound.set(f.at,.72*f.size)))continue;
           // Orthonormal frame in the Z-up world. No per-fish Object3D or

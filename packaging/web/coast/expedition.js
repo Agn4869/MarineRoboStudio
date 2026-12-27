@@ -8,6 +8,9 @@
   const dock={x:20.1,y:-55.4,yaw:-PI/2}, gate={x:20.1,y:-52.05,z:1.01,yaw:-PI/2};
   const wind={x:6.96,y:-78.56,yaw:.32};
   const trail=[[20,-61],[10,-63],[-2,-57],[-5,-37],[-6,-21],[-3,-8],[12,1],[24,10],[32,9],[26,2],[12,-4],[0,-12],[-13,-15],[-17,-10],[-8,-5]];
+  // Negative route indices are the northbound channel lead-in. Rejoin
+  // the original patrol west of the pipe, without changing the dock tour.
+  const reefLead=[[-19,-63],[-19,-45],[-19,-28]];
   function createPierTrips(ctx,canvas){
     const {T,env,site}=ctx;
     const hud=document.createElement('section');
@@ -191,7 +194,7 @@
       }else{
         mode='sub';auto=true;surface=false;hatch=1;heave=helm=speed=0;
         if(name==='reefsub'){
-          Object.assign(vessel,{x:10.5,y:2.72,yaw:1.93,z:-5.02});
+          Object.assign(vessel,{x:-19.18,y:-79.2,yaw:1.64,z:-5.9});
           route=nearestRoute();hatch=0;speed=0;auto=false;
         }else if(name==='dive'||inside){
           Object.assign(vessel,{x:7,y:-2,yaw:.58,z:floor(7,-2)+1.08});
@@ -199,6 +202,7 @@
         }else route=nearestRoute();
       }
       hud.hidden=false;document.body.classList.add('trip-mode');view();controls();
+      if(name==='reefsub')el=.238;
     }
     // WT-01 ENU metres, from offshore.js ladder() and the west grating.
     const X=11,Y=-78,rail=X-2.05,pitch=.295,deck=5.03;
@@ -431,6 +435,10 @@
       return false;
     }
     function nearestRoute(){
+      if(Math.abs(vessel.x+19)<3.5&&vessel.y< -31){
+        const k=reefLead.findIndex(p=>p[1]>vessel.y+2.6);
+        return (k<0?reefLead.length-1:k)-reefLead.length;
+      }
       let best=Infinity,index=0;
       for(let i=0;i<trail.length;i++){
         const d=hypot(vessel.x-trail[i][0],vessel.y-trail[i][1]);
@@ -447,11 +455,23 @@
       let desired=throttle>0?3.25:throttle*1.73,command=steer,vertical=rise*1.34;
       const minZ=floor(v.x,v.y),top=flotation(v.x,v.y);
       if(auto){
-        const [x,y]=trail[route];
-        if(hypot(x-v.x,y-v.y)<2.65)route=route===trail.length-1?6:route+1;
+        const [x,y]=route<0?reefLead[route+reefLead.length]:trail[route];
+        if(hypot(x-v.x,y-v.y)<2.65)route=route===-1?4:route===trail.length-1?6:route+1;
         const diff=turn(Math.atan2(y-v.y,x-v.x)-v.yaw);
-        command=clamp(diff*1.88,-1,1);desired=2.54*Math.max(0,cos(diff));
-        vertical=clamp((minZ+1.08-v.z)*1.22,-.95,1.15);
+        command=clamp(diff*1.88,-1,1);desired=(route<0?1.75:2.54)*Math.max(0,cos(diff));
+        // Read ahead under the skids. A short rise at a coral shoulder
+        // should lead to a gentle climb before, not after, the bow reaches it.
+        let targetZ=minZ+1.08;
+        if(route<0){
+          const dx=cos(v.yaw),dy=sin(v.yaw);
+          targetZ=minZ+.53;
+          for(let k=1;k<=4;k++){
+            const d=.74*k;
+            targetZ=Math.max(targetZ,floor(v.x+d*dx,v.y+d*dy)+.49-.08*d);
+          }
+          desired*=clamp(1.32-(targetZ-v.z)*.75,.3,1);
+        }
+        vertical=clamp((targetZ-v.z)*1.22,-.95,1.15);
       }else if(surface)vertical=1.39;
       hatch=Math.max(0,hatch-dt*1.5);
       if(hatch>0)desired=vertical=0;
@@ -461,11 +481,12 @@
       heave+=clamp(vertical-heave,-dt*2.85,dt*2.85);
       const dx=dt*speed*cos(v.yaw),dy=dt*speed*sin(v.yaw);
       const next=floor(v.x+dx,v.y+dy);
-      limit=solid(v.x+dx,v.y+dy)||next>top||next>Math.max(minZ,v.z)+dt*1.75;
+      const blocked=solid(v.x+dx,v.y+dy)||next>top;
+      limit=blocked||next>Math.max(minZ,v.z)+dt*1.75;
       if(!limit){v.x+=dx;v.y+=dy;}
       else{
         speed=0;
-        if(auto){auto=false;controls();}
+        if(auto&&(blocked||route>=0)){auto=false;controls();}
       }
       const ground=limit?minZ:next;
       v.z=clamp(v.z+dt*heave,ground,top);
@@ -488,8 +509,16 @@
       }else{
         const emergence=clamp((v.z+1.5)/1.67,0,1);
         const a=v.yaw+az,d=5.04*zoom,q=clamp(.25+.37*emergence+el,-.72,1.21);
+        // Lift above any intervening ridge as well as the endpoint. The
+        // sight line stays clear when orbiting past a table coral at depth.
         const x=v.x+cos(a)*cos(q)*d,y=v.y+sin(a)*cos(q)*d;
-        const z=Math.max(env.seabedZ(x,y)+.5,(env.livingReefs?.height(x,y)??-Infinity)+.35,v.z+sin(q)*d);
+        let z=Math.max(env.seabedZ(x,y)+.5,v.z+sin(q)*d);
+        if(v.z< -1.47&&env.livingReefs){
+          for(let i=1;i<=16;i++){
+            const f=i/16,h=env.livingReefs.height(v.x+(x-v.x)*f,v.y+(y-v.y)*f);
+            z=Math.max(z,v.z-.11+(h+.46-v.z)/f);
+          }
+        }
         cam.position.set(x,y,v.z< -1.47?Math.min(-.18,z):Math.max(.18,z));
         cam.lookAt(v.x,v.y,v.z-.11);
       }

@@ -532,6 +532,7 @@
       bottom.customProgramCacheKey = () => 'sandyBeach';
       bottom.onBeforeCompile = (shader) => {
         shadeBed(shader);
+        global.CoastalReefs?.illuminate(shader,this,true);
         shader.uniforms.sandBounds=this.sandBounds;
         shader.fragmentShader='uniform vec4 sandBounds;\n'+shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -945,7 +946,7 @@
           const id = Math.floor(x / 16) + ',' + Math.floor(y / 16);
           if (!patches.has(id)) patches.set(id, { pos: [], uv: [], col: [], idx: [] });
           const { pos, uv, col, idx } = patches.get(id);
-          // Keep the same random stream (and all kelp outside the two outcrops).
+          // Preserve the original random stream and trim kelp only on the outcrops.
           const growth = (0.065 + 0.935 * T.MathUtils.smoothstep(this.serviceBay.clearance(x,y),1.05,2)) *
             (global.CoastalReefs?.growth(x,y) ?? 1);
           const tone = 0.14 + rnd() * 0.12;

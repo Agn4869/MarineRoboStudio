@@ -274,7 +274,8 @@
               across = dy * hx - dx * hy;
             const nearest = Math.max(-halfLength, Math.min(halfLength, along));
             const bottomGap=pipe?1.28:school.species===6?.62:.88;
-            const floor = env.seabedZ(px, py) + bottomGap;
+            const floor = Math.max(env.seabedZ(px, py) + bottomGap,
+              (env.livingReefs?.height(px,py)??-Infinity)+.33);
             const vertical = Math.max(pz, floor) - pose.z + nearest * slope;
             // Offset along the lateral axis, with extra room for changing
             // altitude on sloping ridges as the shoal fans out.
@@ -292,7 +293,8 @@
               north = py + hx * offset;
             // Pipe centreline is 0.51 m above the seabed. Its largest flange
             // has radius 0.445 m, with clearance left for the fish and terrain.
-            const minZ=offset?env.seabedZ(east,north)+bottomGap:floor;
+            const minZ=offset?Math.max(env.seabedZ(east,north)+bottomGap,
+              (env.livingReefs?.height(east,north)??-Infinity)+.33):floor;
             f.shallow=minZ>-.63;
             const z = Math.min(-0.63, Math.max(pz,minZ));
             if (fresh) {
