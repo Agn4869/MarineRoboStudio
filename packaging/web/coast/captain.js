@@ -141,10 +141,10 @@
   const fishingBtn=viewsEl && Object.assign(document.createElement('button'),{
     id:'walkFishView',hidden:true,textContent:'码头海钓',title:'到码头北侧选饵、抛竿和钓鱼'
   });
-  const tripButtons=['wind','dive'].map((id,i)=>{
+  const tripButtons=['wind','dive','reef','reefsub'].map((id,i)=>{
     const btn=document.createElement('button');
-    btn.hidden=true;btn.id=i?'walkDiveView':'walkWindView';
-    btn.textContent=i?'观光潜艇':'风机爬梯';
+    btn.hidden=true;btn.id=['walkWindView','walkDiveView','walkReefView','walkReefSubView'][i];
+    btn.textContent=['风机爬梯','观光潜艇','珊瑚礁潜游','潜艇观礁'][i];
     btn.onclick=()=>startOnIsland(id);
     return btn;
   });
@@ -299,9 +299,16 @@
       pos.z=ctx.waterAt(pos.x,pos.y).z-1;
       camPitch=.24;
     }
-    setWalking(true,true,atWind);
+    const reef=atLight==='reef';
+    if(reef){
+      // A shoulder-width swim lane between PL-01 and the seaward edge of the bank.
+      Object.assign(pos,{x:9.68,y:3.63,yaw:2.25,z:-6.26});
+      camPitch=.235;camDist=2.49;
+    }
+    setWalking(true,true,atWind||reef);
+    if(reef)submersion=5.26;
     if(atLight==='subdock')camYaw+=.34;
-    if(['ladder','dive','cockpit'].includes(atLight))enterTrip(atLight);
+    if(['ladder','dive','cockpit','reefsub'].includes(atLight))enterTrip(atLight);
     if(atLight==='fish' && fishing)operateRod();
     if(atLight==='crane' && crane)operateHoist();
   }
@@ -645,7 +652,8 @@
     const land=shore.ground(x,y),bed=land> -2.999?land:ctx.env.seabedZ(x,y);
     // The wide concrete WT-01 footing projects past the steel monopile.
     if((x-11)**2+(y+78)**2<2.05**2)return bed+1;
-    return bed+T.MathUtils.clamp((2.9-ctx.env._clearance(x,y))*.85,0,1.32);
+    return Math.max(ctx.env.livingReefs?.height(x,y)??-Infinity,
+      bed+T.MathUtils.clamp((2.9-ctx.env._clearance(x,y))*.85,0,1.32));
   }
   function diveControl(dt,surfaceZ,fast){
     const down=Number(keys.has('KeyQ')||verticalKeys.has('KeyQ'));

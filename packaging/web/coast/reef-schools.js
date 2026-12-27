@@ -11,7 +11,7 @@
     ['小丑鱼',.377,.187,.276,0xc4330a,0xff6b13,0xffbf60,0xb33708,0xffae44],
     ['银鱼群',.185,.108,.216,0x103b60,0x8fbac7,0xf0f9ff,0x487287,0xc0e3df]
   ];
-  function geometry(T,type,low){
+  function geometry(T,type,low,coastal){
     const [,height,width,span,...inks]=species[type];
     const color=hex=>{
       const c=new T.Color(hex);
@@ -27,7 +27,8 @@
     // Taper the flanks separately from the caudal peduncle. Keep a narrow
     // mouth on the butterfly fish and a deeper forehead on the anemonefish.
     const slender=type===4,disc=type<2,clown=type===3;
-    const cols=clown?(low?16:24):low||slender?8:14,rows=clown?(low?28:44):low||slender?12:19;
+    const cols=coastal?(clown?12:slender?6:8):clown?(low?16:24):low||slender?8:14;
+    const rows=coastal?(clown?18:slender?10:12):clown?(low?28:44):low||slender?12:19;
     const axial=u=>.445-.796*u;
     function section(u){
       if(clown){
@@ -53,14 +54,15 @@
     // Fins are swept sheets. Alternating rays are part of the same vertex
     // buffer; the outer black hem on the clownfish is a separate edge row.
     function fan(count,edge,tail=false,paired=0){
-      const n=clown?(low?count:count*2):low?max(4,Math.floor(count*.55)):count;
-      const stops=clown?[0,.31,.64,.764,.83,.94,.971,1]:[0,.5,1],steps=stops.length-1;
+      const n=coastal||(!clown&&low)?max(4,Math.floor(count*.55)):clown&&!low?count*2:count;
+      const stops=clown?(coastal?[0,.47,.76,.88,.94,1]:[0,.31,.64,.764,.83,.94,.971,1]):[0,.5,1];
+      const steps=stops.length-1;
       for(let i=0;i<=n;i++){
         const [x,y,z,a,b,c]=edge(i/n);
         for(let j=0;j<=steps;j++){
           const v=stops[j],k=pos.length/3;
-          if(clown&&j>=4&&j<=5)paint.copy(black).multiplyScalar(1+.55*(i%2));
-          else if(clown&&j>5)paint.copy(ray).lerp(belly,.51);
+          if(clown&&v>=.83&&v<=.94)paint.copy(black).multiplyScalar(1+.55*(i%2));
+          else if(clown&&v>.94)paint.copy(ray).lerp(belly,.51);
           else if(tail&&type===1)paint.copy(gold).multiplyScalar(.8+.2*(i%2));
           else paint.copy(fin).lerp(ray,.15+.52*(i%2)+.15*v);
           const curve=(paired||1)*sin(PI*v)*(clown? .013:.006);
@@ -98,7 +100,7 @@
           sign*(.057+.023*sin(PI*u)),axial(.42+.128*u),-.156-.049*sin(PI*u)]);
         // A raised, dark cornea with an amber iris and two tiny catchlights.
         const iris=color(0xe88120),rim=color(0xfbc25a),pupil=color(0x061122),white=color(0xfffbed);
-        const rings=[0,.55,.64,.71,.85,.91,.98,1.1],n=low?16:24;
+        const rings=[0,.55,.64,.71,.85,.91,.98,1.1],n=coastal?10:low?16:24;
         const eyeY=axial(.142),eyeZ=.046,R=.041;
         const surface=(y,z)=>{
           const q=section((.445-y)/.796),f=(z-q.z)/q.h;
@@ -266,14 +268,15 @@
 
   // A conservative height field built once from the actual garden. Propagate
   // peaks into nearby cells so swimmers rise before reaching an overhang.
-  function canopy(scene){
-    const w=128,h=352,top=new Float32Array(w*h).fill(-40);
+  function canopy(scene,coastal){
+    const w=coastal?36:128,h=coastal?68:352,ox=coastal?14:64,oy=coastal?34:28;
+    const top=new Float32Array(w*h).fill(-40);
     scene.traverse(node=>{
       const attrs=node.geometry?.attributes;
       if(!attrs?.reef)return;
       const pos=attrs.position.array;
       for(let i=0;i<pos.length;i+=3){
-        const x=Math.round(pos[i]*5)+64,y=Math.round(pos[i+1]*5)+28;
+        const x=Math.round(pos[i]*5)+ox,y=Math.round(pos[i+1]*5)+oy;
         if(x<0||x>=w||y<0||y>=h)continue;
         const k=y*w+x;
         top[k]=max(top[k],pos[i+2]);
@@ -287,21 +290,23 @@
     for(let j=0;j<h;j++)spread(j*w,w,1);
     for(let i=0;i<w;i++)spread(i,h,w);
     return (x,y)=>{
-      const a=x*5+64,b=y*5+28;
+      const a=x*5+ox,b=y*5+oy;
       if(a<0||a>=w-1||b<0||b>=h-1)return -40;
       const i=Math.floor(a),j=Math.floor(b),k=j*w+i,u=a-i,v=b-j;
       return .55+(1-v)*((1-u)*top[k]+u*top[k+1])+v*((1-u)*top[k+w]+u*top[k+w+1]);
     };
   }
 
-  global.createReefSchools=function(T,scene,finish,floor,anchors=[],low=false){
+  global.createReefSchools=function(T,scene,finish,floor,anchors=[],low=false,options={}){
+    const coastal=options.coastal===true;
     const clock={value:0},groups=species.map(()=>[]);
-    const roof=canopy(scene);
-    let seed=17291;
+    if(options.materialOnly)return skin(T,0,clock,finish);
+    const roof=canopy(scene,coastal);
+    let seed=coastal&&Number.isInteger(options.seed)?options.seed>>>0:17291;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const centre=y=>2.6*sin(.105*y);
     function school(type,count,x,y,z,phase){
-      const n=low&&type!==3?Math.ceil(count*.51):count;
+      const n=low&&!coastal&&type!==3?Math.ceil(count*.51):count;
       for(let i=0;i<n;i++){
         // Equal-volume discs along the school spine keep the fish separated
         // without a quadratic neighbourhood search on the CPU.
@@ -311,20 +316,34 @@
           size,at:new T.Vector3(),direction:new T.Vector3(),seen:false});
       }
     }
-    // Reefs flank the channel. A few groups cross the sand while others
-    // stay near the outcrops and turn back towards their home reef.
-    for(let i=0;i<12;i++){
-      const y=2.5+3.57*i,sign=i%2?1:-1;
-      school(i%3,[5,8,17][i%3],centre(y)+sign*(i%4===1?1:3.5),y,1.7+1.1*random(),i*2.13);
+    if(coastal){
+      // Small side reef. Each flank has a separate territory. The silvery
+      // school ranges farther along the ridge, above the resident fish.
+      school(0,low?2:3,.38,-2.76,1.18,random()*TAU);
+      school(1,low?2:3,.53,2.77,1.32,random()*TAU);
+      school(4,low?6:10,.84,0,2.36,random()*TAU);
+      for(const p of anchors)school(3,2,p.x,p.y,p.z,random()*TAU);
+    }else{
+      // Reefs flank the channel. A few groups cross the sand while others
+      // stay near the outcrops and turn back towards their home reef.
+      for(let i=0;i<12;i++){
+        const y=2.5+3.57*i,sign=i%2?1:-1;
+        school(i%3,[5,8,17][i%3],centre(y)+sign*(i%4===1?1:3.5),y,1.7+1.1*random(),i*2.13);
+      }
+      for(const p of anchors)school(3,2,p.x,p.y,p.z,(p.y-24)*.48);
+      school(4,76,-3,50,-6.4,1.2);
+      school(4,288,0,61,-7,0);
+      school(4,92,2,72,-8.7,3.4);
     }
-    for(const p of anchors)school(3,2,p.x,p.y,p.z,(p.y-24)*.48);
-    school(4,76,-3,50,-6.4,1.2);
-    school(4,288,0,61,-7,0);
-    school(4,92,2,72,-8.7,3.4);
+    // Both banks can reuse the same immutable body plans. Instance matrices
+    // and swim clocks remain local so that either patch may be paused.
+    const cache=coastal&&options.shared;
+    const shapes=cache?(cache.reefFishShapes??=[]):[];
     const batches=[];
     groups.forEach((fish,type)=>{
       if(!fish.length)return;
-      const mesh=new T.InstancedMesh(geometry(T,type,low),skin(T,type,clock,finish),fish.length);
+      const shape=shapes[type]??=geometry(T,type,low,coastal);
+      const mesh=new T.InstancedMesh(shape,skin(T,type,clock,finish),fish.length);
       mesh.name='珊瑚海 · '+species[type][0];
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled=false;mesh.count=0;mesh.visible=false;
@@ -336,7 +355,16 @@
     // broadside across the whale shark's route near y=64 at 48 seconds.
     function slot(f,type,t,out){
       const {x,y,z,s,b,c,phase,offset}=f;
-      if(type===4){
+      if(coastal&&type!==3){
+        const silver=type===4;
+        // Keep lateral offsets on the rotating ellipse: fixed world-space
+        // offsets make neighbours cross paths at the narrow ends of a turn.
+        const arc=t*(silver? .34:.42+.065*type)+phase+s*(silver?1.38:1.66)+.024*sin(offset+1.5*t);
+        const u=x+((silver?1.91:1.55)+.29*b)*cos(arc)+.16*sin(t*.65+phase+2*s);
+        const v=y+((silver?4.72:1.94)+.26*b)*sin(arc)+.11*cos(t+phase+2*s);
+        const lift=z+.27*cos(2*arc+phase)+.28*c+.12*sin(1.14*t+offset);
+        out.set(u,v,max(roof(u,v),floor(u,v)+lift));
+      }else if(type===4){
         const major=y===61,k=major?1:.65;
         const pulse=4.7*s+phase-.94*(t-48),ribbon=sin(pulse);
         const theta=phase-(t-48)*(major? .315:.41)+s*1.29+.1*b+.058*sin(1.7*t+offset);
@@ -347,7 +375,7 @@
         // Two offset loops, staggered in height, share a sheltered anemone.
         const a=(t-20.61)*1.12+phase+(s>0?PI-.34:0)+.104*sin(2.1*t+offset);
         const across=(s<0? .288:.206)*sin(a),along=-.121*cos(a)-.078+.02*cos(1.2*t+offset);
-        out.set(x+.532*across+.847*along,y-.847*across+.532*along,
+        out.set(coastal?x-along:x+.532*across+.847*along,coastal?y+across:y-.847*across+.532*along,
           z+(s<0? .183:.303)+.016*sin(2.33*t+offset)+.013*sin(a));
       }else{
         const theta=phase+t*(.35+type*.076)+.63*s+.21*b+.09*sin(t+offset);
@@ -376,6 +404,7 @@
       p.addScaledVector(delta.normalize(),push);
     }
     const frustum=new T.Frustum(),clip=new T.Matrix4(),bound=new T.Sphere();
+    const extent=coastal?new T.Box3(new T.Vector3(-2.4,-6.4,-13),new T.Vector3(4,6.4,0)):null;
     let previous=null;
     function update(t,camera,animals=[]){
       const elapsed=previous===null?0:t-previous;
@@ -383,10 +412,15 @@
       const dt=jump?0:elapsed;
       const steer=1-Math.exp(-7*dt),follow=1-Math.exp(-12*dt);
       previous=t;clock.value=t;
-      const eye=camera.position,far=low?23:36;
+      const eye=camera.position,far=coastal?(low?14:19):low?23:36;
       if(camera.isCamera){
         camera.updateMatrixWorld();
         frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      }
+      if(coastal&&(extent.distanceToPoint(eye)>far||(camera.isCamera&&!frustum.intersectsBox(extent)))){
+        for(const {mesh} of batches){mesh.visible=false;mesh.count=0;}
+        previous=null;
+        return;
       }
       for(const {mesh,fish,type} of batches){
         let count=0;
@@ -396,9 +430,13 @@
           const dist=target.distanceToSquared(eye);
           if(dist>far*far){f.seen=false;continue;}
           for(let i=0;i<animals.length;i++){
-            if(animals[i])avoid(target,animals[i],radii[i]||1.2,i===4,f.offset);
+            if(animals[i])avoid(target,animals[i],coastal?1.07:radii[i]||1.2,!coastal&&i===4,f.offset);
           }
           avoid(target,eye,type===3? .35:1.01,false,f.offset);
+          if(coastal){
+            target.x=max(-1.94,min(3.49,target.x));
+            target.y=max(-5.88,min(5.88,target.y));
+          }
           target.z=max(floor(target.x,target.y)+.18,min(-.42,target.z));
           if(type!==3)target.z=max(roof(target.x,target.y),target.z);
           if(jump||!f.seen){

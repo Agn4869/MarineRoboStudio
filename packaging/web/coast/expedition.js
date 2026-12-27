@@ -173,7 +173,7 @@
     }
     function enter(name,p,done){
       if(mode)leave();
-      ensure();finish=done;inside=name==='cockpit';step=0;stop();
+      ensure();finish=done;inside=name==='cockpit'||name==='reefsub';step=0;stop();
       if(name==='ladder'){
         if(!doorMark){
           doorMark=new T.Group();ctx.scene.add(doorMark);
@@ -190,7 +190,10 @@
         angle=Math.atan2(p.y+78,p.x-11);travel=hypot(p.x-11,p.y+78);
       }else{
         mode='sub';auto=true;surface=false;hatch=1;heave=helm=speed=0;
-        if(name==='dive'||inside){
+        if(name==='reefsub'){
+          Object.assign(vessel,{x:10.5,y:2.72,yaw:1.93,z:-5.02});
+          route=nearestRoute();hatch=0;speed=0;auto=false;
+        }else if(name==='dive'||inside){
           Object.assign(vessel,{x:7,y:-2,yaw:.58,z:floor(7,-2)+1.08});
           route=6;hatch=0;speed=1.2;
         }else route=nearestRoute();
@@ -409,9 +412,13 @@
     // The pressure hull's lowest skid is 0.91 m below its origin. Sample
     // the footprint, not just the centre, and reserve space above PL-01.
     function floor(x,y){
-      let z=env.seabedZ(x,y);
-      for(let i=0;i<8;++i)z=Math.max(z,env.seabedZ(x+1.49*cos(i*PI/4),y+1.49*sin(i*PI/4)));
-      return z+1.24+clamp((3.6-env._clearance(x,y))*.74,0,1.17);
+      let z=env.seabedZ(x,y),reef=env.livingReefs?.height(x,y)??-Infinity;
+      for(let i=0;i<8;++i){
+        const a=i*PI/4;
+        z=Math.max(z,env.seabedZ(x+1.49*cos(a),y+1.49*sin(a)));
+        if(env.livingReefs)reef=Math.max(reef,env.livingReefs.height(x+1.82*cos(a),y+1.82*sin(a)));
+      }
+      return Math.max(reef+1.21,z+1.24+clamp((3.6-env._clearance(x,y))*.74,0,1.17));
     }
     function solid(x,y,r=1.72){
       if(Math.max(Math.abs(x),Math.abs(y))>98)return true;
@@ -482,7 +489,7 @@
         const emergence=clamp((v.z+1.5)/1.67,0,1);
         const a=v.yaw+az,d=5.04*zoom,q=clamp(.25+.37*emergence+el,-.72,1.21);
         const x=v.x+cos(a)*cos(q)*d,y=v.y+sin(a)*cos(q)*d;
-        const z=Math.max(env.seabedZ(x,y)+.5,v.z+sin(q)*d);
+        const z=Math.max(env.seabedZ(x,y)+.5,(env.livingReefs?.height(x,y)??-Infinity)+.35,v.z+sin(q)*d);
         cam.position.set(x,y,v.z< -1.47?Math.min(-.18,z):Math.max(.18,z));
         cam.lookAt(v.x,v.y,v.z-.11);
       }

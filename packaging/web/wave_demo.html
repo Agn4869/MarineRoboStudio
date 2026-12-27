@@ -546,8 +546,9 @@
     <script src="coast/offshore.js?v=27r8"></script>
     <script src="coast/view-batches.js?v=29r2"></script>
     <script src="coast/wildlife.js?v=29r3"></script>
-    <script src="coast/benthic-life.js?v=28r5"></script>
-    <script src="marine_env.js?v=29r3"></script>
+    <script src="coast/benthic-life.js?v=32r1"></script>
+    <script src="coast/living-reefs.js?v=32r1"></script>
+    <script src="marine_env.js?v=32r1"></script>
     <script src="sensor_suite.js"></script>
     <script src="coast/survey-dynamics.js"></script>
     <script src="coast/survey-panel.js"></script>
@@ -583,7 +584,7 @@
     <script src="coast/pier-fishing.js?v=30r1"></script>
     <script src="coast/bubble-sub.js"></script>
     <script src="coast/tide-seal.js?v=28r3"></script>
-    <script src="coast/expedition.js?v=29r2"></script>
+    <script src="coast/expedition.js?v=32r1"></script>
     <script src="coast/card-art.js?v=30r1"></script>
     <script src="coast/card-rules.js?v=30r1"></script>
     <script src="coast/duel-hint.js?v=30r1"></script>
@@ -592,7 +593,7 @@
     <script src="coast/voyage-log.js?v=31r1"></script>
     <script src="coast/fish-deck.js?v=30r1"></script>
     <script src="coast/sea-sparks.js?v=28r3"></script>
-    <script src="coast/captain.js?v=30r1"></script>
+    <script src="coast/captain.js?v=32r1"></script>
     <script src="coast/sand-field.js"></script>
     <script src="coast/sand-play.js?v=30r1"></script>
     <script src="coast/display.js?v=29r2"></script>
@@ -1204,6 +1205,7 @@
 
         let shoals, rays;
         const rayView = document.getElementById('rayView'), deepLife = document.getElementById('showWildlife');
+        env.livingReefs = window.CoastalReefs.create(T,scene,env,display,deepLife);
         function updateEagleRay(eye,dt) {
           if (!rays) {
             rays = window.createBenthicLife(T,env);
@@ -1224,6 +1226,7 @@
               east:visitor.x,north:visitor.y,z:visitor.z,yaw:visitor.yaw,pitch:0
             },touring?2.4:1,touring?1.6:1.4,eye);
           } else shoals?.hide();
+          env.livingReefs?.update(simTime,eye,wet && deepLife.checked,el('showFish').checked,sub ? pose : visitor);
           if (wet && deepLife.checked) updateEagleRay(eye,dt);
           else if (rays) rays.visible = false;
         }
@@ -1845,7 +1848,7 @@
           const selection = selectVessel(trialMode ? 'catamaran' : teamMode ? el('leaderType').value : mode === 'subsea' ? lastSub : lastSurface);
           // Preserve explicit camera / docking drill links, including ?view=dock.
           if (env.harborMode && !(firstEntry && ((initialView && initialView !== 'chart') || url.has('slip'))))
-            explorer.startOnIsland(returnDoor ? 'door' : firstEntry && (['crane','apron','door','fish','angler','steps','fleet','ladder','wind','subdock','dive','cockpit'].includes(url.get('walk')) ? url.get('walk') : ['lighthouse','sand'].includes(url.get('walk'))));
+            explorer.startOnIsland(returnDoor ? 'door' : firstEntry && (['crane','apron','door','fish','angler','steps','fleet','ladder','wind','subdock','dive','cockpit','reef','reefsub'].includes(url.get('walk')) ? url.get('walk') : ['lighthouse','sand'].includes(url.get('walk'))));
           return selection;
         }
         el('harbor').onclick = () => selectScene('harbor');
@@ -3403,6 +3406,8 @@
         if (url.get('view') === 'bed' && !env.harborMode && activeSpec.mode !== 'uuv') el('bedView').click();
         async function start() {
           await initialModel;
+          const warmBanks=deepLife.checked && (env.harborMode || activeSpec.mode==='uuv');
+          const bankShaders=warmBanks && env.livingReefs.preload();
           const loading = el('loadingBadge');
           const status = el('preparing');
           status.querySelector('span').textContent = '正在准备海岸和船舶材质…';
@@ -3417,6 +3422,7 @@
           const timeout=ms=>new Promise(resolve=>setTimeout(resolve,ms));
           await Promise.all([
             Promise.race([env.shoreReady,timeout(6500)]),
+            bankShaders && Promise.race([bankShaders,timeout(1600)]),
             env.harborMode && Promise.race([window.MarineRefit.pending?.(),timeout(700)])
           ]);
           if (env.bakeShore) bakeShore();
@@ -3428,8 +3434,16 @@
           const warm=env.harborMode ? new T.Mesh(new T.BufferGeometry(),
             [wildlife.prepareSkin(),env.prepareJacket()].filter(Boolean)) : null;
           if(warm){warm.visible=false;scene.add(warm);}
+          const samples=warmBanks && env.livingReefs.shaderSamples();
+          if(samples){
+            samples.add(new T.Mesh(new T.BufferGeometry(),window.createBenthicLife.prepareSkin(T,env)));
+            scene.add(samples);
+          }
           try {renderer.compile(scene, camera);}
-          finally {if(warm){scene.remove(warm);warm.geometry.dispose();}}
+          finally {
+            if(warm){scene.remove(warm);warm.geometry.dispose();}
+            if(samples)scene.remove(samples);
+          }
           // Stage decoded maps here. A later turn towards an island should not
           // trigger several full texture uploads in the same animation frame.
           const maps = new Set();

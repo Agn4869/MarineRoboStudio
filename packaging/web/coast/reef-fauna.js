@@ -24,7 +24,7 @@
     });
   }
 
-  function sculpt(T, build) {
+  function sculpt(T, build, density=1) {
     const points = [], colors = [], skin = [], faces = [], palette = new Map();
     function point(x, y, z, hex, light = 1, part = 0, u = 0, v = 0) {
       if (!palette.has(hex)) palette.set(hex, new T.Color(hex).convertSRGBToLinear());
@@ -36,6 +36,12 @@
     // The angular dimension wraps. Only the geometry's two end rows
     // may collapse to points. This keeps side normals continuous.
     function rings(n, m, sample) {
+      // Coastal residents are normally seen at 3–15 m. Preserve all parts
+      // and deformation weights, thinning only their parametric ring samples.
+      if(density<1){
+        n=max(5,Math.round(n*density));
+        m=max(8,4*Math.round(m*density/4));
+      }
       for (let i = 0; i <= n; i++) {
         const first = points.length / 3;
         for (let j = 0; j < m; j++) sample(i / n, tau * j / m);
@@ -587,7 +593,11 @@
     return finish(m);
   }
 
-  global.createReefFauna = function (T, scene, finish) {
+  global.createReefFauna = function (T, scene, finish, resident) {
+    if(resident==='skins')return [
+      surface(T,finish,'Green turtle',{value:0},turtleSwim,turtleSkin),
+      surface(T,finish,'Oceanic manta',{value:0},mantaSwim,mantaSkin)
+    ];
     const swimmers = [];
     function animal(name, geometry, motion, paint, offset=0, speed=1) {
       const root = new T.Group(), clock = {value:offset};
@@ -598,6 +608,9 @@
       swimmers.push({mesh,clock,offset,speed});
       return root;
     }
+    // In the main sea a small bank has one resident. Avoid allocating the other seven animals.
+    if(resident==='turtle')return {turtle:animal('Green turtle',sculpt(T,greenTurtle,.62),turtleSwim,turtleSkin),update};
+    if(resident==='ray')return {rays:[animal('Oceanic manta',sculpt(T,oceanManta,.66),mantaSwim,mantaSkin)],update};
     const turtle = animal('Green turtle',sculpt(T,greenTurtle),turtleSwim,turtleSkin);
     const disc = sculpt(T,oceanManta);
     const rays = [0,1,2].map(i => animal('Oceanic manta',disc,mantaSwim,mantaSkin,2.79*i,1+.064*i));

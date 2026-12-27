@@ -945,7 +945,9 @@
           const id = Math.floor(x / 16) + ',' + Math.floor(y / 16);
           if (!patches.has(id)) patches.set(id, { pos: [], uv: [], col: [], idx: [] });
           const { pos, uv, col, idx } = patches.get(id);
-          const growth = 0.065 + 0.935 * T.MathUtils.smoothstep(this.serviceBay.clearance(x,y),1.05,2);
+          // Keep the same random stream (and all kelp outside the two outcrops).
+          const growth = (0.065 + 0.935 * T.MathUtils.smoothstep(this.serviceBay.clearance(x,y),1.05,2)) *
+            (global.CoastalReefs?.growth(x,y) ?? 1);
           const tone = 0.14 + rnd() * 0.12;
           this._shadow(x, y, 0.5 + growth*h * 0.18, 0.48 + growth*h * 0.16, 0.76*growth);
           for (let f = 0; f < 6; f++) {

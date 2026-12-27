@@ -67,6 +67,11 @@ function makeRay(T,env,phase){
   for(const [key,arr,size] of [['position',pos,3],['color',tint,3],['dorsalMask',pattern,1]])
     geo.setAttribute(key,new T.Float32BufferAttribute(arr,size));
   geo.computeVertexNormals();
+  const ray=new T.Mesh(geo,raySkin(T,env,phase));
+  ray.name='PL-01 · 斑点鹰鳐';
+  return ray;
+}
+function raySkin(T,env,phase={value:0}){
   const mat=env.submerged(new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,
     shininess:27,specular:0x161d21}));
   const wet=mat.onBeforeCompile;
@@ -111,9 +116,7 @@ function makeRay(T,env,phase){
       }
     `);
   };
-  const ray=new T.Mesh(geo,mat);
-  ray.name='PL-01 · 斑点鹰鳐';
-  return ray;
+  return mat;
 }
 global.createBenthicLife=function(T,env){
   'use strict';
@@ -177,4 +180,5 @@ global.createBenthicLife=function(T,env){
   };
   return root;
 };
+global.createBenthicLife.prepareSkin=raySkin;
 })(window);
