@@ -37,7 +37,7 @@ blue 为 BlueROV2，work 为加装 Newton 夹爪的 BlueROV2。work 支持 op=gr
 
 ## 服务部署
 
-先按 README 部署网页与 ROS 2。首次安装控制服务需要 Linux、systemd、Python 3.10+、Docker 和 eclipse-mosquitto:2。将 engine.py、broker 目录及 ASV_project/gazebo 下的 native_motion.py、motion.py 放到 /www/marinesim/control。将 paho-mqtt 2.1.0 安装到同一目录。以 root 执行 bash /www/marinesim/control/broker/setup.sh 一次。已有部署更新时只替换相应源码并重启 agnsim 服务。请勿覆盖已有密钥。
+先按 README 部署网页与 ROS 2。首次安装控制服务需要 Linux、systemd、Python 3.10+、Docker 和 eclipse-mosquitto:2。将 engine.py、broker 目录及 gazebo/asv 下的 native_motion.py、motion.py 放到 /www/marinesim/control。将 paho-mqtt 2.1.0 安装到同一目录。以 root 执行 bash /www/marinesim/control/broker/setup.sh 一次。已有部署更新时只替换相应源码并重启 agnsim 服务。请勿覆盖已有密钥。
 
 将 broker/location.conf 放入同域 HTTPS server 块，使用 nav-limits.conf 定义的限流区，检查 nginx -t 后重载。只在回环接口映射 19083 和 19084。管理端和外部端使用 keys 下各自的随机密码。密钥目录、控制进程和服务状态必须在网页根目录之外。切勿将密码加入仓库。更换域名时更新 Origin 白名单。
 

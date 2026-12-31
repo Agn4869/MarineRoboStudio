@@ -94,7 +94,7 @@ printf 'Run artifacts: %s\n' "$output"
 cmake -S "$here" -B "$build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$build" --parallel 2
 export MARINE_SYNC="$build/scene_sync"
-python3 make_world.py --course course.json --output "$output"
+python3 make_world.py --course harbor_course.json --output "$output"
 if [[ -n ${MARINE_KEY:-} ]]; then python3 uvdms_world.py "$output/asv_demo.sdf"; fi
 python3 "$here/../tools/accumulated_map.py" "$output" >"$output/map.log" 2>&1 &
 mapper=$!
@@ -104,7 +104,7 @@ for ((i=0; i<100; i++)); do
     sleep .05
 done
 if [[ ! -f $ASV_SOCKET_DIR/map_ready ]]; then cat "$output/map.log" >&2; exit 1; fi
-python3 -u bridge.py --course course.json --output "$output" >"$output/bridge.log" 2>&1 &
+python3 -u bridge.py --course harbor_course.json --output "$output" >"$output/bridge.log" 2>&1 &
 bridge=$!
 for ((i=0; i<100; i++)); do
     if [[ -f $ASV_SOCKET_DIR/ready ]]; then break; fi
@@ -144,7 +144,7 @@ if [[ -n ${ASV_STATION_DIR:-} ]]; then
     echo "Interactive station stopped. Run saved: $output"
     exit 0
 fi
-python3 score_run.py --course course.json --trace "$output/trajectory.jsonl" --report "$output/report.json" || result=$?
+python3 score_trajectory.py --course harbor_course.json --trace "$output/trajectory.jsonl" --report "$output/report.json" || result=$?
 if (( ! ${#mode[@]} )); then
     printf '%s\n' 'Mission ended. Close the Gazebo window to exit.'
     wait "$gazebo"

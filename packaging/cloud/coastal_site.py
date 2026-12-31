@@ -4,11 +4,14 @@ import gzip
 import json
 import shutil
 import struct
+import sys
 import zlib
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / 'web'
-GAZEBO = HERE.parents[1] / 'ASV_project' / 'gazebo'
+GAZEBO = HERE.parents[1] / 'gazebo' / 'asv'
+sys.path.insert(0, str(GAZEBO))
+from asv_assets import stage_asv_assets
 
 
 def text(file):
@@ -97,7 +100,7 @@ def build_coastal_site(out):
     shutil.copytree(WEB / 'coast', out / 'coast', dirs_exist_ok=True)
     for name in ('chart.js', 'chart.css'):
         shutil.copy2(HERE / name, out / 'coast' / name)
-    put(out / 'marine_env.js', text(WEB / 'marine_env.js').replace('../../ASV_project/gazebo/scans/', 'scans/'))
+    put(out / 'marine_env.js', text(WEB / 'marine_env.js').replace('../../gazebo/asv/scans/', 'scans/'))
 
     scans = out / 'scans'
     scans.mkdir(exist_ok=True)
@@ -106,18 +109,18 @@ def build_coastal_site(out):
             shutil.copy2(GAZEBO / 'scans' / (model + '_' + suffix), scans)
     shutil.copy2(GAZEBO / 'scans' / 'SOURCES.txt', scans)
     fleet = out / 'fleet'
-    fleet.mkdir(exist_ok=True)
-    for model in ('175USV_Body', 'ship', 'survey', 'bluerov2', 'newton', 'jaw', 'x500', 'prop0', 'prop2'):
+    stage_asv_assets(fleet)
+    for model in ('ship', 'survey', 'bluerov2', 'newton', 'jaw', 'x500', 'prop0', 'prop2'):
         source = HERE / 'vehicles' if model in ('survey', 'bluerov2', 'newton', 'jaw', 'x500', 'prop0', 'prop2') else GAZEBO / 'fleet/assets'
         for suffix in ('.obj', '.mtl'):
             shutil.copy2(source / (model + suffix), fleet)
     cache_url = ''
     try:
-        packed = pack_usv_mesh(fleet / '175USV_Body.obj')
+        packed = pack_usv_mesh(fleet / 'asv_175_hull.obj')
     except (ValueError, IndexError, OverflowError) as error:
         print('175USV will use the original OBJ:', error)
     else:
-        mesh = fleet / '175USV_Body.mesh'
+        mesh = fleet / 'asv_175_hull.mesh'
         mesh.write_bytes(packed)
         cache_url = f'fleet/{mesh.name}?v={zlib.crc32(packed):08x}'
     for file in [*fleet.glob('*.obj'), *fleet.glob('*.mesh'), *(out / 'coast').glob('*.mesh')]:
@@ -135,8 +138,8 @@ def build_coastal_site(out):
 
     page = text(WEB / 'wave_demo.html')
     page = page.replace('data-usv-mesh=""', f'data-usv-mesh="{cache_url}"')
-    page = page.replace('../../ASV_project/gazebo/fleet/assets/', 'fleet/').replace('../../packaging/cloud/vehicles/', 'fleet/')
-    page = page.replace('../../ASV_project/gazebo/web/uvdms/', 'uvdms/')
+    page = page.replace('../../gazebo/asv/fleet/assets/', 'fleet/').replace('../../packaging/cloud/vehicles/', 'fleet/')
+    page = page.replace('../../gazebo/asv/web/uvdms/', 'uvdms/')
     page = page.replace('<head>', '''<head>
     <script>
       // Only explicit managed sessions need the legacy bridge.

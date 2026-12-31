@@ -1,7 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'ASV_project/gazebo'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'gazebo/asv'))
 from engine import Vessel
 
 

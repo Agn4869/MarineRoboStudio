@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-GAZEBO = ROOT / 'ASV_project' / 'gazebo'
+GAZEBO = ROOT / 'gazebo' / 'asv'
 DEFAULT_OUT = ROOT / 'dist' / 'MarineSIM' / 'scene'
 
 
@@ -186,6 +186,6 @@ if __name__ == '__main__':
             env = dict(os.environ, ASV_STATION_DIR=temp, ASV_COAST='scan', MARINE_KEY='export',
                        PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
             subprocess.run([sys.executable, str(GAZEBO/'make_world.py'),
-                '--course', str(GAZEBO/'course.json'), '--output', temp],
+                '--course', str(GAZEBO/'harbor_course.json'), '--output', temp],
                 cwd=GAZEBO, env=env, check=True)
             export(Path(temp)/'asv_demo.sdf', args.output)

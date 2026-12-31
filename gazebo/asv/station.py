@@ -8,7 +8,7 @@ from motion import Craft
 from coast import SAILBOAT,SUBMARINE,HARBOR
 
 FROZEN=getattr(sys,'frozen',False)
-HERE=Path(sys.executable).resolve().parent/'ASV_project'/'gazebo' if FROZEN else Path(__file__).resolve().parent
+HERE=Path(sys.executable).resolve().parent/'gazebo'/'asv' if FROZEN else Path(__file__).resolve().parent
 os.chdir(HERE)
 
 class View(W.QLabel):
@@ -43,7 +43,7 @@ class Station(W.QMainWindow):
         self.actual=None
         self.data={};self.frame=None;self.last_frame=None;self.last_sim=None
         self.last_send=self.last_seen=0
-        self.course=json.loads((HERE/'course.json').read_text(encoding='utf8'))
+        self.course=json.loads((HERE/'harbor_course.json').read_text(encoding='utf8'))
         self.fleet=[Craft('无人艇',*self.course['start']['enu'],math.radians(20)),
                     Craft('潜航器',*SUBMARINE),Craft('帆船',*SAILBOAT)]
         self.fleet[0].draft=[*self.course['route']['waypoints'],self.course['route']['finish']]

@@ -44,7 +44,7 @@
   }
 
   root.loadUSVBody=async function(T,base,parseMTL,loadOBJWithMTL){
-    const mtl=base+'175USV_Body.mtl';
+    const mtl=base+'asv_175_hull.mtl';
     try{
       const [mesh,paint]=await Promise.all([fetch(url),fetch(mtl)]);
       if(!mesh.ok||!paint.ok)throw Error('175USV fetch '+mesh.status+'/'+paint.status);
@@ -52,7 +52,7 @@
       return unpack(T,data,parseMTL(text));
     }catch(error){
       console.warn('175USV: using source OBJ',error);
-      return loadOBJWithMTL(base+'175USV_Body.obj',mtl);
+      return loadOBJWithMTL(base+'asv_175_hull.obj',mtl);
     }
   };
 })(window);

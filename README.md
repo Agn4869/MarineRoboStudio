@@ -11,6 +11,8 @@
 
 ## 跟随一条航线
 
+[港池场景、生成与评分](examples/asv/harbor_navigation/) · [水下双臂模型预览](examples/uvms/harbor_preview/)
+
 1. 打开[在线仿真](https://fmu.agncode.top/)，选择无人艇，点击「自动航线」。
 2. 点击「试跑示例航线」，或在海图上标出航点，选择「ROS 2 规划并执行」。
 3. 在三维视图中观察转向。切回手动模式即可停止跟踪。

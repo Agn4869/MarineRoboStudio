@@ -1,6 +1,6 @@
 """Gazebo adaptation of 黄金/PyQt5上位机/rosgui3.ui's display and data controls.
 
-golden_ui/display.ui contains the source widgets without the fixed geometry or
+navigation_ui/display.ui contains the source widgets without the fixed geometry or
 web view. The legacy ROS1, UDP, MQTT and real-vehicle code never starts here.
 """
 from collections import deque
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 class Course(W.QWidget):
     def __init__(self, parent):
         super().__init__(parent)
-        self.spec = json.loads((ROOT / 'course.json').read_text(encoding='utf-8'))
+        self.spec = json.loads((ROOT / 'harbor_course.json').read_text(encoding='utf-8'))
         self.track = deque(maxlen=3000)
         self.heading = self.spec['start']['heading_deg']
         self.setMinimumSize(260, 205)
@@ -61,7 +61,7 @@ class Course(W.QWidget):
 class Panel(W.QWidget):
     def __init__(self, send, parent):
         super().__init__(parent)
-        uic.loadUi(str(ROOT / 'golden_ui' / 'display.ui'), self)
+        uic.loadUi(str(ROOT / 'navigation_ui' / 'display.ui'), self)
         self.send = send
         self.setStyleSheet("""
         QWidget#GoldenPanel QWidget {font-family:"Microsoft YaHei UI";font-size:14px;}

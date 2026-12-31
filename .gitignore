@@ -1,4 +1,4 @@
-ASV_project/results/
+gazebo/results/
 __pycache__/
 *.py[cod]
 *.log

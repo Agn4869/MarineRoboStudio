@@ -319,7 +319,7 @@
       const T = this.T,
         key = file + ':' + repeat;
       if (!this.textures.has(key)) {
-        const url = file.startsWith('coast/') ? file : '../../ASV_project/gazebo/scans/' + file;
+        const url = file.startsWith('coast/') ? file : '../../gazebo/asv/scans/' + file;
         // Materials already hold this texture by the time a slow request
         // fails. Repair it in place, sharing the recovery across all meshes.
         const tex = new T.Texture();

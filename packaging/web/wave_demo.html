@@ -1236,12 +1236,12 @@
         shipPivot.add(shipVisual);
         scene.add(shipPivot);
 
-        const FLEET_ASSETS = '../../ASV_project/gazebo/fleet/assets/';
+        const FLEET_ASSETS = '../../gazebo/asv/fleet/assets/';
         const CLOUD_VEHICLES = '../../packaging/cloud/vehicles/';
 
         const equipment = window.createEquipment(T,
           name => loadOBJWithMTL(CLOUD_VEHICLES+name+'.obj',CLOUD_VEHICLES+name+'.mtl'),
-          '../../ASV_project/gazebo/web/uvdms/');
+          '../../gazebo/asv/web/uvdms/');
         async function loadOtterBody(model) {
           const { scene: group } = await new window.CoastalGLTFLoader().loadAsync('coast/' + model + '.glb');
           group.rotation.x = Math.PI / 2;
@@ -1260,7 +1260,7 @@
             probeRadius: 0.055,
             couplerOpts: { length: 1.75, beam: 0.47, draft: 0.224, mass: 30.51 },
             async load() {
-              const hull = await (window.loadUSVBody?.(T,FLEET_ASSETS,parseMTL,loadOBJWithMTL) ?? loadOBJWithMTL(FLEET_ASSETS + '175USV_Body.obj', FLEET_ASSETS + '175USV_Body.mtl'));
+              const hull = await (window.loadUSVBody?.(T,FLEET_ASSETS,parseMTL,loadOBJWithMTL) ?? loadOBJWithMTL(FLEET_ASSETS + 'asv_175_hull.obj', FLEET_ASSETS + 'asv_175_hull.mtl'));
               const visible = (2 * 0.875) / 185.997734;
               const sz = (0.51579 - -0.22409) / 78.7484283;
               hull.scale.setScalar(visible);

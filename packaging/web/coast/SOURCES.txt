@@ -3,7 +3,7 @@ kloofendal_48d.jpg — Kloofendal 48d Partly Cloudy (Pure Sky), web mip of tonem
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 concrete_Diffuse.jpg + concrete_nor_gl.jpg — Concrete Wall 004, 1K
 https://polyhaven.com/a/concrete_wall_004
-Existing coastal scans and foliage are credited in ASV_project/gazebo/scans/SOURCES.txt.
+Existing coastal scans and foliage are credited in gazebo/asv/scans/SOURCES.txt.
 
 Visual references for pipe joints, cladding, bracelet anodes and partial burial (no copied imagery)
 https://www.mdpi.com/1424-8220/20/3/674

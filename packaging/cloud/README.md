@@ -12,7 +12,7 @@
 python packaging/export_scene.py
 python packaging/cloud/build.py
 python -B -m unittest discover -s packaging/cloud
-python -B -m unittest discover -s ASV_project/gazebo
+python -B -m unittest discover -s gazebo/asv
 ```
 
 将 dist/cloud 的内容部署至独立 HTTPS 站点根目录。保留 scene、uvdms 和第三方许可证。请勿将整个仓库作为网站根目录。单独托管静态文件可以手动驾驶，主无人艇的自动规划依赖下一节服务。

@@ -6,7 +6,7 @@ import mujoco
 root=Path(__file__).resolve().parents[1]
 
 src=root/'dist/source/assets/uvdms'
-out=root/'ASV_project/gazebo/web/uvdms'
+out=root/'gazebo/asv/web/uvdms'
 out.mkdir(exist_ok=True)
 urdf=ET.parse(src/'urdf/uvdms.urdf')
 model=mujoco.MjModel.from_xml_path(str(src/'mujoco/floating.xml'))

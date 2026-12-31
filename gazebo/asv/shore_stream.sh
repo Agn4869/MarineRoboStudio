@@ -9,7 +9,7 @@ if [[ ! -x "$bin" || shore_stream.cc -nt "$bin" ]]; then
  g++ shore_stream.cc -o "$out/stream" $(pkg-config --cflags --libs gz-transport13 gz-msgs10)
  cp "$out/stream" "$bin"
 fi
-python3 make_world.py --scene-only --course course.json --output "$out" >&2
+python3 make_world.py --scene-only --course harbor_course.json --output "$out" >&2
 python3 - "$out/asv_demo.sdf" <<'PY'
 import sys,xml.etree.ElementTree as E
 t=E.parse(sys.argv[1])

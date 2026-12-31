@@ -1,5 +1,5 @@
 // Existing project equipment, now mounted on the coastal viewer's vehicle pivot.
-// See vehicles/NOTICE.md and ASV_project/gazebo/web/uvdms/NOTICE.md for asset credits.
+// See vehicles/NOTICE.md and gazebo/asv/web/uvdms/NOTICE.md for asset credits.
 (function (global) {
   'use strict';
   const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));

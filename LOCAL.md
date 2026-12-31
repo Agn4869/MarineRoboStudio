@@ -22,7 +22,7 @@ Gazebo 确认后自动保存，也可按「保存场景」。WSL 用户目录 ~/
 
 顶部选择无人艇、帆船、UUV 或 UVDMS。三维画面滚轮缩放、拖动旋转。后面三艇由简化运动学更新 Gazebo 位姿，未模拟风帆受力、水动力、碰撞或自动避障。两潜艇可独立定深、悬停和上浮。UVDMS 初始 6 米，右上角切换航行和双臂。关节预览仅在浏览器计算，Gazebo 中机械臂保持零位。该功能尚未包含在已发布的 Lite 0.1 安装包。
 
-UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/MarineRoboAssets/tree/11f677c6377fa16564eb9e5f8dcb5cd5db52510d/assets/uvdms)，[CC BY-NC 4.0](ASV_project/gazebo/web/uvdms/LICENSE)。修改包括主体顶点聚类、索引化、配色及网页关节装配。详见 [署名及免责声明](ASV_project/gazebo/web/uvdms/NOTICE.md)。重建时将原仓库检出到 dist/source，安装 Python mujoco 和 numpy 后运行 packaging/export_uvdms.py。
+UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/MarineRoboAssets/tree/11f677c6377fa16564eb9e5f8dcb5cd5db52510d/assets/uvdms)，[CC BY-NC 4.0](gazebo/asv/web/uvdms/LICENSE)。修改包括主体顶点聚类、索引化、配色及网页关节装配。详见 [署名及免责声明](gazebo/asv/web/uvdms/NOTICE.md)。重建时将原仓库检出到 dist/source，安装 Python mujoco 和 numpy 后运行 packaging/export_uvdms.py。
 
 ![UVDMS](docs/uvdms.png)
 
@@ -32,7 +32,7 @@ UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Mar
 
 选择无人艇、潜航器或帆船。手动模式下调整油门和舵角，点击「下达指令」。自动模式下可清空预设航点，在地图上依次点击目标并执行航线。潜航器可以单独设置深度，跟随视角会进入水下。运行轨迹保存在用户目录的 AppData/Local/MarineSIM/Runs。
 
-轻量版采用 Three.js 和简化运动学，无碰撞、风浪受力、自动避障、ROS 传感器或评分。航点连线可能经过陆地。海面波动只影响画面。运动接口见 ASV_project/gazebo/native_motion.py。
+轻量版采用 Three.js 和简化运动学，无碰撞、风浪受力、自动避障、ROS 传感器或评分。航点连线可能经过陆地。海面波动只影响画面。运动接口见 gazebo/asv/native_motion.py。
 
 ![单机版](docs/lite.png)
 
@@ -63,11 +63,11 @@ UVDMS © 2026 [Agn4869 / Robotics-Digital-Assets](https://github.com/Agn4869/Mar
 
 ## 目录与验证
 
-- ASV_project/gazebo 包含控制台 station.py、仿真启动 station.sh、相机和位姿接口 station_stream.cc、桥接 bridge.py、动力学 plant_system.cc、场景生成 make_world.py。
-- golden_ui 和 golden_protocol 分别保存从黄金版上位机适配的控件与 MAVLink 代码。手动控制每约 0.4 秒更新本次会话中的 HIL_ACTUATOR_CONTROLS 帧，前两通道为油门、舵量。桥接超过 2 秒无新指令时制动。未接实艇串口、MQTT 或外部网络。
-- ASV_project/tools 保存导航与建图。ASV_project/Resource、harbor_mesh_assets、gazebo/fleet/assets、scans 和 vrx_water 提供本地资源。
-- 每次交互会话保存在 ASV_project/results/station-*，含 station.log、telemetry.json、depth.txt、run/trajectory.jsonl、地图和日志。手动会话不评分。
-- WSL 中进入 ASV_project/gazebo，执行 `bash run.sh --check` 编译检查，`python3 test_score_run.py` 测试评分，`bash run.sh` 无界面跑自动航次。Start_Gazebo.cmd 和 Start_Gazebo_Scanned.cmd 为自动航次的 WSLg 入口。Preview_Shore.cmd 仅预览海岸。
+- gazebo/asv 包含控制台 station.py、仿真启动 station.sh、相机和位姿接口 station_stream.cc、桥接 bridge.py、动力学 plant_system.cc、场景生成 make_world.py。
+- navigation_ui 和 golden_protocol 分别保存从黄金版上位机适配的控件与 MAVLink 代码。手动控制每约 0.4 秒更新本次会话中的 HIL_ACTUATOR_CONTROLS 帧，前两通道为油门、舵量。桥接超过 2 秒无新指令时制动。未接实艇串口、MQTT 或外部网络。
+- gazebo/tools 保存导航与建图。gazebo/resources、harbor_mesh_assets、gazebo/fleet/assets、scans 和 vrx_water 提供本地资源。
+- 每次交互会话保存在 gazebo/results/station-*，含 station.log、telemetry.json、depth.txt、run/trajectory.jsonl、地图和日志。手动会话不评分。
+- WSL 中进入 gazebo/asv，执行 `bash run.sh --check` 编译检查，`python3 test_score_trajectory.py` 测试评分，`bash run.sh` 无界面跑自动航次。Start_Gazebo.cmd 和 Start_Gazebo_Scanned.cmd 为自动航次的 WSLg 入口。Preview_Shore.cmd 仅预览海岸。
 - 交互模式临时通过 Gazebo set_pose 控制潜航器的深度与俯仰，水平位置固定。深度读取自 Gazebo pose/info。海床和岛坡为视觉网格，未参与碰撞和激光雷达。水下色调由实时相机附加，未建模真实水下光学、浮力、压载和六自由度动力学。
 - 地图使用本地 Unix 数据报传递同步点云。WSL 中跨进程 DDS 发现仍受环境影响。相机帧率取决于 GPU 与 WSL 渲染路径。
 
@@ -77,7 +77,7 @@ VRX 水面保留 vrx_water/LICENSE 与 NOTICE，修改了远场波幅衰减和�
 
 ## 原始船体和历史试验
 
-原始 DXF 位于 `02_Sysplorer模型与MRDF/ASV_3DOF_Plant/Resources`，供 make_world.py 的 original_visual 读取。当前主场景使用 OBJ 模型。
+原始 DXF 位于 [gazebo/resources/asv_hull_design.dxf](gazebo/resources/asv_hull_design.dxf)。主场景使用来自 MarineRoboAssets 的 OBJ 网格，配置和首次构建说明见 [港池场景](examples/asv/harbor_navigation/)。
 
 [历史评分摘要](docs/legacy-scores.json) 收录旧桌面工程的 10 次完整评分，包含 7 次通过、3 次失败。不同试验的配置可能不同，不能作为当前版本的通过率。
 

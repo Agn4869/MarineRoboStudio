@@ -120,7 +120,7 @@
   }
 
   /**
-   * 3-DOF MMG planar maneuvering model ported from ASV_project/gazebo/plant.hh
+   * 3-DOF MMG planar maneuvering model ported from gazebo/asv/plant.hh
    * plus optional wave-slope & current coupling, paired with a 3-DOF vertical
    * (heave, roll, pitch) 2nd-order spring-damper driven by multi-point wave sampling.
    */

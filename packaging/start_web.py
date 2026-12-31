@@ -1,7 +1,7 @@
 import json,shutil,subprocess,sys,time,urllib.request,webbrowser
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-gaz=root/'ASV_project/gazebo'
+gaz=root/'gazebo/asv'
 url='http://127.0.0.1:18765/'
 def live():
     try:
@@ -17,7 +17,7 @@ if '--stop' in sys.argv:
 if not live():
     scene=root/'dist/MarineSIM/scene'
     manifest=scene/'scene.json'
-    inputs=[gaz/name for name in ('course.json','make_world.py','sailboat.py')]
+    inputs=[gaz/name for name in ('harbor_course.json','make_world.py','sailboat.py')]
     if (not manifest.exists() or any(p.stat().st_mtime > manifest.stat().st_mtime for p in inputs)
             or 'IslandA' not in manifest.read_text(encoding='utf8')):
         subprocess.run([sys.executable,str(root/'packaging/export_scene.py')],check=True)

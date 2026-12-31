@@ -67,7 +67,7 @@ window.finishMarineVessel = function(T,model,kind){
     post(x,y,z+r*1.5,r*1.1,r*.42,ivory);
   }
   if(kind==='usv175'){
-    // Material names come from 175USV_Body.mtl. Replace the grey CAD defaults.
+    // Material names come from asv_175_hull.mtl. Replace the grey CAD defaults.
     const palette={texture6:0xf4b927,texture7:steel,texture8:ivory,
       texture13:seal,texture14:seal,texture15:seal,texture1b:rubber,
       Mtl:0xd9ddcf,Mtl1a:0xc1cbd0,Mtl3:rubber,Mtl5:rubber,Mtl9:glass,

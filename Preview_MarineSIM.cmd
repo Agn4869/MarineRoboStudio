@@ -1,4 +1,4 @@
 @echo off
-python "%~dp0ASV_project\gazebo\fleet_preview.py" || exit /b 1
-cd /d "%~dp0ASV_project\gazebo\fleet"
+python "%~dp0gazebo\asv\fleet_preview.py" || exit /b 1
+cd /d "%~dp0gazebo\asv\fleet"
 start "" pythonw.exe desktop.py

@@ -9,7 +9,7 @@ class Page(BaseHTTPRequestHandler):
         path=self.path.split('?')[0].lstrip('/') or 'index.html'
         if path=='config.json':
             raw=json.dumps(dict(key=os.environ['MARINE_KEY'],geo=map_geometry(),
-                course=json.loads(Path('course.json').read_text()))).encode()
+                course=json.loads(Path('harbor_course.json').read_text()))).encode()
         else:
             base=Path('web').resolve()
             if path.startswith('scene/'):

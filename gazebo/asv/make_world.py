@@ -12,12 +12,12 @@ from pathlib import Path
 import shutil
 import xml.etree.ElementTree as ET
 from coast import HARBOR as QUAY_POSITION, MOORED_SHIP, SUBMARINE, SAILBOAT
+from asv_assets import stage_asv_assets
 
 
 PROJECT = Path(__file__).resolve().parent.parent
-BOAT_DXF = (PROJECT.parent / "02_Sysplorer模型与MRDF" / "ASV_3DOF_Plant" /
-            "Resources" / "USV01_Zup_v4_stripe.dxf")
-RESOURCE = PROJECT / "Resource"
+BOAT_DXF = PROJECT / "resources" / "asv_hull_design.dxf"
+RESOURCE = PROJECT / "resources"
 VRX_WATER = Path(__file__).with_name("vrx_water")
 HARBOR = PROJECT.parent / "harbor_mesh_assets"
 # Bits 0 and 1 are reserved by gz-rendering. Keep the boat and sea out of the
@@ -199,8 +199,8 @@ def boat(world, assets, course, scene_only):
     # The visual OBJ also contains 46 unreferenced collision vertices.
     # Use only face-referenced extrema for the visible length and centre.
     visible = 2 * hull["half_length_m"] / 185.997734
-    fleet_mesh(link, assets, "175USV_Body", (-5.8077736*visible, 0, offset[2]), (visible,)*3)
-    fleet_mesh(link, assets, "UCX_175USV_Body", offset, (sx, sx, sz), True)
+    fleet_mesh(link, assets, "asv_175_hull", (-5.8077736*visible, 0, offset[2]), (visible,)*3)
+    fleet_mesh(link, assets, "asv_175_hull_collision", offset, (sx, sx, sz), True)
 
     sensor = add(link, "sensor", name="lidar", type="gpu_lidar")
     pose(sensor, 0, 0, hull["lidar_z_m"], 0, 0, 0)
@@ -223,8 +223,8 @@ def boat(world, assets, course, scene_only):
 
 def fleet_mesh(link, assets, name, offset, scale, collision=False):
     source = Path(__file__).with_name("fleet") / "assets"
-    for ext in ((".obj",) if collision else (".obj", ".mtl")):
-        if source.resolve() != assets.resolve():
+    if name not in ("asv_175_hull", "asv_175_hull_collision") and source.resolve() != assets.resolve():
+        for ext in ((".obj",) if collision else (".obj", ".mtl")):
             shutil.copyfile(source / (name+ext), assets / (name+ext))
     part = add(link, "collision" if collision else "visual", name=name)
     pose(part, *offset, 0, 0, 0)
@@ -499,7 +499,7 @@ def overview(world, course, x, y, span):
 
 def generate(course, output, scene_only):
     assets = output / "assets"
-    assets.mkdir(parents=True, exist_ok=True)
+    stage_asv_assets(assets)
     sdf = ET.Element("sdf", version="1.10")
     world = add(sdf, "world", name="asv_demo")
     physics = add(world, "physics", name="asv_step", type="ignored")

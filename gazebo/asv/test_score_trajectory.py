@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 
-SCORER = Path(__file__).with_name("score_run.py")
+SCORER = Path(__file__).with_name("score_trajectory.py")
 RECONSTRUCTION = "gazebo_planar_3dof_reconstruction"
 
 
@@ -42,7 +42,7 @@ class ScoreRunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             course_file, trace_file, report_file = (root / name for name in
-                                                     ("course.json", "trajectory.jsonl", "report.json"))
+                                                     ("harbor_course.json", "trajectory.jsonl", "report.json"))
             course_file.write_text(json.dumps(course() if config is None else config), encoding="utf-8")
             trace_file.write_text("\n".join(map(json.dumps, evidence)) + "\n", encoding="utf-8")
             result = subprocess.run(

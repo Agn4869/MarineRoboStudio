@@ -6,7 +6,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
-gaz = root / "ASV_project/gazebo"
+gaz = root / "gazebo/asv"
 sys.path.insert(0, str(gaz))
 from coast import map_geometry
 from vehicle_assets import extend
@@ -22,7 +22,7 @@ shutil.copytree(here / "admin", out / "admin", dirs_exist_ok=True)
 for license_file in ('NOTICE.md','BlueSim.txt','X500.txt'):
     shutil.copy2(here/'vehicles'/license_file, out/('vehicles.md' if license_file=='NOTICE.md' else license_file))
 shutil.copy2(here/'vehicles/newton-source.zip',out)
-config = dict(blueROV=True,course=json.loads((gaz / "course.json").read_text(encoding="utf8")), geo=map_geometry())
+config = dict(blueROV=True,course=json.loads((gaz / "harbor_course.json").read_text(encoding="utf8")), geo=map_geometry())
 extend(out/'scene',config['course']['vessel_lengths_m']['surfaced_submarine'])
 (out / "config.json").write_text(json.dumps(config), encoding="utf8")
 
